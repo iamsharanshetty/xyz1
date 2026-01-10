@@ -19,6 +19,10 @@ export interface Database {
                     role: string;
                     status: string;
                     settings: Json;
+                    updated_at: string;
+                    website_url: string;
+                    system_prompt: string | null;
+                    metadata: Json | null;
                 };
                 Insert: {
                     id?: string;
@@ -28,6 +32,10 @@ export interface Database {
                     role: string;
                     status?: string;
                     settings?: Json;
+                    updated_at?: string;
+                    website_url: string;
+                    system_prompt?: string | null;
+                    metadata?: Json | null;
                 };
                 Update: {
                     id?: string;
@@ -37,6 +45,10 @@ export interface Database {
                     role?: string;
                     status?: string;
                     settings?: Json;
+                    updated_at?: string;
+                    website_url?: string;
+                    system_prompt?: string | null;
+                    metadata?: Json | null;
                 };
                 Relationships: [];
             };

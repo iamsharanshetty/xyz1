@@ -1,13 +1,13 @@
 // lib/supabase/server.ts
 import { createServerClient } from "@supabase/ssr";
-import { type SupabaseClient } from "@supabase/supabase-js";
+import { type SupabaseClient as SupabaseClientJS } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { Database } from "../database.types";
+import type { Database } from "../database.types";
 
 export async function createClient() {
   const cookieStore = await cookies();
 
-  return createServerClient<Database>(
+  const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -15,7 +15,7 @@ export async function createClient() {
         getAll() {
           return cookieStore.getAll();
         },
-        setAll(cookiesToSet: { name: string; value: string; options: any }[]) {
+        setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)
@@ -28,9 +28,11 @@ export async function createClient() {
         },
       },
     }
-  ) as unknown as SupabaseClient<Database>;
+  ) as unknown as SupabaseClientJS<Database>; // Cast to fix type mismatch
+
+  return supabase;
 }
 
-// ✅ Export helper types for easy access
+// Export types
+export type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export type { Database } from "../database.types";
-export * from "./helpers";
