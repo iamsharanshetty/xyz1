@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   eslint: {
@@ -17,3 +18,11 @@ const nextConfig = {
 };
 
 export default nextConfig;
+=======
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+    /* config options here */
+};
+
+export default nextConfig;
+>>>>>>> origin/staging

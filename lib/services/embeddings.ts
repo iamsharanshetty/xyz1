@@ -332,6 +332,203 @@ export class EmbeddingService {
     console.log(`🗑️ Deleted embeddings for ${websiteUrl}`);
   }
 
+<<<<<<< HEAD
+=======
+  /**
+   * OPTIMIZATION 2: Deduplicate similar chunks to reduce redundancy
+   */
+  private deduplicateChunks(chunks: string[]): string[] {
+    const unique: string[] = [];
+    const seen = new Set<string>();
+
+    for (const chunk of chunks) {
+      // Create a fingerprint of the chunk
+      const fingerprint = this.createChunkFingerprint(chunk);
+
+      if (!seen.has(fingerprint)) {
+        seen.add(fingerprint);
+        unique.push(chunk);
+      } else {
+        console.log(`  Skipped duplicate chunk`);
+      }
+    }
+
+    return unique;
+  }
+
+  /**
+   * Create a simple fingerprint for chunk comparison
+   */
+  private createChunkFingerprint(text: string): string {
+    // Normalize and create a simple hash
+    const normalized = text
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim()
+      .substring(0, 200);
+
+    return normalized;
+  }
+
+  /**
+   * OPTIMIZATION 3: Filter out low-value chunks
+   */
+  private filterLowValueChunks(chunks: string[]): string[] {
+    return chunks.filter((chunk) => {
+      const wordCount = chunk.split(/\s+/).length;
+
+      // Skip very short chunks (less than 5 words)
+      if (wordCount < 5) {
+        return false;
+      }
+
+      // Skip chunks that are mostly boilerplate
+      const boilerplatePatterns = [
+        /^(copyright|all rights reserved)/i,
+        /^(terms of service|privacy policy)/i,
+        /^(cookie|cookies|we use cookies)/i,
+        /^(subscribe|sign up|newsletter)/i,
+      ];
+
+      for (const pattern of boilerplatePatterns) {
+        if (pattern.test(chunk)) {
+          return false;
+        }
+      }
+
+      // Check for meaningful content (should have sentence structure)
+      const hasSentences = /[.!?]/.test(chunk);
+      const hasWords = wordCount >= 20;
+
+      return hasSentences && hasWords;
+    });
+  }
+
+  /**
+   * Generate embedding with retry logic and rate limiting
+   */
+  async generateEmbedding(text: string, retryCount = 0): Promise<number[]> {
+    if (!text || text.trim().length === 0) {
+      throw new Error("Cannot generate embedding for empty text");
+    }
+
+    if (text.length > config.ingestion.maxContentLength) {
+      throw new Error(
+        `Text length (${text.length}) exceeds maximum (${config.ingestion.maxContentLength})`
+      );
+    }
+
+    try {
+      const embedding = await withRateLimit(async () => {
+        const response = await openai.embeddings.create({
+          model: config.openai.embeddingModel,
+          input: text,
+        });
+        return response.data[0].embedding;
+      });
+
+      return embedding;
+    } catch (error) {
+      if (retryCount < config.openai.maxRetries) {
+        const isRetryable = this.isRetryableError(error);
+
+        if (isRetryable) {
+          const delay = config.openai.retryDelay * Math.pow(2, retryCount);
+          console.warn(
+            `  Retrying embedding generation (attempt ${retryCount + 1}/${config.openai.maxRetries
+            }) after ${delay}ms`
+          );
+
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          return this.generateEmbedding(text, retryCount + 1);
+        }
+      }
+
+      console.error("Error generating embedding:", error);
+      throw new Error(
+        `Failed to generate embedding: ${error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
+    }
+  }
+
+  /**
+   * Check if an error is retryable
+   */
+  private isRetryableError(error: any): boolean {
+    const retryableStatuses = [429, 500, 502, 503, 504];
+    const status = error?.status || error?.response?.status;
+
+    return (
+      retryableStatuses.includes(status) ||
+      error?.code === "ECONNRESET" ||
+      error?.code === "ETIMEDOUT"
+    );
+  }
+
+  /**
+   * OPTIMIZATION 4: Batch embedding generation
+   */
+  private async generateEmbeddingsBatch(texts: string[]): Promise<number[][]> {
+    const embeddings: number[][] = [];
+    const batchSize = config.openai.batchSize;
+    const maxConcurrent = 3; // Process 3 batches concurrently
+
+    // Split texts into batches
+    const batches: string[][] = [];
+    for (let i = 0; i < texts.length; i += batchSize) {
+      batches.push(texts.slice(i, i + batchSize));
+    }
+
+    logger.info("Starting parallel batch processing", {
+      totalTexts: texts.length,
+      totalBatches: batches.length,
+      batchSize,
+      maxConcurrent,
+    });
+
+    // Process batches with concurrency control
+    for (let i = 0; i < batches.length; i += maxConcurrent) {
+      const batchGroup = batches.slice(i, i + maxConcurrent);
+
+      logger.debug("Processing batch group", {
+        groupIndex: Math.floor(i / maxConcurrent) + 1,
+        totalGroups: Math.ceil(batches.length / maxConcurrent),
+        batchesInGroup: batchGroup.length,
+      });
+
+      // Process batches in parallel (up to maxConcurrent at a time)
+      const batchPromises = batchGroup.map(async (batch) => {
+        const batchEmbeddings = await Promise.all(
+          batch.map((text) => this.generateEmbedding(text))
+        );
+        return batchEmbeddings;
+      });
+
+      const batchResults = await Promise.all(batchPromises);
+
+      // Flatten results
+      for (const batchResult of batchResults) {
+        embeddings.push(...batchResult);
+      }
+
+      logger.debug("Batch group complete", {
+        embeddingsGenerated: embeddings.length,
+        remaining: texts.length - embeddings.length,
+      });
+    }
+
+    logger.info("All batches processed", {
+      totalEmbeddings: embeddings.length,
+    });
+
+    return embeddings;
+  }
+
+  /**
+   * Store embeddings with FULL OPTIMIZATION pipeline
+   */
+>>>>>>> origin/staging
   async storeEmbeddings(
     websiteUrl: string,
     pageUrl: string,
@@ -469,6 +666,47 @@ export class EmbeddingService {
         topScores: [],
         avgSimilarity: 0,
       };
+    }
+  }
+
+  /**
+   * Find relevant content for a user query
+   */
+  async findRelevantContent(
+    query: string,
+    websiteUrl: string,
+    limit = 10,
+    similarityThreshold = 0.25
+  ): Promise<string> {
+    try {
+      if (!query || !websiteUrl) return "";
+
+      const queryEmbedding = await this.generateEmbedding(query);
+
+      const supabase = await createClient();
+
+      // RPC call to match_embeddings (must start with match_embeddings function in DB)
+      const { data: chunks, error } = await supabase.rpc("match_embeddings", {
+        query_embedding: `[${queryEmbedding.join(",")}]`,
+        match_threshold: similarityThreshold,
+        match_count: limit,
+        filter_url: websiteUrl,
+      });
+
+      if (error) {
+        console.error("Supabase vector search error:", error);
+        return "";
+      }
+
+      if (!chunks || chunks.length === 0) {
+        return "";
+      }
+
+      // Format the context
+      return chunks.map((chunk: any) => chunk.content).join("\n\n---\n\n");
+    } catch (error) {
+      console.error("Error finding relevant content:", error);
+      return "";
     }
   }
 }
