@@ -10,6 +10,63 @@ export type Json =
 export interface Database {
     public: {
         Tables: {
+            profiles: {
+                Row: {
+                    id: string;
+                    email: string;
+                    full_name: string | null;
+                    avatar_url: string | null;
+                    company: string | null;
+                    website: string | null;
+                    domain_occupation: string | null;
+                    project_idea: string | null;
+                    referral_source: string | null;
+                    onboarding_completed: boolean;
+                    onboarding_answers: Json | null;
+                    plan_tier: string;
+                    subscription_status: string;
+                    stripe_customer_id?: string | null;
+                    stripe_subscription_id?: string | null;
+                    created_at: string;
+                };
+                Insert: {
+                    id: string;
+                    email: string;
+                    full_name?: string | null;
+                    avatar_url?: string | null;
+                    company?: string | null;
+                    website?: string | null;
+                    domain_occupation?: string | null;
+                    project_idea?: string | null;
+                    referral_source?: string | null;
+                    onboarding_completed?: boolean;
+                    onboarding_answers?: Json | null;
+                    plan_tier?: string;
+                    subscription_status?: string;
+                    created_at?: string;
+                    stripe_customer_id?: string | null;
+                    stripe_subscription_id?: string | null;
+                };
+                Update: {
+                    id?: string;
+                    email?: string;
+                    full_name?: string | null;
+                    avatar_url?: string | null;
+                    company?: string | null;
+                    website?: string | null;
+                    domain_occupation?: string | null;
+                    project_idea?: string | null;
+                    referral_source?: string | null;
+                    onboarding_completed?: boolean;
+                    onboarding_answers?: Json | null;
+                    plan_tier?: string;
+                    subscription_status?: string;
+                    created_at?: string;
+                    stripe_customer_id?: string | null;
+                    stripe_subscription_id?: string | null;
+                };
+                Relationships: [];
+            };
             agents: {
                 Row: {
                     id: string;
@@ -54,28 +111,28 @@ export interface Database {
             };
             website_embeddings: {
                 Row: {
-                    content_section: string;
+                    content: string;
                     created_at: string;
                     embedding: string;
-                    id: number;
+                    id: string; // ✅ Changed from number to string (UUID)
                     metadata: Json;
                     page_url: string;
                     website_url: string;
                 };
                 Insert: {
-                    content_section: string;
+                    content: string;
                     created_at?: string;
                     embedding: string;
-                    id?: number;
+                    id?: string; // ✅ Changed from number to string (UUID)
                     metadata?: Json;
                     page_url: string;
                     website_url: string;
                 };
                 Update: {
-                    content_section?: string;
+                    content?: string;
                     created_at?: string;
                     embedding?: string;
-                    id?: number;
+                    id?: string; // ✅ Changed from number to string (UUID)
                     metadata?: Json;
                     page_url?: string;
                     website_url?: string;

@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import type { Database } from "@/lib/database.types";
 import type { Json } from "@/lib/database.types";
 import { getUserProfile } from "./user";
+import { ingestWebsiteHandler } from "@/jobs/ingest-website";
 
 // Type helpers
 type AgentRow = Database["public"]["Tables"]["agents"]["Row"];
@@ -158,7 +159,7 @@ export async function getAgentStats() {
 
     if (authError || !user) {
       logger.warn("User not authenticated in getAgentStats");
-      return { total: 0, active: 0, inactive: 0, training: 0 };
+      return { total: 0, active: 0, inactive: 0, training: 0, messages: 0 };
     }
 
     const { data: agents, error } = await supabase
@@ -168,20 +169,25 @@ export async function getAgentStats() {
 
     if (error) {
       logger.error("Error fetching agent stats", { error: error.message });
-      return { total: 0, active: 0, inactive: 0, training: 0 };
+      return { total: 0, active: 0, inactive: 0, training: 0, messages: 0 };
     }
+
+    const { count: messagesCount } = await supabase
+      .from("conversations")
+      .select("*", { count: "exact", head: true });
 
     const stats = {
       total: agents?.length || 0,
       active: agents?.filter((a) => a.status === "active").length || 0,
       inactive: agents?.filter((a) => a.status === "inactive").length || 0,
       training: agents?.filter((a) => a.status === "training").length || 0,
+      messages: messagesCount || 0,
     };
 
     return stats;
   } catch (error) {
     logger.error("Exception in getAgentStats", { error });
-    return { total: 0, active: 0, inactive: 0, training: 0 };
+    return { total: 0, active: 0, inactive: 0, training: 0, messages: 0 };
   }
 }
 
@@ -574,16 +580,15 @@ export async function getSingleAgentStats(agentId: string) {
     };
   }
 
-  // Get total messages
+  // ✅ FIXED: Count from 'conversations' table
   const { count } = await supabase
-    .from("analytics_events")
+    .from("conversations")
     .select("*", { count: "exact", head: true })
-    .eq("agent_id", agentId)
-    .eq("event_type", "message_sent");
+    .eq("agent_id", agentId);
 
-  // Get last active time
-  const { data: lastEvent } = await supabase
-    .from("analytics_events")
+  // Get last active time from conversations
+  const { data: lastConv } = await supabase
+    .from("conversations")
     .select("created_at")
     .eq("agent_id", agentId)
     .order("created_at", { ascending: false })
@@ -591,8 +596,8 @@ export async function getSingleAgentStats(agentId: string) {
     .single();
 
   return {
-    totalMessages: count || 0,
-    lastActive: (lastEvent as any)?.created_at || null,
+    totalMessages: (count || 0) * 2, // x2 for User + Assistant
+    lastActive: (lastConv as any)?.created_at || null,
   };
 }
 
@@ -607,22 +612,31 @@ export async function getAgentConversations(agentId: string) {
 
   if (!user) return [];
 
+  // ✅ FIXED: Fetch from correct 'conversations' table (backend logic)
   const { data, error } = await supabase
-    .from("analytics_events")
+    .from("conversations")
     .select("*")
     .eq("agent_id", agentId)
-    .eq("event_type", "message_sent")
     .order("created_at", { ascending: false })
     .limit(20);
 
   if (error) return [];
 
-  return data.map((event: any) => ({
-    id: event.id,
-    role: event.metadata?.role || "unknown",
-    content: event.metadata?.content || "No content available",
-    timestamp: event.created_at,
-  }));
+  // Flat-map to separate messages for the UI
+  return data.flatMap((conv: any) => [
+    {
+      id: `${conv.id}_user`,
+      role: "user",
+      content: conv.user_message,
+      timestamp: conv.created_at,
+    },
+    {
+      id: `${conv.id}_assistant`,
+      role: "assistant",
+      content: conv.assistant_response,
+      timestamp: conv.created_at,
+    }
+  ]);
 }
 
 /**
@@ -698,6 +712,24 @@ export async function getRecentActivity() {
     logger.error("Exception in getRecentActivity", { error });
     return [];
   }
+}
+
+/**
+ * Get all analytics events
+ */
+export async function getAnalyticsEvents() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("analytics_events")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  return data || [];
 }
 
 /**
@@ -836,7 +868,7 @@ export async function addPaymentMethod(
       // Use getStripe function which handles missing package gracefully
       const { getStripe } = await import("@/lib/stripe").catch(() => ({ getStripe: async () => null }));
       const stripe = await getStripe();
-      
+
       if (stripe) {
 
         // Get or create Stripe customer
@@ -940,9 +972,9 @@ export async function removePaymentMethod(): Promise<{
         // Use getStripe function which handles missing package gracefully
         const { getStripe } = await import("@/lib/stripe").catch(() => ({ getStripe: async () => null }));
         const stripe = await getStripe();
-        
+
         if (stripe) {
-          
+
           // Cancel subscription if exists
           if (profile?.stripe_subscription_id) {
             try {
@@ -958,7 +990,7 @@ export async function removePaymentMethod(): Promise<{
             try {
               await stripe.customers.update(profile.stripe_customer_id, {
                 invoice_settings: {
-                  default_payment_method: null,
+                  default_payment_method: null as any,
                 },
               });
             } catch (error) {
@@ -999,4 +1031,55 @@ export async function removePaymentMethod(): Promise<{
         error instanceof Error ? error.message : "Failed to remove payment method",
     };
   }
+}
+
+/**
+ * ✅ FIXED: Create Agent + Ingest Content (Wrapper for UI)
+ * Ensures backward compatibility with "createAgentJson" expectation
+ */
+export async function createAgentJson(data: {
+  name: string;
+  url: string;
+  role: string;
+  tone: string;
+}) {
+  logger.info("createAgentJson called", { data });
+
+  // 1. Create the agent in DB
+  const result = await createAgent({
+    name: data.name,
+    websiteUrl: data.url,
+    role: data.role as any,
+    settings: {
+      tone: data.tone,
+      matchThreshold: 0.5, // Default for good matching
+    },
+  });
+
+  if (!result.success || !result.agentId) {
+    return result;
+  }
+
+  // 2. Trigger Ingestion (Backend Brain)
+  // We await this so the user gets a "ready" agent, matching their request to "analyze and ingest"
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    // Run ingestion directly (Server Action / Node environment)
+    await ingestWebsiteHandler({
+      url: data.url,
+      userId: user?.id,
+      maxPages: 50, // ✅ Updated to 50 based on user request ("almost all")
+      forceRefresh: true
+    });
+
+    logger.info("Ingestion completed for new agent", { agentId: result.agentId });
+  } catch (e) {
+    logger.error("Ingestion triggered failed", { error: e });
+    // We don't fail the request because the agent DOES exist, 
+    // and the background job system (if active) might retry or user can re-sync.
+  }
+
+  return result;
 }

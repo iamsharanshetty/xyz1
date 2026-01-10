@@ -61,9 +61,13 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       pages = await scraper.scrapeWebsite();
       scraperUsed = "axios";
 
-      if (!pages || pages.length === 0) {
+      // ✅ IMPROVED: Check for meaningful content, not just page count
+      // SPAs often return 1 page (index.html) with no content via Axios
+      const hasMeaningfulContent = pages && pages.some(p => p.content && p.content.length > 500);
+
+      if (!pages || pages.length === 0 || !hasMeaningfulContent) {
         await logger.warn(
-          "No pages found with HTTP scraper, trying browser..."
+          "Insufficient content found with HTTP scraper (likely SPA), switching to browser..."
         );
         const browserScraper = new BrowserScraper(
           payload.url,

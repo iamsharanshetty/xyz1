@@ -1,6 +1,7 @@
 //Created this file for testing
 import { WebScraper } from "./scraper";
 import { EmbeddingService } from "./embeddings";
+import { createClient } from "../supabase/server";
 
 /**
  * Test websites with different tech stacks
@@ -108,7 +109,8 @@ export class ContentTester {
         {
           title: firstPage.title,
           scrapedAt: new Date().toISOString(),
-        }
+        },
+        await createClient()
       );
 
       result.embeddingsCreated = embeddingResult.chunksSaved;
@@ -116,9 +118,9 @@ export class ContentTester {
       result.costSavings =
         embeddingResult.chunksCreated > 0
           ? Math.round(
-              (embeddingResult.chunksSkipped / embeddingResult.chunksCreated) *
-                100
-            )
+            (embeddingResult.chunksSkipped / embeddingResult.chunksCreated) *
+            100
+          )
           : 0;
 
       result.success = true;

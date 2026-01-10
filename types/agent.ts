@@ -61,6 +61,7 @@ export interface AgentSettings {
 
   // Email (deprecated - use webhooks instead)
   notificationEmail?: string; // Email for notifications (validated if provided)
+  sendLeads?: boolean; // Automatically forward leads to webhook (default: false)
 }
 
 // ============================================

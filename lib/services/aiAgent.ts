@@ -13,6 +13,40 @@ import type { AgentSettings, LeadData } from "@/types/agent";
 import { AGENT_SETTINGS_DEFAULTS } from "@/types/agent";
 import { parsePhoneNumber, isValidPhoneNumber } from "libphonenumber-js";
 
+// Helper for comprehensive URL normalization
+function normalizeUrlVariations(url: string): string[] {
+  try {
+    const urlObj = new URL(url);
+    const variations = new Set<string>();
+
+    // Base variations
+    variations.add(url);
+    const withSlash = url.endsWith("/") ? url : `${url}/`;
+    const withoutSlash = url.endsWith("/") ? url.slice(0, -1) : url;
+    variations.add(withSlash);
+    variations.add(withoutSlash);
+
+    // Origin variations
+    variations.add(urlObj.origin);
+    variations.add(`${urlObj.origin}/`);
+
+    // WWW variations
+    if (urlObj.hostname.startsWith("www.")) {
+      const withoutWww = url.replace("www.", "");
+      variations.add(withoutWww);
+      variations.add(withoutWww.endsWith("/") ? withoutWww : `${withoutWww}/`);
+    } else {
+      const withWww = url.replace("://", "://www.");
+      variations.add(withWww);
+      variations.add(withWww.endsWith("/") ? withWww : `${withWww}/`);
+    }
+
+    return Array.from(variations);
+  } catch (e) {
+    return [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`];
+  }
+}
+
 export interface AgentMessage {
   role: "user" | "assistant" | "system";
   content: string;
@@ -34,11 +68,11 @@ export interface AgentContext {
  */
 interface IntentDetectionStats {
   method:
-    | "strong_keyword"
-    | "negative_keyword"
-    | "cached"
-    | "moderate_keyword"
-    | "llm_fallback";
+  | "strong_keyword"
+  | "negative_keyword"
+  | "cached"
+  | "moderate_keyword"
+  | "llm_fallback";
   hasIntent: boolean;
   duration: number; // milliseconds
 }
@@ -91,7 +125,7 @@ export class AIAgentService {
 
       // ✅ QUERY EXPANSION: Enhance query to improve matching
       const expandedQuery = this.expandQuery(query, websiteUrl);
-      
+
       logger.debug("Context search with configurable parameters", {
         websiteUrl,
         originalQuery: query.substring(0, 50),
@@ -108,18 +142,15 @@ export class AIAgentService {
       });
 
       const embeddingVector = queryEmbedding.data[0].embedding;
-      const embeddingString = JSON.stringify(embeddingVector);
+      // const embeddingString = JSON.stringify(embeddingVector); // ❌ REMOVED: Sending string causes type mismatch with vector(1536)
 
       logger.debug("Calling match_website_content RPC", {
         embeddingLength: embeddingVector.length,
-        stringLength: embeddingString.length,
+        // stringLength: embeddingString.length,
       });
 
       // ✅ CRITICAL FIX: Try multiple URL variations to handle trailing slash inconsistencies
-      const urlVariations = [
-        websiteUrl, // Original URL
-        websiteUrl.endsWith("/") ? websiteUrl.slice(0, -1) : websiteUrl + "/", // Toggle trailing slash
-      ];
+      const urlVariations = normalizeUrlVariations(websiteUrl);
 
       let data = null;
       let error = null;
@@ -128,7 +159,7 @@ export class AIAgentService {
       // Try each URL variation
       for (const urlVariant of urlVariations) {
         const result = await (supabase.rpc as any)("match_website_content", {
-          query_embedding: embeddingString,
+          query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector (number[])
           match_threshold: validatedThreshold,
           match_count: validatedCount,
           website_url_filter: urlVariant,
@@ -221,7 +252,7 @@ export class AIAgentService {
             const fallbackResult = await (supabase.rpc as any)(
               "match_website_content",
               {
-                query_embedding: embeddingString,
+                query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector
                 match_threshold: fallbackThreshold,
                 match_count: validatedCount,
                 website_url_filter: urlVariant,
@@ -260,7 +291,7 @@ export class AIAgentService {
         }
       }
 
-      const results = data.map((item: any) => item.content_section) || [];
+      const results = data.map((item: any) => item.content) || []; // ✅ Renamed from content_section
 
       logger.debug("Context search completed", {
         resultsCount: results.length,
@@ -752,9 +783,9 @@ Answer:`;
 
       const modelSettings = settings
         ? {
-            temperature: settings.temperature,
-            maxTokens: settings.maxTokens,
-          }
+          temperature: settings.temperature,
+          maxTokens: settings.maxTokens,
+        }
         : undefined;
 
       const assistantResponse = await this._langChainService.generateResponse(

@@ -1,20 +1,15 @@
 "use client";
 
+import { useChat } from "@ai-sdk/react";
 import { useState, useRef, useEffect } from "react";
 import { Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ChatWidgetProps {
-  agentId: string; // ✅ Required from incoming
+  agentId?: string;
   websiteUrl?: string;
   primaryColor?: string;
   title?: string;
-}
-
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
 }
 
 export function ChatWidget({
@@ -23,21 +18,23 @@ export function ChatWidget({
   primaryColor = "#2563eb",
   title = "WebRep AI",
 }: ChatWidgetProps) {
-  // ✅ State Management (from incoming branch)
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string>(
-    () => `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-  );
 
-  // ✅ Refs (from incoming branch)
+  // AI SDK v4 useChat - simplified configuration
+  const { messages, isLoading, error, append, reload } = useChat({
+    api: "/api/v2/chat",
+    body: {
+      agentId,
+      websiteUrl,
+    },
+    onError: (err: Error) => {
+      console.error("Chat error:", err);
+    },
+  });
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // ✅ Auto-scroll to bottom
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -48,177 +45,12 @@ export function ChatWidget({
     }
   }, [messages, isOpen]);
 
-  // ✅ Load conversation history when widget opens (from incoming branch)
-  useEffect(() => {
-    if (isOpen && messages.length === 0 && conversationId) {
-      loadConversationHistory();
-    }
-  }, [isOpen]);
-
-  const loadConversationHistory = async () => {
-    try {
-      const response = await fetch(
-        `/api/v2/chat?conversationId=${conversationId}`
-      );
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success && result.data.messages.length > 0) {
-          const formattedMessages: Message[] = result.data.messages.map(
-            (msg: any, idx: number) => ({
-              id: `${conversationId}_${idx}`,
-              role: msg.role,
-              content: msg.content,
-            })
-          );
-          setMessages(formattedMessages);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load conversation history:", err);
-    }
-  };
-
-  // ✅ Full SSE Streaming Implementation (from incoming branch)
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
 
-    const userMessage = input.trim();
-    const userMessageId = `${conversationId}_${Date.now()}`;
-
-    // Add user message
-    setMessages((prev) => [
-      ...prev,
-      { id: userMessageId, role: "user", content: userMessage },
-    ]);
+    append({ role: "user", content: input });
     setInput("");
-    setIsLoading(true);
-    setError(null);
-
-    // Create abort controller for stop functionality
-    abortControllerRef.current = new AbortController();
-
-    try {
-      const response = await fetch("/api/v2/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          agentId, // ✅ Pass agentId to backend
-          message: userMessage,
-          conversationId,
-          websiteUrl, // ✅ Include websiteUrl if provided
-          stream: true,
-        }),
-        signal: abortControllerRef.current.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("No response body");
-      }
-
-      const decoder = new TextDecoder();
-      let assistantMessage = "";
-      const assistantMessageId = `${conversationId}_${Date.now()}_assistant`;
-      let isFirstToken = true;
-
-      // ✅ SSE Stream Processing
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            try {
-              const data = JSON.parse(line.slice(6));
-
-              if (data.type === "token") {
-                // ✅ CRITICAL FIX: On first token, hide loading and add assistant message
-                if (isFirstToken) {
-                  isFirstToken = false;
-                  setIsLoading(false); // Hide loading dots immediately
-                  assistantMessage = data.token;
-
-                  // Add assistant message with first token
-                  setMessages((prev) => [
-                    ...prev,
-                    {
-                      id: assistantMessageId,
-                      role: "assistant",
-                      content: assistantMessage,
-                    },
-                  ]);
-                } else {
-                  // Subsequent tokens: just update the content
-                  assistantMessage += data.token;
-                  setMessages((prev) =>
-                    prev.map((msg) =>
-                      msg.id === assistantMessageId
-                        ? { ...msg, content: assistantMessage }
-                        : msg
-                    )
-                  );
-                }
-              } else if (data.type === "done") {
-                // Final message
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === assistantMessageId
-                      ? { ...msg, content: data.fullResponse }
-                      : msg
-                  )
-                );
-              } else if (data.type === "error") {
-                throw new Error(data.error || "An error occurred");
-              }
-            } catch (parseError) {
-              // Skip invalid JSON lines
-              console.warn("Failed to parse SSE line:", line);
-            }
-          }
-        }
-      }
-
-      setIsLoading(false);
-    } catch (err: any) {
-      if (err.name === "AbortError") {
-        console.log("Request was aborted");
-      } else {
-        console.error("Chat error:", err);
-        setError(err.message || "Failed to send message. Please try again.");
-        // Remove the empty assistant message on error
-        setMessages((prev) => prev.filter((msg) => msg.content !== ""));
-      }
-      setIsLoading(false);
-    }
-  };
-
-  // ✅ Stop/Cancel streaming (from incoming branch)
-  const handleStop = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      setIsLoading(false);
-    }
-  };
-
-  // ✅ Retry failed message (from HEAD branch)
-  const handleRetry = () => {
-    setError(null);
-    // Get the last user message and resend it
-    const lastUserMessage = [...messages]
-      .reverse()
-      .find((m) => m.role === "user");
-    if (lastUserMessage) {
-      setInput(lastUserMessage.content);
-    }
   };
 
   const bgPrimary = { backgroundColor: primaryColor };
@@ -266,7 +98,6 @@ export function ChatWidget({
 
         {/* Messages Area */}
         <div className="h-[460px] overflow-y-auto p-4 bg-slate-50 dark:bg-slate-950/50 space-y-4 scroll-smooth">
-          {/* ✅ Welcome message */}
           {messages.length === 0 && (
             <div className="text-center text-slate-500 mt-10">
               <p className="mb-2">Hi! How can I help you today?</p>
@@ -276,7 +107,6 @@ export function ChatWidget({
             </div>
           )}
 
-          {/* ✅ Messages */}
           {messages.map((m) => (
             <div
               key={m.id}
@@ -299,7 +129,6 @@ export function ChatWidget({
             </div>
           ))}
 
-          {/* ✅ Loading indicator - only show when isLoading is true */}
           {isLoading && (
             <div className="flex w-full justify-start">
               <div className="bg-white dark:bg-slate-800 rounded-2xl rounded-bl-none px-4 py-3 shadow-sm border border-slate-200 dark:border-slate-700 flex gap-1">
@@ -310,13 +139,12 @@ export function ChatWidget({
             </div>
           )}
 
-          {/* ✅ Error message with retry button */}
           {error && (
-            <div className="flex items-center justify-center gap-2 text-red-500 text-xs mt-2 p-3 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900">
-              <span>{error}</span>
+            <div className="flex items-center justify-center gap-2 text-red-500 text-xs mt-2">
+              <span>Something went wrong. Please try again.</span>
               <button
-                onClick={handleRetry}
-                className="underline hover:text-red-600 font-medium"
+                onClick={() => reload()}
+                className="underline hover:text-red-600"
               >
                 Retry
               </button>
@@ -336,20 +164,13 @@ export function ChatWidget({
               placeholder="Type a message..."
               disabled={isLoading}
             />
-            {/* ✅ Stop/Send button toggle */}
             <button
-              type={isLoading ? "button" : "submit"}
-              onClick={isLoading ? handleStop : undefined}
-              disabled={!isLoading && !input.trim()}
+              type="submit"
+              disabled={isLoading || !input.trim()}
               className="p-3 rounded-full text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all transform active:scale-95"
               style={bgPrimary}
-              title={isLoading ? "Stop generating" : "Send message"}
             >
-              {isLoading ? (
-                <X className="w-4 h-4" />
-              ) : (
-                <Send className="w-4 h-4 ml-0.5" />
-              )}
+              <Send className="w-4 h-4 ml-0.5" />
             </button>
           </form>
         </div>
@@ -360,7 +181,6 @@ export function ChatWidget({
         onClick={() => setIsOpen(!isOpen)}
         className="w-14 h-14 rounded-full shadow-2xl flex items-center justify-center text-white hover:scale-105 active:scale-95 transition-all duration-300 pointer-events-auto"
         style={bgPrimary}
-        aria-label={isOpen ? "Close chat" : "Open chat"}
       >
         {isOpen ? (
           <X className="w-6 h-6" />

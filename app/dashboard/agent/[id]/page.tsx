@@ -1,8 +1,5 @@
-import {
-  getAgent,
-  getSingleAgentStats,
-  getAgentConversations,
-} from "@/lib/actions/agents";
+
+import { getAgent as getAgentById, getSingleAgentStats, getAgentConversations } from "@/lib/actions/agents";
 import { AgentTestWrapper } from "@/components/agents/AgentTestWrapper";
 import { ArrowLeft, Bot, Activity, Trash2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -21,7 +18,7 @@ interface PageProps {
 
 export default async function AgentDetailsPage({ params }: PageProps) {
   const { id } = await params;
-  const agent = (await getAgent(id)) as any;
+  const agent = await getAgentById(id) as any;
   const stats = await getSingleAgentStats(id);
   const conversations = await getAgentConversations(id);
 
@@ -44,14 +41,7 @@ export default async function AgentDetailsPage({ params }: PageProps) {
         <div className="flex-1">
           <h1 className="text-2xl font-bold flex items-center gap-2">
             {agent.name}
-            <Badge
-              variant="outline"
-              className={
-                agent.status === "active" || agent.status === "running"
-                  ? "bg-green-500/10 text-green-600 border-green-500/20"
-                  : "bg-gray-100 text-gray-500"
-              }
-            >
+            <Badge variant="outline" className={agent.status === 'active' || agent.status === 'running' ? "bg-green-500/10 text-green-600 border-green-500/20" : "bg-gray-100 text-gray-500"}>
               {agent.status}
             </Badge>
           </h1>
@@ -73,23 +63,17 @@ export default async function AgentDetailsPage({ params }: PageProps) {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <label className="text-sm font-medium text-muted-foreground">
-                  Role
-                </label>
+                <label className="text-sm font-medium text-muted-foreground">Role</label>
                 <p className="text-base font-medium">{agent.role}</p>
               </div>
               <div>
-                <label className="text-sm font-medium text-muted-foreground">
-                  Description
-                </label>
+                <label className="text-sm font-medium text-muted-foreground">Description</label>
                 <p className="text-sm text-foreground/80 leading-relaxed">
                   {settings.description || "No description provided."}
                 </p>
               </div>
               <div>
-                <label className="text-sm font-medium text-muted-foreground">
-                  Source URL
-                </label>
+                <label className="text-sm font-medium text-muted-foreground">Source URL</label>
                 <p className="text-sm text-blue-600 hover:underline cursor-pointer">
                   {settings.url || "N/A"}
                 </p>
@@ -100,8 +84,7 @@ export default async function AgentDetailsPage({ params }: PageProps) {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
-                <MessageCircle className="w-5 h-5 text-green-500" /> Recent
-                Conversations
+                <MessageCircle className="w-5 h-5 text-green-500" /> Recent Conversations
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -112,26 +95,19 @@ export default async function AgentDetailsPage({ params }: PageProps) {
               ) : (
                 <div className="space-y-4">
                   {conversations.map((msg: any) => (
-                    <div
-                      key={msg.id}
-                      className="flex flex-col gap-1 p-3 rounded-lg border bg-card/50"
-                    >
+                    <div key={msg.id} className="flex flex-col gap-1 p-3 rounded-lg border bg-card/50">
                       <div className="flex justify-between items-center">
                         <Badge
                           variant="secondary"
                           className={cn(
                             "text-xs capitalize",
-                            msg.role === "user"
-                              ? "bg-blue-500/10 text-blue-600"
-                              : "bg-green-500/10 text-green-600"
+                            msg.role === 'user' ? "bg-blue-500/10 text-blue-600" : "bg-green-500/10 text-green-600"
                           )}
                         >
                           {msg.role}
                         </Badge>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatDistanceToNow(new Date(msg.timestamp), {
-                            addSuffix: true,
-                          })}
+                          {formatDistanceToNow(new Date(msg.timestamp), { addSuffix: true })}
                         </span>
                       </div>
                       <p className="text-sm mt-1 whitespace-pre-wrap line-clamp-3">
@@ -162,9 +138,7 @@ export default async function AgentDetailsPage({ params }: PageProps) {
                 <span className="text-muted-foreground">Last Active</span>
                 <span className="font-bold">
                   {stats.lastActive
-                    ? formatDistanceToNow(new Date(stats.lastActive), {
-                        addSuffix: true,
-                      })
+                    ? formatDistanceToNow(new Date(stats.lastActive), { addSuffix: true })
                     : "Never"}
                 </span>
               </div>

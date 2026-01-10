@@ -34,10 +34,10 @@ const EMBEDDING_CONFIG = {
 // TYPES
 // =====================================================
 interface SearchResult {
-  id: number;
+  id: string; // ✅ Changed from number to string (UUID)
   website_url: string;
   page_url: string;
-  content_section: string;
+  content: string; // ✅ Renamed from content_section
   similarity: number;
   metadata: any;
   match_type: "semantic" | "keyword" | "hybrid";
@@ -289,7 +289,7 @@ async function keywordSearch(
       .in("website_url", websiteUrls)
       .or(
         keywords
-          .map((keyword) => `content_section.ilike.%${keyword}%`)
+          .map((keyword) => `content.ilike.%${keyword}%`) // ✅ Updated column name
           .join(",")
       )
       .limit(matchCount);
@@ -300,7 +300,7 @@ async function keywordSearch(
       id: item.id,
       website_url: item.website_url,
       page_url: item.page_url,
-      content_section: item.content_section,
+      content: item.content, // ✅ Updated column name
       similarity: 0.5,
       metadata: item.metadata,
       match_type: "keyword" as const,
@@ -316,8 +316,9 @@ async function keywordSearch(
 export class EmbeddingService {
   async deleteWebsiteEmbeddings(
     websiteUrl: string,
-    supabase: any
+    supabase: any = null
   ): Promise<void> {
+    if (!supabase) supabase = createServiceClient();
     const urlVariations = normalizeUrl(websiteUrl);
 
     const { error } = await supabase
@@ -337,8 +338,9 @@ export class EmbeddingService {
     pageUrl: string,
     content: string,
     metadata: any,
-    supabase: any
-  ): Promise<{ chunksSaved: number }> {
+    supabase: any = null
+  ): Promise<{ chunksSaved: number; chunksCreated: number; chunksSkipped: number }> {
+    if (!supabase) supabase = createServiceClient();
     // Split content into chunks (approx 1000 chars each)
     const chunks = this.splitIntoChunks(content, 1000);
 
@@ -349,7 +351,7 @@ export class EmbeddingService {
     const records = chunks.map((chunk, index) => ({
       website_url: websiteUrl,
       page_url: pageUrl,
-      content_section: chunk,
+      content: chunk, // ✅ Renamed from content_section
       embedding: embeddings[index],
       metadata: {
         ...metadata,
@@ -365,7 +367,11 @@ export class EmbeddingService {
       throw new Error(`Failed to store embeddings: ${error.message}`);
     }
 
-    return { chunksSaved: records.length };
+    return {
+      chunksSaved: records.length,
+      chunksCreated: records.length,
+      chunksSkipped: 0
+    };
   }
 
   private splitIntoChunks(text: string, chunkSize: number): string[] {
@@ -404,7 +410,7 @@ export class EmbeddingService {
     // Get total count and sample embeddings
     const { data, error, count } = await supabase
       .from("website_embeddings")
-      .select("id, page_url, content_section, metadata", { count: "exact" })
+      .select("id, page_url, content, metadata", { count: "exact" }) // ✅ Updated column name
       .in("website_url", urlVariations)
       .limit(5);
 
@@ -454,7 +460,7 @@ export class EmbeddingService {
           page_url: r.page_url,
           similarity: r.similarity,
           match_type: r.match_type,
-          content_preview: r.content_section.substring(0, 200) + "...",
+          content_preview: r.content.substring(0, 200) + "...", // ✅ Updated column name
         })),
         topScores,
         avgSimilarity,
@@ -470,6 +476,10 @@ export class EmbeddingService {
         avgSimilarity: 0,
       };
     }
+  }
+
+  async findRelevantContent(query: string, websiteUrl: string): Promise<SearchResult[]> {
+    return searchSimilarContent(query, websiteUrl);
   }
 }
 
@@ -532,7 +542,7 @@ export async function searchSimilarContent(
     }
 
     // Merge results
-    const resultMap = new Map<number, SearchResult>();
+    const resultMap = new Map<string, SearchResult>(); // ✅ Changed key from number to string
 
     for (const result of [...semanticResults, ...keywordResults]) {
       const existing = resultMap.get(result.id);

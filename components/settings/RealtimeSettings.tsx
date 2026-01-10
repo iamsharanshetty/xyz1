@@ -8,9 +8,9 @@ import { SecurityAccessCard } from "@/components/settings/SecurityAccessCard";
 
 interface Profile {
     id: string;
-    full_name: string;
-    email: string;
-    website_url?: string;
+    full_name: string | null;
+    email: string | null;
+    website_url?: string | null;
     onboarding_answers?: any;
 }
 
@@ -43,7 +43,7 @@ export default function RealtimeSettings({ initialProfile }: { initialProfile: P
                 initialSettings={onboarding.default_agent_settings || {}}
             />
 
-            <SecurityAccessCard email={profile.email} />
+            <SecurityAccessCard email={profile.email || ""} />
         </div>
     );
 }
