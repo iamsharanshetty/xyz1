@@ -407,30 +407,11 @@ export class EmbeddingService {
    * Generate embedding with retry logic and rate limiting
    */
   async generateEmbedding(text: string, retryCount = 0): Promise<number[]> {
-    // Helper function for rate limiting needs to be imported or defined.
-    // Assuming withRateLimit is global or imported. If not, this might break.
-    // Staging must have added it.
-
     if (!text || text.trim().length === 0) {
       throw new Error("Cannot generate embedding for empty text");
     }
 
-    if (text.length > EMBEDDING_CONFIG.dimensions * 10) { // Approx check
-      // Using simpler check for now as config.ingestion might be missing
-      // Reverting to simpler implementation if config missing
-    }
-
-    // ... Staging implementation ...
-    // Note: I am pasting the Staging implementation but I need to be careful about imports.
-    // The previous view of the file showed `withRateLimit` usage.
-    // `config` was also used.
-    // Use the Staging block exactly as it appeared in view_file.
-
     try {
-      /* Implementation simplified for reliability if helper missing */
-      /* Actually, I will paste the code exactly as seen in the conflicted block, assuming headers are there */
-      /* Wait, the view showed `config.ingestion.maxContentLength`. `config` import might be missing in HEAD? */
-      /* I will stick to pasting the code and then fixing imports if needed. */
 
       const response = await openai.embeddings.create({
         model: EMBEDDING_CONFIG.model,
