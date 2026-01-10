@@ -1,5 +1,6 @@
 // lib/supabase/server.ts
 import { createServerClient } from "@supabase/ssr";
+import { type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { Database } from "../database.types";
 
@@ -27,7 +28,7 @@ export async function createClient() {
         },
       },
     }
-  );
+  ) as unknown as SupabaseClient<Database>;
 }
 
 // ✅ Export helper types for easy access
