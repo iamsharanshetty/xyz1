@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, Bot, Check, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +27,7 @@ const PROGRESS_STEPS = [
   "Storing in database...",
 ];
 
-export default function CreateAgentPage() {
+function CreateAgentPageContent() {
   const searchParams = useSearchParams();
   const urlFromParam = searchParams.get("url");
 
@@ -84,7 +85,7 @@ export default function CreateAgentPage() {
         if (!response.ok) {
           throw new Error(
             result.error?.message ||
-              `Failed to check job status: ${response.status}`
+            `Failed to check job status: ${response.status}`
           );
         }
 
@@ -98,8 +99,7 @@ export default function CreateAgentPage() {
             );
             setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
             console.log(
-              `Progress: ${progress}% - Step ${stepIndex + 1}/${
-                PROGRESS_STEPS.length
+              `Progress: ${progress}% - Step ${stepIndex + 1}/${PROGRESS_STEPS.length
               }`
             );
           } else if (status === "running") {
@@ -208,7 +208,7 @@ export default function CreateAgentPage() {
           url: url,
           useBrowser: true,
           forceRefresh: true,
-          maxPages: 50,
+          maxPages: 5, // Reduced from 50 to 5 for faster generation
         }),
       });
 
@@ -284,299 +284,253 @@ export default function CreateAgentPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row md:overflow-hidden transition-all duration-500 ease-in-out">
-      {/* Left Panel (Input) */}
-      <div
-        className={cn(
-          "flex flex-col justify-center p-6 transition-all duration-500 ease-in-out",
-          step === "input"
-            ? "w-full items-center"
-            : "w-full md:w-1/3 border-r bg-muted/10"
-        )}
-      >
-        <div
-          className={cn(
-            "w-full max-w-md space-y-6",
-            step !== "input" && "opacity-80 pointer-events-none"
-          )}
-        >
-          <div className="space-y-2 text-center md:text-left">
-            <h1 className="text-3xl font-bold tracking-tight">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] animate-in fade-in duration-500">
+
+      {/* Step 1: Input */}
+      {step === "input" && (
+        <div className="w-full max-w-2xl space-y-8 text-center">
+          <div className="space-y-4">
+            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-violet-600 dark:from-blue-400 dark:to-violet-400">
               Create New Agent
             </h1>
-            <p className="text-muted-foreground">
-              Enter your website URL to generate a custom AI agent.
+            <p className="text-lg text-muted-foreground max-w-md mx-auto">
+              Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
             </p>
           </div>
 
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor="website-url" className="text-sm font-medium">
-                Website URL
-              </label>
-              <Input
-                id="website-url"
-                placeholder="https://example.com"
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  if (error) setError("");
-                }}
-                disabled={step !== "input" || isLoading}
-                aria-invalid={!!error}
-              />
-              {error && (
-                <div className="flex items-center text-sm text-red-500 mt-1">
-                  <AlertCircle className="h-4 w-4 mr-1" />
-                  {error}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Agent Role</label>
-              <RadioGroup
-                value={selectedRole}
-                onValueChange={(value) => setSelectedRole(value as AgentRole)}
-                className="grid gap-2"
-                disabled={step !== "input" || isLoading}
-              >
-                {AGENT_ROLES.map((role) => (
-                  <div key={role.id}>
-                    <RadioGroupItem
-                      value={role.id}
-                      id={role.id}
-                      className="peer sr-only"
-                    />
-                    <label
-                      htmlFor={role.id}
-                      className={cn(
-                        "flex items-start space-x-3 rounded-md border p-3 cursor-pointer hover:bg-accent transition-colors peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-accent",
-                        step !== "input" && "cursor-default"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "mt-0.5 h-4 w-4 rounded-full border border-primary flex items-center justify-center",
-                          selectedRole === role.id
-                            ? "bg-primary"
-                            : "bg-transparent"
-                        )}
-                      >
-                        {selectedRole === role.id && (
-                          <div className="h-2 w-2 rounded-full bg-background" />
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium leading-none">
-                          {role.label}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {role.description}
-                        </p>
-                      </div>
-                    </label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </div>
-
-            {step === "input" && (
-              <Button
-                className="w-full"
-                size="lg"
-                onClick={handleStart}
-                disabled={isLoading}
-                isLoading={isLoading}
-              >
-                {isLoading ? "Starting..." : "Generate Agent"}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Right Panel (Progress / Settings) */}
-      <div
-        className={cn(
-          "flex-1 p-6 transition-all duration-500 ease-in-out overflow-y-auto",
-          step === "input" ? "hidden" : "block"
-        )}
-      >
-        <div className="h-full flex flex-col justify-center max-w-2xl mx-auto">
-          {step === "generating" && (
-            <div className="space-y-8">
-              <div className="space-y-2">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  Building your agent...
-                </h2>
-                <p className="text-muted-foreground">Analyzing {url}</p>
-                {currentJobId && (
-                  <p className="text-xs text-muted-foreground font-mono">
-                    Job ID: {currentJobId}
-                  </p>
-                )}
-              </div>
-
+          <Card className="border-border/50 shadow-2xl shadow-blue-500/10 bg-card/80 backdrop-blur-sm overflow-hidden p-2">
+            <CardContent className="p-8 space-y-8">
               <div className="space-y-4">
-                {PROGRESS_STEPS.map((text, index) => (
-                  <div key={index} className="flex items-center space-x-3">
-                    {index < progressIndex ? (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <Check className="h-4 w-4" />
-                      </div>
-                    ) : index === progressIndex ? (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary">
-                        <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      </div>
-                    ) : (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full border border-muted-foreground/30">
-                        <span className="text-xs">{index + 1}</span>
+                <div className="space-y-2 text-left">
+                  <label htmlFor="website-url" className="text-sm font-medium ml-1">
+                    Website URL
+                  </label>
+                  <div className="relative">
+                    <Input
+                      id="website-url"
+                      placeholder="https://"
+                      value={url}
+                      onChange={(e) => {
+                        setUrl(e.target.value);
+                        if (error) setError("");
+                      }}
+                      className="h-14 pl-6 text-lg bg-secondary/30 border-border/50 focus:ring-2 focus:ring-blue-500/20 rounded-xl"
+                      disabled={isLoading}
+                      autoFocus
+                    />
+                    {error && (
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center text-sm text-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-1 rounded-full">
+                        <AlertCircle className="h-4 w-4 mr-1.5" />
+                        {error}
                       </div>
                     )}
-                    <span
-                      className={cn(
-                        "text-sm transition-colors",
-                        index === progressIndex
-                          ? "font-medium text-foreground"
-                          : index < progressIndex
-                          ? "text-muted-foreground"
-                          : "text-muted-foreground/50"
-                      )}
-                    >
-                      {text}
-                    </span>
                   </div>
-                ))}
-              </div>
-
-              {/* Cancel Button */}
-              <div className="flex justify-center pt-4">
-                <Button
-                  variant="outline"
-                  onClick={handleCancelJob}
-                  disabled={!currentJobId}
-                >
-                  Cancel Analysis
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {step === "settings" && analysisResult && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <h2 className="text-2xl font-semibold">Agent Created!</h2>
-                  <p className="text-muted-foreground">
-                    Analyzed{" "}
-                    {analysisResult.pagesProcessed ||
-                      analysisResult.pagesScraped}{" "}
-                    pages successfully
-                  </p>
                 </div>
-                <Bot className="h-12 w-12 text-primary" />
+
+                <div className="space-y-3 text-left">
+                  <label className="text-sm font-medium ml-1">Agent Personality</label>
+                  <RadioGroup
+                    value={selectedRole}
+                    onValueChange={(value) => setSelectedRole(value as AgentRole)}
+                    className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                    disabled={isLoading}
+                  >
+                    {AGENT_ROLES.map((role) => (
+                      <label
+                        key={role.id}
+                        htmlFor={role.id}
+                        className={cn(
+                          "relative flex items-center space-x-3 rounded-xl border border-border p-4 cursor-pointer transition-all duration-200 hover:border-blue-500/30 hover:bg-blue-500/5",
+                          selectedRole === role.id ? "border-blue-500 bg-blue-500/5 ring-1 ring-blue-500" : "bg-card"
+                        )}
+                      >
+                        <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
+                        <div className={cn("flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-colors",
+                          selectedRole === role.id ? "bg-blue-600 text-white" : "bg-secondary text-muted-foreground"
+                        )}>
+                          <Bot className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-foreground">{role.label}</p>
+                          <p className="text-xs text-muted-foreground">{role.description}</p>
+                        </div>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                </div>
               </div>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Analysis Results</CardTitle>
-                  <CardDescription>
-                    Your website has been processed
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Pages Scraped
-                      </p>
-                      <p className="text-2xl font-bold">
-                        {analysisResult.pagesScraped || 0}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Pages Processed
-                      </p>
-                      <p className="text-2xl font-bold">
-                        {analysisResult.pagesProcessed || 0}
-                      </p>
-                    </div>
+              <Button
+                className="w-full h-14 text-lg font-bold shadow-lg shadow-blue-600/25 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700 text-white transition-all duration-300 hover:scale-[1.01]"
+                onClick={handleStart}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" /> Starting...
+                  </>
+                ) : (
+                  <>
+                    Generate Agent <ArrowRight className="w-5 h-5 ml-2" />
+                  </>
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Step 2: Generating */}
+      {step === "generating" && (
+        <div className="w-full max-w-md space-y-8 text-center">
+          <div className="relative w-24 h-24 mx-auto">
+            <div className="absolute inset-0 bg-blue-500/20 rounded-full animate-ping" />
+            <div className="relative bg-card border border-border shadow-2xl rounded-full w-full h-full flex items-center justify-center">
+              <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-2xl font-bold tracking-tight">Scanning Website</h2>
+            <p className="text-muted-foreground">Analyzing {url}</p>
+          </div>
+
+          <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-blue-600 to-violet-600 transition-all duration-500 ease-out"
+              style={{ width: `${((progressIndex + 1) / PROGRESS_STEPS.length) * 100}%` }}
+            />
+          </div>
+
+          <div className="space-y-3">
+            {PROGRESS_STEPS.map((text, index) => (
+              <div key={index} className={cn("flex items-center gap-3 transition-opacity duration-300",
+                index === progressIndex ? "opacity-100 scale-105" : "opacity-40 scale-95"
+              )}>
+                <div className={cn("w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border",
+                  index < progressIndex ? "bg-green-500 border-green-500 text-white" :
+                    index === progressIndex ? "bg-blue-600 border-blue-600 text-white animate-pulse" : "border-border text-muted-foreground"
+                )}>
+                  {index < progressIndex ? <Check className="w-3 h-3" /> : index + 1}
+                </div>
+                <span className={cn("text-sm font-medium", index === progressIndex ? "text-blue-600" : "text-muted-foreground")}>
+                  {text}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <Button variant="ghost" className="text-muted-foreground hover:text-red-500" onClick={handleCancelJob}>
+            Cancel Process
+          </Button>
+        </div>
+      )}
+
+      {/* Step 3: Settings/Success */}
+      {step === "settings" && analysisResult && (
+        <div className="w-full max-w-4xl space-y-8">
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400 mb-4 animate-in zoom-in spin-in-12 duration-500">
+              <Check className="w-8 h-8" />
+            </div>
+            <h2 className="text-3xl font-bold">Agent Ready!</h2>
+            <p className="text-muted-foreground">We've successfully trained your agent on {url}</p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            <Card className="bg-gradient-to-br from-blue-600 to-violet-700 text-white border-none shadow-xl">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Bot className="w-5 h-5" /> Agent Summary
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <p className="text-blue-100 text-sm">Pages Processed</p>
+                    <p className="text-3xl font-bold">{analysisResult.pagesProcessed || analysisResult.pagesScraped || 0}</p>
                   </div>
-
-                  {analysisResult.skippedDuplicates !== undefined && (
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Duplicates Skipped
-                      </p>
-                      <p className="text-lg font-semibold">
-                        {analysisResult.skippedDuplicates}
-                      </p>
-                    </div>
-                  )}
-
-                  {analysisResult.embeddingsCreated !== undefined && (
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Embeddings Created
-                      </p>
-                      <p className="text-lg font-semibold">
-                        {analysisResult.embeddingsCreated}
-                      </p>
-                    </div>
-                  )}
-
-                  {analysisResult.scraperUsed && (
-                    <div>
-                      <p className="text-sm text-muted-foreground">
-                        Scraper Used
-                      </p>
-                      <Badge variant="outline">
-                        {analysisResult.scraperUsed === "puppeteer"
-                          ? "Browser (Puppeteer)"
-                          : "HTTP (Axios)"}
-                      </Badge>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">
-                      Suggested Functions
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {SUGGESTED_FUNCTIONS.map((func) => (
-                        <Badge key={func} variant="outline">
-                          {func}
-                        </Badge>
-                      ))}
-                    </div>
+                  <div>
+                    <p className="text-blue-100 text-sm">Skills Learned</p>
+                    <p className="text-3xl font-bold">{SUGGESTED_FUNCTIONS.length}</p>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-blue-100 text-sm font-medium">Core Competencies</p>
+                  <div className="flex flex-wrap gap-2">
+                    {SUGGESTED_FUNCTIONS.slice(0, 4).map(f => (
+                      <span key={f} className="px-2 py-1 rounded bg-white/10 text-xs font-medium border border-white/10">{f}</span>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
 
-              <div className="flex justify-end space-x-4">
-                <Button
-                  variant="outline"
-                  onClick={() => {
+            <Card className="border-border/50 bg-card shadow-sm h-full flex flex-col justify-center">
+              <CardContent className="p-8 space-y-6">
+                <div className="space-y-2">
+                  <h3 className="font-semibold text-lg">What's Next?</h3>
+                  <p className="text-sm text-muted-foreground">Your agent is live in sandbox mode. You can now customize its behavior, add more knowledge, or integrate it into your site.</p>
+                </div>
+                <div className="flex flex-col gap-3">
+                  <Button
+                    className="w-full h-11 bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20"
+                    disabled={isLoading}
+                    onClick={async () => {
+                      setIsLoading(true);
+                      try {
+                        const { createAgentJson } = await import("@/lib/actions/agents");
+                        const res = await createAgentJson({
+                          name: `Agent for ${url.replace(/^https?:\/\//, '').split('/')[0]}`,
+                          url: url,
+                          role: selectedRole,
+                          tone: "helpful", // default
+                        });
+
+                        if (res.success && res.agentId) {
+                          // Redirect to agent config
+                          window.location.href = `/dashboard/agent/${res.agentId}`;
+                        } else {
+                          setError(res.error || "Failed to create agent");
+                          setIsLoading(false);
+                        }
+                      } catch (e) {
+                        console.error(e);
+                        setError("Failed to save agent");
+                        setIsLoading(false);
+                      }
+                    }}
+                  >
+                    {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                    Configure Agent <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                  <Button variant="outline" className="w-full h-11" onClick={() => {
                     setStep("input");
                     setUrl("");
                     setAnalysisResult(null);
                     setProgressIndex(0);
-                    setCurrentJobId(null);
-                  }}
-                >
-                  Create Another
-                </Button>
-                <Button>
-                  Configure Agent
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
+                  }}>
+                    Create Another Agent
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
-      </div>
+      )}
+
     </div>
+  );
+}
+
+export default function CreateAgentPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    }>
+      <CreateAgentPageContent />
+    </Suspense>
   );
 }

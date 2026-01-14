@@ -169,9 +169,11 @@ export interface DetailedTestResult {
 export class ComprehensiveTester {
   private embeddingService: EmbeddingService;
   private testResults: DetailedTestResult[] = [];
+  private supabase: any;
 
   constructor() {
     this.embeddingService = new EmbeddingService();
+    this.supabase = createClient();
   }
 
   /**
@@ -329,7 +331,7 @@ export class ComprehensiveTester {
 
       try {
         // Clean up existing embeddings first
-        await this.embeddingService.deleteWebsiteEmbeddings(testCase.url);
+        await this.embeddingService.deleteWebsiteEmbeddings(testCase.url, this.supabase);
 
         const embeddingResult = await this.embeddingService.storeEmbeddings(
           testCase.url,
@@ -338,7 +340,8 @@ export class ComprehensiveTester {
           {
             title: firstPage.title,
             scrapedAt: new Date().toISOString(),
-          }
+          },
+          this.supabase
         );
 
         result.embeddingsCreated = embeddingResult.chunksSaved;
@@ -346,10 +349,10 @@ export class ComprehensiveTester {
         result.costSavings =
           embeddingResult.chunksCreated > 0
             ? Math.round(
-                (embeddingResult.chunksSkipped /
-                  embeddingResult.chunksCreated) *
-                  100
-              )
+              (embeddingResult.chunksSkipped /
+                embeddingResult.chunksCreated) *
+              100
+            )
             : 0;
 
         // Detect repetitive content
@@ -524,8 +527,7 @@ export class ComprehensiveTester {
     for (let i = 0; i < COMPREHENSIVE_TEST_WEBSITES.length; i++) {
       const testCase = COMPREHENSIVE_TEST_WEBSITES[i];
       console.log(
-        `\n[${i + 1}/${COMPREHENSIVE_TEST_WEBSITES.length}] ${
-          testCase.description
+        `\n[${i + 1}/${COMPREHENSIVE_TEST_WEBSITES.length}] ${testCase.description
         }`
       );
 

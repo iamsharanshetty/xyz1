@@ -1,4 +1,4 @@
-// lib/services/browserScraper.ts - IMPROVED VERSION
+// lib/services/browserScraper.ts - IMPROVED VERSION WITH PUPPETEER FIX
 import puppeteer, { Browser, Page } from "puppeteer";
 import { ContentParser, ParsedContent } from "./contentParser";
 import { config } from "../config";
@@ -49,6 +49,7 @@ export class BrowserScraper {
 
   /**
    * Initialize browser with better stealth configuration
+   * Adapted for Vercel Serverless (Production) vs Local Development
    */
   private async initBrowser(): Promise<Browser> {
     if (this.browser) {
@@ -57,18 +58,45 @@ export class BrowserScraper {
 
     console.log("🚀 Launching browser...");
 
-    this.browser = await puppeteer.launch({
-      headless: true,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage",
-        "--disable-blink-features=AutomationControlled",
-        "--disable-web-security",
-        "--disable-features=IsolateOrigins,site-per-process",
-        "--window-size=1920,1080",
-      ],
-    });
+    if (process.env.NODE_ENV === "production") {
+      // PRODUCTION: Use puppeteer-core + @sparticuz/chromium
+      console.log("Using Production Browser (Sparticuz/Chromium)");
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const chromium = require("@sparticuz/chromium");
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const puppeteerCore = require("puppeteer-core");
+
+      // Optional: Load local chromium if running locally in "production" mode (unlikely but safe)
+      // chromium.setHeadlessMode = true; // Not needed for newer versions
+      // chromium.setGraphicsMode = false;
+
+      this.browser = await puppeteerCore.launch({
+        args: chromium.args,
+        defaultViewport: chromium.defaultViewport,
+        executablePath: await chromium.executablePath(),
+        headless: chromium.headless,
+        ignoreHTTPSErrors: true,
+      });
+    } else {
+      // DEVELOPMENT: Use full puppeteer
+      console.log("Using Development Browser (Full Puppeteer)");
+      this.browser = await puppeteer.launch({
+        headless: true,
+        args: [
+          "--no-sandbox",
+          "--disable-setuid-sandbox",
+          "--disable-dev-shm-usage",
+          "--disable-blink-features=AutomationControlled",
+          "--disable-web-security",
+          "--disable-features=IsolateOrigins,site-per-process",
+          "--window-size=1920,1080",
+        ],
+      });
+    }
+
+    if (!this.browser) {
+      throw new Error("Failed to launch browser");
+    }
 
     return this.browser;
   }

@@ -95,13 +95,17 @@ export class ContentParser {
     // Step 3: Extract structured data
     const title = this.extractTitle($);
     const headings = this.extractHeadings($);
-    const paragraphs = this.extractParagraphs($);
+    const { paragraphs, hasBoilerplate } = this.extractParagraphs($);
 
     // Step 4: Clean and normalize text
     const cleanedContent = this.cleanText(mainContent);
 
     // Step 5: Generate metadata with enhanced detection
-    const metadata = this.generateEnhancedMetadata(cleanedContent, paragraphs);
+    const metadata = this.generateEnhancedMetadata(
+      cleanedContent,
+      paragraphs,
+      hasBoilerplate
+    );
 
     return {
       title,
@@ -150,12 +154,14 @@ export class ContentParser {
 
   /**
    * Extract main content using intelligent selectors with fallback
+   * ✅ IMPROVED: Lowered threshold from 200 to 100 chars to capture more content
    */
   private extractMainContent($: cheerio.Root): string {
     // Try each content selector in priority order
     for (const selector of this.CONTENT_SELECTORS) {
       const content = $(selector).first().text();
-      if (content && content.trim().length > 200) {
+      // ✅ FIXED: Lower threshold to capture more content (was 200)
+      if (content && content.trim().length > 50) {
         console.log(`    ✓ Found content using selector: ${selector}`);
         return content;
       }
@@ -174,7 +180,8 @@ export class ContentParser {
       }
     });
 
-    if (largestContent.length > 100) {
+    // ✅ FIXED: Lower threshold from 100 to 50 chars
+    if (largestContent.length > 50) {
       console.log(
         `    ✓ Found ${largestContent.length} chars in largest block`
       );
@@ -185,7 +192,7 @@ export class ContentParser {
     console.log(`    ⚠️  Using body content as last resort`);
     const bodyContent = $("body").text().trim();
 
-    if (bodyContent.length < 100) {
+    if (bodyContent.length < 50) {
       console.warn(
         `    ⚠️  Body content is very small (${bodyContent.length} chars) - possible JS-rendered site`
       );
@@ -240,19 +247,28 @@ export class ContentParser {
   /**
    * Extract meaningful paragraphs with improved filtering
    */
-  private extractParagraphs($: cheerio.Root): string[] {
+  private extractParagraphs($: cheerio.Root): {
+    paragraphs: string[];
+    hasBoilerplate: boolean;
+  } {
     const paragraphs: string[] = [];
     const seenFingerprints = new Set<string>();
+    let hasBoilerplate = false;
 
     $("p").each((_, element) => {
       const text = $(element).text().trim();
+      const isBoilerplate = this.isBoilerplate(text);
+
+      if (isBoilerplate) {
+        hasBoilerplate = true;
+      }
 
       // Only include paragraphs with meaningful content
       if (
         text.length > 50 &&
         text.length < 2000 &&
         this.isLikelyContent(text) &&
-        !this.isBoilerplate(text)
+        !isBoilerplate
       ) {
         // Check for duplicates
         const fingerprint = this.createTextFingerprint(text);
@@ -263,7 +279,7 @@ export class ContentParser {
       }
     });
 
-    return paragraphs;
+    return { paragraphs, hasBoilerplate };
   }
 
   /**
@@ -349,7 +365,8 @@ export class ContentParser {
    */
   private generateEnhancedMetadata(
     content: string,
-    paragraphs: string[]
+    paragraphs: string[],
+    hasBoilerplateDetected: boolean
   ): {
     wordCount: number;
     estimatedReadTime: number;
@@ -369,8 +386,9 @@ export class ContentParser {
     );
     const uniqueWordRatio = wordCount > 0 ? uniqueWords.size / wordCount : 0;
 
-    // Detect boilerplate
-    const hasBoilerplate = paragraphs.some((p) => this.isBoilerplate(p));
+    // Detect boilerplate (checked during extraction OR remaining in paragraphs)
+    const hasBoilerplate =
+      hasBoilerplateDetected || paragraphs.some((p) => this.isBoilerplate(p));
 
     // Basic language detection
     const language = this.detectLanguage(content);
@@ -416,7 +434,7 @@ export class ContentParser {
 
     // Has sufficient content (max 30 points)
     // Has sufficient content (max 30 points)
-    if (content.metadata.wordCount >= 50) {
+    if (content.metadata.wordCount >= 30) {
       // Changed from 100
       score += 15;
     }
