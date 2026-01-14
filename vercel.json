@@ -1,10 +1,5 @@
 {
-  "functions": {
-    "jobs/**/*.ts": {
-      "maxDuration": 300,
-      "memory": 3008
-    }
-  },
+  "functions": {},
   "env": {
     "PUPPETEER_SKIP_CHROMIUM_DOWNLOAD": "true",
     "PUPPETEER_EXECUTABLE_PATH": "/tmp/.chromium"
