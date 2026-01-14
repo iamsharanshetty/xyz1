@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 export async function POST(req: Request) {
     try {
         if (!process.env.OPENAI_API_KEY && !process.env.ALENTA_OPENAI_KEY) {
-            console.error("❌ Missing OpenAI API Key");
+            console.error("Missing OpenAI API Key");
             return new Response("OpenAI API Key is missing on the server.", { status: 401 });
         }
 
