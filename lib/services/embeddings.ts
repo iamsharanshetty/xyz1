@@ -424,60 +424,7 @@ export class EmbeddingService {
     }
   }
 
-  // Actually, I will use the code exactly from Staging but wrapped carefully
-  // TO AVOID BREAKING, I will just paste the methods from Staging that don't depend on external missing things if possible.
-  // But `generateEmbedding` in Staging uses `withRateLimit` and `config`.
-  // HEAD uses `openai.embeddings.create` directly.
-  // I will keep the new methods `deduplicateChunks`, `createChunkFingerprint`, `filterLowValueChunks`
-  // But I will NOT replace `generateEmbedding` if it risks breaking.
-  // However, the conflict block encompasses them all.
-  // I will attempt to paste the Staging block. If `config` or `withRateLimit` is missing, I'll see errors.
-  // Looking at the top of `lib/services/embeddings.ts` in HEAD:
-  // `import { createServiceClient } from "@/lib/supabase/service";`
-  // `import OpenAI from "openai";`
-  // NO `import { config } ...` or `withRateLimit`.
-  // So Staging imports must be missing in HEAD's top section.
-  // This means accepting Staging's methods WILL BREAK the build unless I also update imports.
-  // But imports were NOT in the conflict block (lines 1-335).
-  // So I should keep Staging's methods but ADAPT them to use HEAD's `EMBEDDING_CONFIG` and remove `withRateLimit`.
 
-  /**
-   * OPTIMIZATION 2: Deduplicate similar chunks to reduce redundancy
-   */
-  private deduplicateChunks(chunks: string[]): string[] {
-    const unique: string[] = [];
-    const seen = new Set<string>();
-
-    for (const chunk of chunks) {
-      const fingerprint = this.createChunkFingerprint(chunk);
-      if (!seen.has(fingerprint)) {
-        seen.add(fingerprint);
-        unique.push(chunk);
-      }
-    }
-    return unique;
-  }
-
-  private createChunkFingerprint(text: string): string {
-    return text.toLowerCase().replace(/\s+/g, " ").trim().substring(0, 200);
-  }
-
-  private filterLowValueChunks(chunks: string[]): string[] {
-    return chunks.filter((chunk) => {
-      const wordCount = chunk.split(/\s+/).length;
-      if (wordCount < 5) return false;
-      const boilerplatePatterns = [
-        /^(copyright|all rights reserved)/i,
-        /^(terms of service|privacy policy)/i,
-        /^(cookie|cookies|we use cookies)/i,
-        /^(subscribe|sign up|newsletter)/i,
-      ];
-      for (const pattern of boilerplatePatterns) {
-        if (pattern.test(chunk)) return false;
-      }
-      return /[.!?]/.test(chunk) && wordCount >= 20;
-    });
-  }
 
   async storeEmbeddings(
     websiteUrl: string,
