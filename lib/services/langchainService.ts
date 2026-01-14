@@ -254,6 +254,7 @@ IMPORTANT INSTRUCTIONS:
       throw error;
     }
   }
+
   /**
    * Batch generate responses (for testing multiple questions)
    * ✅ NOW ACCEPTS SETTINGS parameter

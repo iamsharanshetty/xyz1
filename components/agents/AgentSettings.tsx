@@ -35,7 +35,7 @@ export function AgentSettingsModal({ agent, isOpen, onClose }: AgentSettingsModa
             // Let's stick to updating 'settings' for now as per `updateAgentSettings` implementation.
 
             const result = await updateAgentSettings(agent.id, {
-                description,
+                summary: description, // ✅ FIXED: Mapped 'description' state to 'summary' DB field
                 tone
                 // name update would require logic change in action, let's keep it simple or assume action handles it if updated.
                 // Re-reading `updateAgentSettings`: it ONLY updates `settings` column.

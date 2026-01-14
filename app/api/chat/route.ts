@@ -4,7 +4,7 @@ import { config } from '@/lib/config';
 
 // Create an OpenAI provider instance
 const openai = createOpenAI({
-    apiKey: config.openai.apiKey,
+    apiKey: process.env.OPENAI_API_KEY,
 });
 
 export const maxDuration = 30;

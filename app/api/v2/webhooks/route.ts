@@ -153,7 +153,6 @@ async function validateWebhookResponse(
     // Parse based on content type
     if (contentType.includes("application/json")) {
       const text = await response.text();
-
       // Check for empty response
       if (!text || text.trim().length === 0) {
         return {
@@ -174,7 +173,6 @@ async function validateWebhookResponse(
       // Validate required fields if specified
       if (options.expectedStructure?.requiredFields) {
         const missingFields: string[] = [];
-
         for (const field of options.expectedStructure.requiredFields) {
           // Support nested field checking (e.g., "data.id")
           const fieldParts = field.split(".");
@@ -325,7 +323,6 @@ async function webhookTestHandler(request: NextRequest) {
     // ✅ ENHANCED: Make request with timing
     const startTime = Date.now();
     let response: Response;
-
     try {
       response = await fetch(body.webhookUrl, {
         method: "POST",
@@ -390,7 +387,6 @@ async function webhookTestHandler(request: NextRequest) {
     // ✅ NEW: Generate message and recommendations
     if (testResult.testSuccessful) {
       testResult.message = `✓ Webhook is configured correctly (${responseTime}ms response time)`;
-
       if (responseTime > 3000) {
         testResult.recommendations?.push(
           "⚠️ Response time is slow (>3s). Consider optimizing your webhook handler."

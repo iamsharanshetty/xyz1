@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 // lib/openai.ts
 //  WARNING: ONLY import this file in server-side code!
 // This file uses config.server.ts which contains secrets
@@ -38,21 +37,3 @@ console.log(" OpenAI client initialized successfully");
 // 2. Never import this in any file that has 'use client' directive
 // 3. Never import this in any component inside the components/ folder
 // 4. Safe to use in: API routes, server actions, and lib/services/ files
-=======
-import OpenAI from "openai";
-import { config } from "./config";
-
-// Create a singleton instance of the OpenAI client
-// This prevents creating multiple instances during development hot-reloads
-const globalForOpenAI = globalThis as unknown as {
-    openai: OpenAI | undefined;
-};
-
-export const openai = globalForOpenAI.openai ?? new OpenAI({
-    apiKey: config.openai.apiKey,
-});
-
-if (process.env.NODE_ENV !== "production") {
-    globalForOpenAI.openai = openai;
-}
->>>>>>> origin/staging

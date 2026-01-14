@@ -4,6 +4,8 @@ import { WebScraper } from "@/lib/services/scraper";
 import { EmbeddingService } from "@/lib/services/embeddings";
 
 
+import { createClient } from "@/lib/supabase/server";
+
 export type GenerateEmbeddingsResult = {
     success: boolean;
     message: string;
@@ -15,6 +17,7 @@ export async function generateContentEmbeddings(
     url: string
 ): Promise<GenerateEmbeddingsResult> {
     try {
+        const supabase = await createClient();
         // 1. Validate URL
         if (!url) {
             return { success: false, message: "URL is required" };
@@ -60,7 +63,8 @@ export async function generateContentEmbeddings(
                     {
                         title: page.title,
                         scrapedAt: new Date().toISOString(),
-                    }
+                    },
+                    supabase
                 );
                 processedCount++;
             } catch (error) {

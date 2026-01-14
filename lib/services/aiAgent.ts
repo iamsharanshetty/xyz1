@@ -10,7 +10,42 @@ import { CacheService } from "./cache";
 import { LangChainService } from "./langchainService";
 import { CRMService } from "./crmService";
 import type { AgentSettings, LeadData } from "@/types/agent";
+import { AGENT_SETTINGS_DEFAULTS } from "@/types/agent";
 import { parsePhoneNumber, isValidPhoneNumber } from "libphonenumber-js";
+
+// Helper for comprehensive URL normalization
+function normalizeUrlVariations(url: string): string[] {
+  try {
+    const urlObj = new URL(url);
+    const variations = new Set<string>();
+
+    // Base variations
+    variations.add(url);
+    const withSlash = url.endsWith("/") ? url : `${url}/`;
+    const withoutSlash = url.endsWith("/") ? url.slice(0, -1) : url;
+    variations.add(withSlash);
+    variations.add(withoutSlash);
+
+    // Origin variations
+    variations.add(urlObj.origin);
+    variations.add(`${urlObj.origin}/`);
+
+    // WWW variations
+    if (urlObj.hostname.startsWith("www.")) {
+      const withoutWww = url.replace("www.", "");
+      variations.add(withoutWww);
+      variations.add(withoutWww.endsWith("/") ? withoutWww : `${withoutWww}/`);
+    } else {
+      const withWww = url.replace("://", "://www.");
+      variations.add(withWww);
+      variations.add(withWww.endsWith("/") ? withWww : `${withWww}/`);
+    }
+
+    return Array.from(variations);
+  } catch (e) {
+    return [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`];
+  }
+}
 
 export interface AgentMessage {
   role: "user" | "assistant" | "system";
@@ -33,11 +68,11 @@ export interface AgentContext {
  */
 interface IntentDetectionStats {
   method:
-    | "strong_keyword"
-    | "negative_keyword"
-    | "cached"
-    | "moderate_keyword"
-    | "llm_fallback";
+  | "strong_keyword"
+  | "negative_keyword"
+  | "cached"
+  | "moderate_keyword"
+  | "llm_fallback";
   hasIntent: boolean;
   duration: number; // milliseconds
 }
@@ -52,77 +87,26 @@ export class AIAgentService {
   }
 
   /**
-   * Expand and enhance query to improve semantic matching
-   * Helps with short or vague queries by adding context
+   * Expand query to improve matching
    */
   private expandQuery(query: string, websiteUrl: string): string {
-    const lowerQuery = query.toLowerCase().trim();
-    const wordCount = lowerQuery.split(/\s+/).filter(w => w.length > 0).length;
-    
-    // Extract domain/company name from URL
     try {
       const urlObj = new URL(websiteUrl);
       const domain = urlObj.hostname.replace("www.", "");
-      const companyName = domain.split(".")[0];
-      
-      // Common query patterns that need expansion (order matters - more specific first)
-      const expansions: Array<{ pattern: RegExp; expansion: string }> = [
-        // Client testimonials/feedback patterns
-        { pattern: /what.*your.*client/i, expansion: `testimonials feedback reviews from clients about ${companyName}` },
-        { pattern: /what.*client.*say/i, expansion: `testimonials feedback reviews from clients about ${companyName}` },
-        { pattern: /client.*say/i, expansion: `testimonials feedback reviews from clients about ${companyName}` },
-        { pattern: /testimonial/i, expansion: `client testimonials feedback reviews about ${companyName}` },
-        { pattern: /review/i, expansion: `client reviews testimonials feedback about ${companyName}` },
-        { pattern: /feedback/i, expansion: `client feedback testimonials reviews about ${companyName}` },
-        
-        // Services/products patterns
-        { pattern: /what.*service/i, expansion: `services products offerings from ${companyName}` },
-        { pattern: /your.*service/i, expansion: `services products offerings from ${companyName}` },
-        { pattern: /service.*offer/i, expansion: `services products offerings from ${companyName}` },
-        
-        // General company info patterns
-        { pattern: /what.*do.*you.*do/i, expansion: `what does ${companyName} do services products` },
-        { pattern: /who.*are.*you/i, expansion: `what is ${companyName} company services products` },
-        { pattern: /what.*is.*this/i, expansion: `what is ${companyName} company services` },
-      ];
-      
-      // Check for pattern matches
-      for (const { pattern, expansion } of expansions) {
-        if (pattern.test(lowerQuery)) {
-          const expanded = `${query} ${expansion}`;
-          logger.debug("Query expanded with pattern match", {
-            original: query.substring(0, 50),
-            expanded: expanded.substring(0, 100),
-            pattern: pattern.toString(),
-          });
-          return expanded;
-        }
+      const siteName = domain.split(".")[0];
+
+      if (query.toLowerCase().includes(siteName.toLowerCase())) {
+        return query;
       }
-      
-      // If query is very short (less than 15 chars or 3 words), add generic context
-      if (query.length < 15 || wordCount < 3) {
-        const expanded = `${query} ${companyName} information details`;
-        logger.debug("Query expanded for short query", {
-          original: query.substring(0, 50),
-          expanded: expanded.substring(0, 100),
-        });
-        return expanded;
-      }
-      
-      // If company name not in query and query is medium length, add company name
-      if (!lowerQuery.includes(companyName.toLowerCase()) && wordCount < 6) {
-        return `${query} ${companyName}`;
-      }
-    } catch (e) {
-      // If URL parsing fails, just return original query
-      logger.debug("Failed to parse URL for query expansion", { websiteUrl, error: e });
+
+      return `${query} [Context: ${siteName} website]`;
+    } catch {
+      return query;
     }
-    
-    return query;
   }
 
   /**
-   * Search for relevant context from website embeddings
+   * Search for relevant context using vector embeddings
    */
   private async searchContext(
     websiteUrl: string,
@@ -130,9 +114,10 @@ export class AIAgentService {
     settings?: AgentSettings
   ): Promise<string[]> {
     try {
-      const supabase = await createClient();
-
-      const contextRetrievalCount = settings?.contextRetrievalCount || 5;
+      const supabase = createServiceClient();
+      const contextRetrievalCount =
+        settings?.contextRetrievalCount ||
+        AGENT_SETTINGS_DEFAULTS.contextRetrievalCount;
       const matchThreshold = settings?.matchThreshold || 0.3; // Lowered from 0.5
 
       const validatedCount = Math.min(Math.max(contextRetrievalCount, 1), 10);
@@ -140,7 +125,7 @@ export class AIAgentService {
 
       // ✅ QUERY EXPANSION: Enhance query to improve matching
       const expandedQuery = this.expandQuery(query, websiteUrl);
-      
+
       logger.debug("Context search with configurable parameters", {
         websiteUrl,
         originalQuery: query.substring(0, 50),
@@ -157,18 +142,15 @@ export class AIAgentService {
       });
 
       const embeddingVector = queryEmbedding.data[0].embedding;
-      const embeddingString = JSON.stringify(embeddingVector);
+      // const embeddingString = JSON.stringify(embeddingVector); // ❌ REMOVED: Sending string causes type mismatch with vector(1536)
 
       logger.debug("Calling match_website_content RPC", {
         embeddingLength: embeddingVector.length,
-        stringLength: embeddingString.length,
+        // stringLength: embeddingString.length,
       });
 
       // ✅ CRITICAL FIX: Try multiple URL variations to handle trailing slash inconsistencies
-      const urlVariations = [
-        websiteUrl, // Original URL
-        websiteUrl.endsWith("/") ? websiteUrl.slice(0, -1) : websiteUrl + "/", // Toggle trailing slash
-      ];
+      const urlVariations = normalizeUrlVariations(websiteUrl);
 
       let data = null;
       let error = null;
@@ -177,7 +159,7 @@ export class AIAgentService {
       // Try each URL variation
       for (const urlVariant of urlVariations) {
         const result = await (supabase.rpc as any)("match_website_content", {
-          query_embedding: embeddingString,
+          query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector (number[])
           match_threshold: validatedThreshold,
           match_count: validatedCount,
           website_url_filter: urlVariant,
@@ -270,7 +252,7 @@ export class AIAgentService {
             const fallbackResult = await (supabase.rpc as any)(
               "match_website_content",
               {
-                query_embedding: embeddingString,
+                query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector
                 match_threshold: fallbackThreshold,
                 match_count: validatedCount,
                 website_url_filter: urlVariant,
@@ -309,7 +291,7 @@ export class AIAgentService {
         }
       }
 
-      const results = data.map((item: any) => item.content_section) || [];
+      const results = data.map((item: any) => item.content) || []; // ✅ Renamed from content_section
 
       logger.debug("Context search completed", {
         resultsCount: results.length,
@@ -801,9 +783,9 @@ Answer:`;
 
       const modelSettings = settings
         ? {
-            temperature: settings.temperature,
-            maxTokens: settings.maxTokens,
-          }
+          temperature: settings.temperature,
+          maxTokens: settings.maxTokens,
+        }
         : undefined;
 
       const assistantResponse = await this._langChainService.generateResponse(

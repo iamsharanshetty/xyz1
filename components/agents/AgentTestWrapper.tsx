@@ -106,8 +106,6 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
                     agentId={agent.id}
                     title={agent.name}
                     primaryColor="#2563eb"
-                    isOpen={isInternalChatOpen}
-                    onOpenChange={setIsInternalChatOpen}
                 />
             </div>
         </>

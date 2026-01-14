@@ -22,7 +22,7 @@ export async function updateSettings(updates: any) {
         return { success: false, error: "Failed to fetch profile" };
     }
 
-    const currentAnswers = profile?.onboarding_answers || {};
+    const currentAnswers = (profile?.onboarding_answers || {}) as Record<string, any>;
 
     // 2. Merge updates
     // We do a shallow merge of top-level keys. 
