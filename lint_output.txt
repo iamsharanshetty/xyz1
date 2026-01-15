@@ -1,4 +1,4 @@
 ﻿
-> webrep@0.1.0 lint
+> alenta@0.1.0 lint
 > next lint
 

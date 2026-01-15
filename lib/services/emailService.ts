@@ -25,7 +25,7 @@ export class EmailService {
       this.config = {
         provider: "resend",
         apiKey: process.env.RESEND_API_KEY,
-        fromEmail: process.env.FROM_EMAIL || "notifications@webrep.app",
+        fromEmail: process.env.FROM_EMAIL || "notifications@alenta.app",
         fromName: process.env.FROM_NAME || "WebRep Notifications",
       };
     } else if (process.env.SMTP_HOST) {
@@ -204,7 +204,7 @@ export class EmailService {
               
               <div style="text-align: center;">
                 <a href="${
-                  process.env.NEXT_PUBLIC_APP_URL || "https://webrep.app"
+                  process.env.NEXT_PUBLIC_APP_URL || "https://alenta.app"
                 }/dashboard/analytics?conversationId=${
       leadData.conversationId
     }" class="cta-button">

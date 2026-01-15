@@ -4,7 +4,7 @@ Support for loading ES Module in require() is an experimental feature and might 
 npm error code ERESOLVE
 npm error ERESOLVE unable to resolve dependency tree
 npm error
-npm error While resolving: webrep@0.1.0
+npm error While resolving: alenta@0.1.0
 npm error Found: react@19.2.0
 npm error node_modules/react
 npm error   react@"19.2.0" from the root project

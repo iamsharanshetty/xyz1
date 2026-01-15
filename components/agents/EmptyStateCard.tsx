@@ -28,7 +28,7 @@ export function EmptyStateCard() {
                 </h3>
 
                 <p className="text-sm text-slate-500 mb-8 leading-relaxed">
-                    Get Started by Creating Your First Webrep AI Agent
+                    Get Started by Creating Your First Alenta AI Agent
                 </p>
 
                 <Link href="/dashboard/create" className="w-full">
