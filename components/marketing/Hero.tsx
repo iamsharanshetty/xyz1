@@ -104,7 +104,7 @@ export function Hero() {
                                 <div className="w-3 h-3 rounded-full bg-green-500/50" />
                             </div>
                             <div className="mx-auto w-1/3 h-6 bg-white/5 rounded-full flex items-center justify-center text-[10px] text-white/30 font-mono">
-                                webrep.ai/dashboard
+                                alenta.ai/dashboard
                             </div>
                         </div>
 

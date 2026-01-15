@@ -52,7 +52,7 @@
     "typescript": "^5",
     "vitest": "^4.0.15"
   },
-  "name": "webrep",
+  "name": "alenta",
   "private": true,
   "scripts": {
     "build": "next build",

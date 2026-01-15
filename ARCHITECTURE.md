@@ -19,7 +19,7 @@ SaaS platform that converts static websites into AI-powered conversational repre
 ## Project Structure
 
 ```
-webrep/
+alenta/
 ├── app/                    # Next.js App Router
 │   ├── api/               # API Routes
 │   │   ├── analyze/       # Main analysis endpoint

@@ -17,7 +17,7 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
     const [isIntegrationOpen, setIsIntegrationOpen] = useState(false);
 
     // Embed Code Generation - safe for SSR
-    const [origin, setOrigin] = useState("https://webrep.ai");
+    const [origin, setOrigin] = useState("https://alenta.ai");
 
     // Set origin on mount
     useState(() => {

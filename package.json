@@ -29,7 +29,7 @@
     "langchain": "^1.2.1",
     "libphonenumber-js": "^1.12.33",
     "lucide-react": "^0.460.0",
-    "next": "15.0.5",
+    "next": "15.0.7",
     "next-themes": "^0.4.3",
     "nodemailer": "^7.0.11",
     "openai": "^4.73.0",
@@ -60,7 +60,7 @@
     "dotenv": "^16.4.5",
     "dotenv-cli": "^11.0.0",
     "eslint": "^9",
-    "eslint-config-next": "15.0.3",
+    "eslint-config-next": "15.0.7",
     "jsdom": "^25.0.1",
     "postcss": "^8",
     "supabase": "^2.63.1",
@@ -70,7 +70,7 @@
     "vercel": "^50.1.2",
     "vitest": "^2.1.5"
   },
-  "name": "webrep",
+  "name": "alenta",
   "private": true,
   "scripts": {
     "build": "next build",

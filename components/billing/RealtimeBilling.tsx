@@ -64,7 +64,7 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
                     <div className="mb-8">
                         <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{planName}</h3>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            {isPro ? "Unlimited Access to Webrep AI Agents" : "Perfect for hobbyists and testing"}
+                            {isPro ? "Unlimited Access to Alenta AI Agents" : "Perfect for hobbyists and testing"}
                         </p>
                     </div>
 

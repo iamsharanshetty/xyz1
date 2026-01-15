@@ -5,7 +5,7 @@
  * by simply adding a <script> tag with their agent ID.
  *
  * Usage:
- * <script src="https://webrep.ai/embed.js" data-agent-id="your-agent-id"></script>
+ * <script src="https://alenta.ai/embed.js" data-agent-id="your-agent-id"></script>
  *
  * Optional attributes:
  * - data-primary-color: Hex color for widget theme (default: #2563eb)
@@ -84,7 +84,7 @@
   // The key is pointer-events: none on the container
   // and only the iframe content should be interactive
   const container = document.createElement("div");
-  container.id = "webrep-chat-container";
+  container.id = "alenta-chat-container";
   container.setAttribute("aria-label", "Chat widget");
   container.style.cssText = `
     position: fixed;
@@ -98,7 +98,7 @@
 
   // ✅ FIXED: Create iframe with proper styling
   const iframe = document.createElement("iframe");
-  iframe.id = "webrep-chat-iframe";
+  iframe.id = "alenta-chat-iframe";
 
   // Build iframe URL with query parameters
   const iframeUrl = new URL(`${baseUrl}/embed/chat/${agentId}`);

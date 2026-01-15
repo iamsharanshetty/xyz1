@@ -23,18 +23,18 @@ export function Comparison() {
                     </div>
 
                     {[
-                        { feature: "Understanding", webrep: "Full Context Awareness", other: "Keywords Only" },
-                        { feature: "Setup Actions", webrep: "Automatic Scraping", other: "Manual Data Entry" },
-                        { feature: "Goal Alignment", webrep: "Sales & Conversion", other: "Support Tickets" },
-                        { feature: "Tone Matching", webrep: "Custom Brand Voice", other: "Robotic / Generic" },
-                        { feature: "Integrations", webrep: "1-Click Connect", other: "Complex API Setup" },
-                        { feature: "Pricing", webrep: "Performance Based", other: "Per Seat / Monthly" }
+                        { feature: "Understanding", alenta: "Full Context Awareness", other: "Keywords Only" },
+                        { feature: "Setup Actions", alenta: "Automatic Scraping", other: "Manual Data Entry" },
+                        { feature: "Goal Alignment", alenta: "Sales & Conversion", other: "Support Tickets" },
+                        { feature: "Tone Matching", alenta: "Custom Brand Voice", other: "Robotic / Generic" },
+                        { feature: "Integrations", alenta: "1-Click Connect", other: "Complex API Setup" },
+                        { feature: "Pricing", alenta: "Performance Based", other: "Per Seat / Monthly" }
                     ].map((row, i) => (
                         <div key={i} className="grid grid-cols-3 p-6 border-b border-border hover:bg-secondary/20 transition-colors items-center">
                             <div className="col-span-1 font-medium text-foreground">{row.feature}</div>
                             <div className="col-span-1 text-center font-bold text-blue-600 flex justify-center items-center gap-2">
                                 <span className="bg-blue-100 dark:bg-blue-900/30 p-1 rounded-full"><Check className="w-4 h-4" /></span>
-                                {row.webrep}
+                                {row.alenta}
                             </div>
                             <div className="col-span-1 text-center text-muted-foreground flex justify-center items-center gap-2 opacity-70">
                                 <span className="bg-slate-100 dark:bg-slate-800 p-1 rounded-full"><X className="w-4 h-4" /></span>

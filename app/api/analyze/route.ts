@@ -271,9 +271,9 @@ analyzeWebsite('https://example.com')
             "Use the polling approach shown in the migration guide above. This provides better reliability and allows processing of larger websites without timeouts.",
         },
         resources: {
-          documentation: "https://docs.webrep.com/api/v2/ingest",
-          migrationGuide: "https://docs.webrep.com/migration/analyze-to-ingest",
-          support: "support@webrep.com",
+          documentation: "https://docs.alenta.com/api/v2/ingest",
+          migrationGuide: "https://docs.alenta.com/migration/analyze-to-ingest",
+          support: "support@alenta.com",
         },
       },
       {
@@ -284,7 +284,7 @@ analyzeWebsite('https://example.com')
           "X-API-Sunset-Date": sunsetDate.toISOString().split("T")[0],
           "X-API-Replacement": "/api/v2/ingest",
           "X-API-Migration-Guide":
-            "https://docs.webrep.com/migration/analyze-to-ingest",
+            "https://docs.alenta.com/migration/analyze-to-ingest",
           Link: '</api/v2/ingest>; rel="alternate"; title="Replacement endpoint"',
           Deprecation: "true", // Standard deprecation header
         },
@@ -343,8 +343,8 @@ export async function GET(request: NextRequest) {
         deprecationDate: "2024-12-21",
         sunsetDate: sunsetDate.toISOString().split("T")[0],
       },
-      documentation: "https://docs.webrep.com/api/v2/ingest",
-      migrationGuide: "https://docs.webrep.com/migration/analyze-to-ingest",
+      documentation: "https://docs.alenta.com/api/v2/ingest",
+      migrationGuide: "https://docs.alenta.com/migration/analyze-to-ingest",
     },
     {
       status: 410,
