@@ -2,6 +2,8 @@
 import { getProfile } from "@/lib/actions/agents";
 import RealtimeSettings from "@/components/settings/RealtimeSettings";
 
+export const dynamic = 'force-dynamic';
+
 export default async function SettingsPage() {
     const profile = await getProfile();
 

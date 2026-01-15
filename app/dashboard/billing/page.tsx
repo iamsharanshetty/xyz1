@@ -2,6 +2,8 @@
 import { getProfile } from "@/lib/actions/agents";
 import RealtimeBilling from "@/components/billing/RealtimeBilling";
 
+export const dynamic = 'force-dynamic';
+
 export default async function BillingPage() {
     const profile = await getProfile();
 
