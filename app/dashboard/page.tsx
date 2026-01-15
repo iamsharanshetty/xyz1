@@ -10,6 +10,8 @@ import RealtimeAgentList from "@/components/dashboard/RealtimeAgentList";
 import RealtimeActivity from "@/components/dashboard/RealtimeActivity";
 import RealtimeTrafficChart from "@/components/dashboard/RealtimeTrafficChart";
 
+export const dynamic = 'force-dynamic';
+
 export default async function DashboardPage() {
     const stats = await getAgentStats();
     const agents = await getAgents();
