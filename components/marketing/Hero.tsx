@@ -58,7 +58,7 @@ export function Hero() {
                     transition={{ delay: 0.3 }}
                     className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed"
                 >
-                    WebRep transforms your static content into an active sales representative.
+                    Alenta AI transforms your static content into an active sales representative.
                     Capture leads, answer questions, and drive revenue 24/7 with human-like AI.
                 </motion.p>
 
@@ -134,7 +134,7 @@ export function Hero() {
                             <div className="flex items-center gap-3 mb-4">
                                 <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white">AI</div>
                                 <div className="text-xs text-slate-300">
-                                    <div className="font-bold text-white">WebRep Agent</div>
+                                    <div className="font-bold text-white">Alenta AI Agent</div>
                                     <div>Online</div>
                                 </div>
                             </div>

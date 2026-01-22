@@ -23,7 +23,7 @@ export default function Home() {
 
       <footer className="bg-slate-50 dark:bg-slate-950 py-12 border-t border-slate-200 dark:border-slate-800">
         <div className="container mx-auto px-4 text-center text-slate-500 dark:text-slate-400">
-          <p>© {new Date().getFullYear()} WebRep. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Alenta AI. All rights reserved.</p>
         </div>
       </footer>
     </div>

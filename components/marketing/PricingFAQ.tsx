@@ -40,18 +40,18 @@ export function PricingFAQ() {
         },
         {
             question: "Do I need to redesign my website?",
-            answer: "No. WebRep installs with one script and works on top of your existing site."
+            answer: "No. Alenta AI installs with one script and works on top of your existing site."
         },
         {
-            question: "Is WebRep a chatbot?",
-            answer: "WebRep is an AI website representative trained on your business content, designed to guide visitors and drive conversions, not just answer basic questions."
+            question: "Is Alenta AI a chatbot?",
+            answer: "Alenta AI is an AI website representative trained on your business content, designed to guide visitors and drive conversions, not just answer basic questions."
         },
         {
             question: "How fast can we go live?",
             answer: "Most sites can be live the same day once content is trained and the script is installed."
         },
         {
-            question: "Can I control what WebRep says?",
+            question: "Can I control what Alenta AI says?",
             answer: "Yes. You can set tone, boundaries, FAQs, and conversion goals."
         }
     ];

@@ -16,7 +16,7 @@ export function ChatWidget({
   agentId,
   websiteUrl,
   primaryColor = "#2563eb",
-  title = "WebRep AI",
+  title = "Alenta AI",
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");

@@ -20,7 +20,7 @@ export default function PricingPage() {
                             Start converting more visitors without rebuilding your website
                         </h2>
                         <p className="text-xl text-slate-600 dark:text-slate-300 mb-12 max-w-2xl mx-auto">
-                            If your website gets traffic but leads are inconsistent, WebRep adds the missing conversion layer.
+                            If your website gets traffic but leads are inconsistent, Alenta AI adds the missing conversion layer.
                         </p>
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                             <Link
@@ -42,7 +42,7 @@ export default function PricingPage() {
 
             <footer className="bg-slate-50 dark:bg-slate-950 py-12 border-t border-slate-200 dark:border-slate-800">
                 <div className="container mx-auto px-4 text-center text-slate-500 dark:text-slate-400">
-                    <p>© {new Date().getFullYear()} WebRep. All rights reserved.</p>
+                    <p>© {new Date().getFullYear()} Alenta AI. All rights reserved.</p>
                 </div>
             </footer>
         </div>

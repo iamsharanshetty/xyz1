@@ -8,7 +8,7 @@ export function Comparison() {
             <div className="container mx-auto px-4">
                 <div className="text-center max-w-3xl mx-auto mb-16">
                     <h2 className="text-3xl md:text-5xl font-bold text-foreground mb-6 tracking-tight">
-                        Why WebRep Wins
+                        Why Alenta AI Wins
                     </h2>
                     <p className="text-xl text-muted-foreground">
                         Stop settling for dumb chatbots. Upgrade to an intelligent agent.
@@ -18,7 +18,7 @@ export function Comparison() {
                 <div className="max-w-5xl mx-auto bg-card rounded-3xl border border-border shadow-2xl overflow-hidden">
                     <div className="grid grid-cols-3 bg-secondary/50 p-6 text-sm font-semibold text-muted-foreground uppercase tracking-wider border-b border-border">
                         <div className="col-span-1">Feature</div>
-                        <div className="col-span-1 text-center text-foreground font-bold">WebRep</div>
+                        <div className="col-span-1 text-center text-foreground font-bold">Alenta AI</div>
                         <div className="col-span-1 text-center">Standard Chatbots</div>
                     </div>
 

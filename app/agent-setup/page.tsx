@@ -75,7 +75,7 @@ export default function AgentSetupPage() {
         if (!response.ok) {
           throw new Error(
             result.error?.message ||
-              `Failed to check job status: ${response.status}`
+            `Failed to check job status: ${response.status}`
           );
         }
 
@@ -218,9 +218,8 @@ export default function AgentSetupPage() {
 
       // Generate agent name from URL
       const hostname = new URL(url).hostname.replace("www.", "");
-      const agentName = `${hostname} ${
-        persona === "sales" ? "Sales Expert" : "Support Hero"
-      }`;
+      const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"
+        }`;
 
       // ✅ FIXED: Use correct function signature
       const result = await createAgent({
@@ -280,7 +279,7 @@ export default function AgentSetupPage() {
       {/* Logo */}
       <div className="mb-8 font-bold text-2xl flex items-center gap-2">
         <div className="w-0 h-0 border-l-[10px] border-l-transparent border-b-[16px] border-b-blue-600 border-r-[10px] border-r-transparent mb-1"></div>
-        WEBREP
+        Alenta AI
       </div>
 
       <div className="w-full max-w-2xl">
@@ -289,19 +288,17 @@ export default function AgentSetupPage() {
           {[1, 2, 3].map((s) => (
             <div key={s} className="flex items-center gap-2">
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${
-                  step >= s
+                className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${step >= s
                     ? "bg-blue-600 text-white"
                     : "bg-slate-200 text-slate-500"
-                }`}
+                  }`}
               >
                 {step > s ? <CheckCircle2 className="w-5 h-5" /> : s}
               </div>
               {s < 3 && (
                 <div
-                  className={`w-12 h-1 rounded-full ${
-                    step > s ? "bg-blue-600" : "bg-slate-200"
-                  }`}
+                  className={`w-12 h-1 rounded-full ${step > s ? "bg-blue-600" : "bg-slate-200"
+                    }`}
                 />
               )}
             </div>
@@ -405,13 +402,12 @@ export default function AgentSetupPage() {
                         </div>
                       )}
                       <span
-                        className={`text-sm ${
-                          index === progressIndex
+                        className={`text-sm ${index === progressIndex
                             ? "font-medium text-foreground"
                             : index < progressIndex
-                            ? "text-muted-foreground"
-                            : "text-muted-foreground/50"
-                        }`}
+                              ? "text-muted-foreground"
+                              : "text-muted-foreground/50"
+                          }`}
                       >
                         {text}
                       </span>
@@ -450,11 +446,10 @@ export default function AgentSetupPage() {
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div
                     onClick={() => handlePersonaSelect("support")}
-                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${
-                      persona === "support"
+                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${persona === "support"
                         ? "border-blue-600 bg-blue-50 dark:bg-blue-900/20"
                         : "border-slate-100 dark:border-slate-800"
-                    }`}
+                      }`}
                   >
                     <div className="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center mb-4">
                       <MessageSquare className="w-6 h-6" />
@@ -468,11 +463,10 @@ export default function AgentSetupPage() {
 
                   <div
                     onClick={() => handlePersonaSelect("sales")}
-                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${
-                      persona === "sales"
+                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${persona === "sales"
                         ? "border-blue-600 bg-blue-50 dark:bg-blue-900/20"
                         : "border-slate-100 dark:border-slate-800"
-                    }`}
+                      }`}
                   >
                     <div className="w-12 h-12 bg-purple-100 text-purple-600 rounded-lg flex items-center justify-center mb-4">
                       <Layout className="w-6 h-6" />

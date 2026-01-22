@@ -221,7 +221,7 @@ export class CRMService {
           ...(leadData.phone && { phone: leadData.phone }),
           ...(leadData.company && { company: leadData.company }),
           hs_lead_status: "NEW",
-          lead_source: `WebRep AI Agent: ${agentName}`,
+          lead_source: `Alenta AI Agent: ${agentName}`,
           notes: `Lead captured via AI agent conversation.
 Conversation ID: ${leadData.conversationId}
 Interest: ${leadData.interest || "Not specified"}

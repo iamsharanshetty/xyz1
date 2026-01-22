@@ -26,7 +26,7 @@ export class EmailService {
         provider: "resend",
         apiKey: process.env.RESEND_API_KEY,
         fromEmail: process.env.FROM_EMAIL || "notifications@alenta.app",
-        fromName: process.env.FROM_NAME || "WebRep Notifications",
+        fromName: process.env.FROM_NAME || "Alenta AI Notifications",
       };
     } else if (process.env.SMTP_HOST) {
       this.config = {
@@ -36,7 +36,7 @@ export class EmailService {
         smtpUser: process.env.SMTP_USER,
         smtpPass: process.env.SMTP_PASS,
         fromEmail: process.env.FROM_EMAIL || process.env.SMTP_USER || "",
-        fromName: process.env.FROM_NAME || "WebRep Notifications",
+        fromName: process.env.FROM_NAME || "Alenta AI Notifications",
       };
     } else {
       throw new Error(
@@ -159,40 +159,34 @@ export class EmailService {
               
               <div class="lead-info">
                 <h2>Lead Information</h2>
-                ${
-                  leadData.name
-                    ? `<div class="info-row"><span class="info-label">Name:</span> ${leadData.name}</div>`
-                    : ""
-                }
-                ${
-                  leadData.email
-                    ? `<div class="info-row"><span class="info-label">Email:</span> <a href="mailto:${leadData.email}">${leadData.email}</a></div>`
-                    : ""
-                }
-                ${
-                  leadData.phone
-                    ? `<div class="info-row"><span class="info-label">Phone:</span> <a href="tel:${leadData.phone}">${leadData.phone}</a></div>`
-                    : ""
-                }
-                ${
-                  leadData.company
-                    ? `<div class="info-row"><span class="info-label">Company:</span> ${leadData.company}</div>`
-                    : ""
-                }
-                ${
-                  leadData.interest
-                    ? `<div class="info-row"><span class="info-label">Interest:</span> ${leadData.interest}</div>`
-                    : ""
-                }
+                ${leadData.name
+        ? `<div class="info-row"><span class="info-label">Name:</span> ${leadData.name}</div>`
+        : ""
+      }
+                ${leadData.email
+        ? `<div class="info-row"><span class="info-label">Email:</span> <a href="mailto:${leadData.email}">${leadData.email}</a></div>`
+        : ""
+      }
+                ${leadData.phone
+        ? `<div class="info-row"><span class="info-label">Phone:</span> <a href="tel:${leadData.phone}">${leadData.phone}</a></div>`
+        : ""
+      }
+                ${leadData.company
+        ? `<div class="info-row"><span class="info-label">Company:</span> ${leadData.company}</div>`
+        : ""
+      }
+                ${leadData.interest
+        ? `<div class="info-row"><span class="info-label">Interest:</span> ${leadData.interest}</div>`
+        : ""
+      }
                 <div class="info-row">
                   <span class="info-label">Captured:</span> ${new Date(
-                    leadData.capturedAt
-                  ).toLocaleString()}
+        leadData.capturedAt
+      ).toLocaleString()}
                 </div>
                 <div class="info-row">
-                  <span class="info-label">Conversation:</span> ${
-                    leadData.conversationId
-                  }
+                  <span class="info-label">Conversation:</span> ${leadData.conversationId
+      }
                 </div>
               </div>
               
@@ -203,18 +197,16 @@ export class EmailService {
               </p>
               
               <div style="text-align: center;">
-                <a href="${
-                  process.env.NEXT_PUBLIC_APP_URL || "https://alenta.app"
-                }/dashboard/analytics?conversationId=${
-      leadData.conversationId
-    }" class="cta-button">
+                <a href="${process.env.NEXT_PUBLIC_APP_URL || "https://alenta.app"
+      }/dashboard/analytics?conversationId=${leadData.conversationId
+      }" class="cta-button">
                   View Full Conversation
                 </a>
               </div>
             </div>
             
             <div class="footer">
-              <p>This is an automated notification from WebRep AI Agent System</p>
+              <p>This is an automated notification from Alenta AI Agent System</p>
               <p>To manage your notification settings, visit your dashboard</p>
             </div>
           </div>
@@ -240,9 +232,8 @@ export class EmailService {
         return false;
       }
 
-      const subject = `🎯 New Lead: ${
-        leadData.name || leadData.email || "Unknown"
-      } - ${agentName}`;
+      const subject = `🎯 New Lead: ${leadData.name || leadData.email || "Unknown"
+        } - ${agentName}`;
       const html = this.generateLeadEmailHTML(leadData, agentName, agentRole);
 
       logger.info("Sending lead notification email", {
@@ -268,7 +259,7 @@ export class EmailService {
    */
   async sendTestEmail(recipientEmail: string): Promise<boolean> {
     try {
-      const subject = "Test Email from WebRep";
+      const subject = "Test Email from Alenta AI";
       const html = `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h1>✅ Email Configuration Test</h1>

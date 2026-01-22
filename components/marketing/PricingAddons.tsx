@@ -62,20 +62,20 @@ export function PricingAddons() {
                 <div className="max-w-4xl mx-auto mt-16 grid gap-8">
                     <div className="grid md:grid-cols-2 gap-8">
                         <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                            <h4 className="font-bold text-slate-900 dark:text-white mb-2">Find the right WebRep plan for your website</h4>
-                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Estimate the best WebRep plan based on your website traffic, visitor behavior, and conversion goals.</p>
+                            <h4 className="font-bold text-slate-900 dark:text-white mb-2">Find the right Alenta AI plan for your website</h4>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Estimate the best Alenta AI plan based on your website traffic, visitor behavior, and conversion goals.</p>
                             <button className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2 rounded-lg text-sm font-bold">Calculate plan</button>
                         </div>
                         <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                            <h4 className="font-bold text-slate-900 dark:text-white mb-2">See the impact WebRep could have on your business</h4>
-                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Estimate how much time, effort, and lost conversions WebRep could help you recover.</p>
+                            <h4 className="font-bold text-slate-900 dark:text-white mb-2">See the impact Alenta AI could have on your business</h4>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Estimate how much time, effort, and lost conversions Alenta AI could help you recover.</p>
                             <button className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2 rounded-lg text-sm font-bold">Calculate impact</button>
                         </div>
                     </div>
 
                     <div className="p-8 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 text-white flex flex-col md:flex-row items-center justify-between gap-6">
                         <div>
-                            <h4 className="text-xl font-bold mb-2">Early-stage startups get exclusive WebRep access</h4>
+                            <h4 className="text-xl font-bold mb-2">Early-stage startups get exclusive Alenta AI access</h4>
                             <p className="text-blue-100 max-w-xl">Launch your website with an AI representative built to guide visitors, explain your offer, and drive conversions from day one.</p>
                         </div>
                         <button className="bg-white text-blue-600 px-6 py-3 rounded-lg font-bold hover:bg-blue-50 transition-colors whitespace-nowrap">Apply now</button>

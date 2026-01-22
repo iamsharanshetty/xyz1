@@ -45,7 +45,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // Show available tests
     if (!testUrl && !runAll) {
       return NextResponse.json({
-        message: "WebRep Content Parser Test API",
+        message: "Alenta AI Content Parser Test API",
         usage: {
           testSingleUrl: "/api/test-parser?url=https://example.com",
           testWithBrowser:

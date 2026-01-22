@@ -3,7 +3,7 @@ import { Quote } from 'lucide-react';
 export function Testimonials() {
     const reviews = [
         {
-            text: "WebRep explains our services better than our existing website. Lead quality doubled in the first week.",
+            text: "Alenta AI explains our services better than our existing website. Lead quality doubled in the first week.",
             author: "Founder",
             role: "Digital Consultancy",
         },

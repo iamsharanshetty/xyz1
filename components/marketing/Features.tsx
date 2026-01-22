@@ -185,7 +185,7 @@ export function Features() {
             .
           </h3>
           <p className="text-xl text-muted-foreground">
-            WebRep doesn&apos;t just answer questions. It understands intent,
+            Alenta AI doesn&apos;t just answer questions. It understands intent,
             handles objections, and closes deals 24/7.
           </p>
         </div>
