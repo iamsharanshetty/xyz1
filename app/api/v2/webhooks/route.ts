@@ -301,7 +301,7 @@ async function webhookTestHandler(request: NextRequest) {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       "X-Webhook-Test": "true",
-      "User-Agent": "WebRep/1.0",
+      "User-Agent": "Alenta AI/1.0",
     };
 
     // ✅ NEW: Add signature if requested

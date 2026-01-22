@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { notFound } from "next/navigation";
 
 export const metadata = {
-  title: "Chat Widget | WebRep",
+  title: "Chat Widget | Alenta AI",
   robots: {
     index: false,
     follow: false,
@@ -72,7 +72,7 @@ export default async function EmbedChatPage({
 
   // Determine config
   const primaryColor = (agent?.settings as any)?.primaryColor || "#2563eb";
-  const title = agent?.name || "WebRep Assistant";
+  const title = agent?.name || "Alenta AI Assistant";
   const websiteUrl = (agent?.settings as any)?.url;
 
   return (

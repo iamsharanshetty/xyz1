@@ -9,7 +9,7 @@ export function HowItWorks() {
             icon: <Search className="w-5 h-5" />,
             title: "Analysis",
             headline: "We Read Your Entire Website",
-            description: "Just provide your URL. WebRep automatically scans every page, product, and blog post to build a deep understanding of your business.",
+            description: "Just provide your URL. Alenta AI automatically scans every page, product, and blog post to build a deep understanding of your business.",
             color: "bg-blue-600"
         },
         {
@@ -30,14 +30,14 @@ export function HowItWorks() {
             icon: <Code className="w-5 h-5" />,
             title: "Deploy",
             headline: "Go Live in Minutes",
-            description: "Copy a single line of code to your site header. WebRep works instantly on WordPress, Shopify, Webflow, and custom stacks.",
+            description: "Copy a single line of code to your site header. Alenta AI works instantly on WordPress, Shopify, Webflow, and custom stacks.",
             color: "bg-amber-500"
         },
         {
             icon: <MessageSquare className="w-5 h-5" />,
             title: "Results",
             headline: "Watch Revenue Grow",
-            description: "WebRep immediately starts capturing leads, handling objections, and booking meetings—operating 24/7 as your best sales rep.",
+            description: "Alenta AI immediately starts capturing leads, handling objections, and booking meetings—operating 24/7 as your best sales rep.",
             color: "bg-emerald-500"
         }
     ];
@@ -60,7 +60,7 @@ export function HowItWorks() {
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-violet-600">Active Agent</span> in Minutes.
                     </h2>
                     <p className="text-xl text-muted-foreground">
-                        No complex setup. No training data required. <br /> WebRep builds itself from what you've already created.
+                        No complex setup. No training data required. <br /> Alenta AI builds itself from what you've already created.
                     </p>
                 </div>
 

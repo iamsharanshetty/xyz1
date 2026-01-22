@@ -10,7 +10,7 @@ export function CallToAction() {
             <div className="container mx-auto px-4 relative z-10 text-center">
                 <h2 className="text-4xl md:text-5xl font-bold mb-8">
                     Your Website Is Silent. <br />
-                    <span className="text-blue-100">WebRep Makes It Speak.</span>
+                    <span className="text-blue-100">Alenta AI Makes It Speak.</span>
                 </h2>
                 <p className="text-xl text-blue-100 mb-12 max-w-2xl mx-auto">
                     Resolve visitor confusion and drive conversions for a fraction of the cost of hiring a sales team.

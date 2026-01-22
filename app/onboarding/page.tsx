@@ -27,7 +27,7 @@ const ONBOARDING_QUESTIONS: Question[] = [
     {
         id: 'hearing',
         type: 'choice',
-        question: 'How did you first hear about WebRep?',
+        question: 'How did you first hear about Alenta AI?',
         options: [
             'Google Search',
             'Social Media (LinkedIn / Twitter / Instagram)',
@@ -39,7 +39,7 @@ const ONBOARDING_QUESTIONS: Question[] = [
     {
         id: 'referral',
         type: 'choice',
-        question: 'Did anyone refer you to WebRep?',
+        question: 'Did anyone refer you to Alenta AI?',
         options: [
             'No, I found it on my own',
             'Yes, a friend',
@@ -87,7 +87,7 @@ const ONBOARDING_QUESTIONS: Question[] = [
     {
         id: 'value',
         type: 'choice',
-        question: 'What would make WebRep more valuable for you?',
+        question: 'What would make Alenta AI more valuable for you?',
         options: [
             'Better UI/UX',
             'More AI customization',
@@ -204,8 +204,8 @@ export default function OnboardingFlowPage() {
             {/* Header / Logo */}
             <div className="mb-12 flex flex-col items-center z-10 space-y-4">
                 <div className="font-bold text-xl flex items-center gap-2 tracking-tight">
-                    <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">W</div>
-                    WebRep
+                    <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">A</div>
+                    Alenta AI
                 </div>
                 <div className="flex items-center gap-3 text-sm font-medium">
                     <div className="h-1 w-24 bg-secondary rounded-full overflow-hidden">

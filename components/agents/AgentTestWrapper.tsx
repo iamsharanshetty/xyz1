@@ -26,7 +26,7 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
         }
     });
 
-    const embedCode = `<!-- WebRep AI Agent Embed -->
+    const embedCode = `<!-- Alenta AI AI Agent Embed -->
 <script 
   src="${origin}/widget.js"
   data-agent-id="${agent.id}"

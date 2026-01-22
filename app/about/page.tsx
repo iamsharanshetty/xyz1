@@ -34,7 +34,7 @@ export default function AboutPage() {
                             <div>
                                 <h3 className="text-2xl font-bold mb-4 dark:text-white">Our Solution</h3>
                                 <p className="text-slate-600 dark:text-slate-400 mb-6">
-                                    WebRep builds autonomous AI agents that live on your site. They have "semantic awareness" of your entire business. They don't just search keywords; they reason, persuade, and assist like a top-tier employee.
+                                    Alenta AI builds autonomous AI agents that live on your site. They have "semantic awareness" of your entire business. They don't just search keywords; they reason, persuade, and assist like a top-tier employee.
                                 </p>
                             </div>
                         </div>
@@ -84,7 +84,7 @@ export default function AboutPage() {
 
             <footer className="bg-slate-50 dark:bg-slate-950 py-12 border-t border-slate-200 dark:border-slate-800">
                 <div className="container mx-auto px-4 text-center text-slate-500 dark:text-slate-400">
-                    <p>© {new Date().getFullYear()} WebRep. All rights reserved.</p>
+                    <p>© {new Date().getFullYear()} Alenta AI. All rights reserved.</p>
                 </div>
             </footer>
         </div>

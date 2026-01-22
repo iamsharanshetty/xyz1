@@ -91,9 +91,9 @@ export default function LoginPage() {
 
                 <div className="relative z-10 flex items-center gap-2 font-bold text-2xl tracking-tight">
                     <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center backdrop-blur-sm border border-white/10">
-                        W
+                        A
                     </div>
-                    WebRep
+                    Alenta AI
                 </div>
 
                 <div className="relative z-10 max-w-lg space-y-6">
@@ -117,7 +117,7 @@ export default function LoginPage() {
                 </div>
 
                 <div className="relative z-10 text-sm text-white/40">
-                    © 2024 WebRep AI Inc. All rights reserved.
+                    © 2024 Alenta AI Inc. All rights reserved.
                 </div>
             </div>
 
@@ -126,8 +126,8 @@ export default function LoginPage() {
                 <div className="w-full max-w-[400px] space-y-8">
                     {/* Mobile Logo */}
                     <div className="lg:hidden flex items-center gap-2 font-bold text-xl mb-8">
-                        <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">W</div>
-                        WebRep
+                        <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">A</div>
+                        Alenta AI
                     </div>
 
                     <div className="space-y-2 text-center lg:text-left">

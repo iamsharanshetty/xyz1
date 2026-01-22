@@ -22,7 +22,7 @@ export function Stats() {
                             Increase in Conversion Rate
                         </h3>
                         <p className="text-muted-foreground text-lg leading-relaxed max-w-sm mx-auto md:mx-0">
-                            Businesses using WebRep see a significant lift in visitor engagement and lead capture within the first 30 days.
+                            Businesses using Alenta AI see a significant lift in visitor engagement and lead capture within the first 30 days.
                         </p>
                     </div>
 
@@ -41,7 +41,7 @@ export function Stats() {
                             Response Accuracy
                         </h3>
                         <p className="text-muted-foreground text-lg leading-relaxed max-w-sm mx-auto md:mx-0">
-                            Powered by your content, WebRep delivers precise, context-aware answers without hallucinations.
+                            Powered by your content, Alenta AI delivers precise, context-aware answers without hallucinations.
                         </p>
                     </div>
                 </div>

@@ -36,7 +36,7 @@ export default function FeaturesPage() {
                                     We Read Your Website Like a Human
                                 </h2>
                                 <p className="text-lg text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-                                    Forget manual data entry. WebRep crawls your existing pages, processes your PDFs, and understands your help center articles.
+                                    Forget manual data entry. Alenta AI crawls your existing pages, processes your PDFs, and understands your help center articles.
                                 </p>
                                 <ul className="space-y-4">
                                     {["Automatic crawling", "PDF & Doc support", "Real-time updates"].map((item) => (
@@ -75,7 +75,7 @@ export default function FeaturesPage() {
 
             <footer className="bg-slate-50 dark:bg-slate-950 py-12 border-t border-slate-200 dark:border-slate-800">
                 <div className="container mx-auto px-4 text-center text-slate-500 dark:text-slate-400">
-                    <p>© {new Date().getFullYear()} WebRep. All rights reserved.</p>
+                    <p>© {new Date().getFullYear()} Alenta AI. All rights reserved.</p>
                 </div>
             </footer>
         </div>

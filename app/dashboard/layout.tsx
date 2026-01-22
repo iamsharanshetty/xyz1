@@ -54,7 +54,7 @@ export default async function DashboardLayout({
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border/50 px-8 py-4 flex items-center justify-between transition-colors">
                     <div className="md:hidden flex items-center gap-4">
                         <MobileNav />
-                        <span className="font-bold text-lg dark:text-white">WEBREP</span>
+                        <span className="font-bold text-lg dark:text-white">Alenta AI</span>
                     </div>
 
                     {/* Left side of header (Page Title) */}

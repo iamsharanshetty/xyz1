@@ -70,7 +70,7 @@
     "vercel": "^50.1.2",
     "vitest": "^2.1.5"
   },
-  "name": "alenta",
+  "name": "alenta-ai",
   "private": true,
   "scripts": {
     "build": "next build",

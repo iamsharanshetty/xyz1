@@ -66,9 +66,9 @@ export function Navbar() {
                         {/* Logo */}
                         <Link href="/" className="flex items-center gap-2 group">
                             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-lg group-hover:shadow-blue-500/25 transition-all duration-300">
-                                W
+                                A
                             </div>
-                            <span className="font-bold text-lg tracking-tight select-none">WebRep</span>
+                            <span className="font-bold text-lg tracking-tight select-none">Alenta AI</span>
                         </Link>
 
                         {/* Desktop Nav */}

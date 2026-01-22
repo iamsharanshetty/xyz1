@@ -63,9 +63,9 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
             <div className="p-6 pb-8">
                 <div className="flex items-center gap-3 group cursor-pointer">
                     <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-lg group-hover:shadow-blue-500/25 transition-all duration-300">
-                        W
+                        A
                     </div>
-                    <span className="font-bold text-lg tracking-tight select-none">WebRep</span>
+                    <span className="font-bold text-lg tracking-tight select-none">Alenta AI</span>
                 </div>
             </div>
 
@@ -97,7 +97,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                     Help & Support
                 </Link>
                 <div className="text-xs text-muted-foreground">
-                    WebRep v1.0.0
+                    Alenta AI v1.0.0
                 </div>
             </div>
         </div>

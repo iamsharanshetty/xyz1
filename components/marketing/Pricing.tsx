@@ -116,7 +116,7 @@ export function Pricing() {
             popular: false
         },
         {
-            name: "WebRep for Existing Websites",
+            name: "Alenta AI for Existing Websites",
             description: "Businesses with an existing stack",
             price: isAnnual ? "79" : "99",
             period: "/ month",
@@ -133,7 +133,7 @@ export function Pricing() {
                 "Up to 3 Team Users",
                 "Priority support"
             ],
-            cta: user ? "Add WebRep" : "Learn More",
+            cta: user ? "Add Alenta AI" : "Learn More",
             popular: false
         }
     ];
@@ -216,7 +216,7 @@ export function Pricing() {
 
                 {/* Performance Assurance */}
                 <div className="mt-20 text-center max-w-3xl mx-auto">
-                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">WebRep Performance Assurance</h3>
+                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Alenta AI Performance Assurance</h3>
                     <p className="text-slate-600 dark:text-slate-300 mb-8 leading-relaxed">
                         All plans include unlimited AI-powered website conversations, real-time visitor guidance, lead capture, booking flows, and on-site actions. <br />
                         No seat limits. No per-agent pricing. No setup or maintenance fees. <br />
