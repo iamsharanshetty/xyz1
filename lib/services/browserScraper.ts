@@ -25,7 +25,7 @@ export class BrowserScraper {
   constructor(baseUrl: string, maxPages: number = config.ingestion.maxPages) {
     this.baseUrl = this.normalizeUrl(baseUrl);
     this.maxPages = maxPages;
-    this.baseHostname = new URL(this.baseUrl).hostname;
+    this.baseHostname = new URL(this.baseUrl).hostname.replace("www.", "");
     this.contentParser = new ContentParser();
   }
 
@@ -41,7 +41,8 @@ export class BrowserScraper {
   private isValidUrl(url: string): boolean {
     try {
       const urlObj = new URL(url);
-      return urlObj.hostname === this.baseHostname;
+      const hostname = urlObj.hostname.replace("www.", "");
+      return hostname === this.baseHostname;
     } catch {
       return false;
     }
@@ -222,7 +223,8 @@ export class BrowserScraper {
           .filter((href) => {
             try {
               const url = new URL(href);
-              return url.hostname === baseHostname;
+              const hostname = url.hostname.replace("www.", "");
+              return hostname === baseHostname;
             } catch {
               return false;
             }
