@@ -280,4 +280,88 @@ export class EmailService {
       return false;
     }
   }
+  /**
+   * Send team invitation email
+   */
+  async sendTeamInvitation(
+    to: string,
+    inviterName: string,
+    orgName: string,
+    inviteLink: string
+  ): Promise<boolean> {
+    try {
+      const subject = `Join ${orgName} on Alenta AI`;
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <div style="text-align: center; margin-bottom: 30px;">
+              <h1 style="color: #2563eb;">Alenta AI</h1>
+            </div>
+            <div style="background: #f9fafb; padding: 30px; border-radius: 10px; border: 1px solid #e5e7eb;">
+              <h2 style="margin-top: 0;">You've been invited!</h2>
+              <p><strong>${inviterName}</strong> has invited you to join the organization <strong>${orgName}</strong> on Alenta AI.</p>
+              <p>Click the button below to accept the invitation and get started:</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${inviteLink}" style="background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Accept Invitation</a>
+              </div>
+              <p style="font-size: 14px; color: #6b7280;">or copy this link: <a href="${inviteLink}" style="color: #2563eb;">${inviteLink}</a></p>
+            </div>
+          </body>
+        </html>
+      `;
+
+      logger.info("Sending team invitation email", { to, inviterName, orgName });
+
+      if (this.config.provider === "resend") {
+        return await this.sendWithResend(to, subject, html);
+      } else {
+        return await this.sendWithSMTP(to, subject, html);
+      }
+    } catch (error) {
+      logger.error("Error sending team invitation", { error });
+      return false;
+    }
+  }
+
+  /**
+   * Send authentication magic link
+   */
+  async sendAuthMagicLink(
+    to: string,
+    link: string
+  ): Promise<boolean> {
+    try {
+      const subject = "Log in to Alenta AI";
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <div style="text-align: center; margin-bottom: 30px;">
+              <h1 style="color: #2563eb;">Alenta AI</h1>
+            </div>
+            <div style="background: #f9fafb; padding: 30px; border-radius: 10px; border: 1px solid #e5e7eb;">
+              <h2 style="margin-top: 0;">Log in to your account</h2>
+              <p>Click the button below to log in to Alenta AI. This link will expire in 24 hours.</p>
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${link}" style="background: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Log In</a>
+              </div>
+              <p style="font-size: 14px; color: #6b7280;">or copy this link: <a href="${link}" style="color: #2563eb;">${link}</a></p>
+            </div>
+          </body>
+        </html>
+      `;
+
+      logger.info("Sending magic link email", { to });
+
+      if (this.config.provider === "resend") {
+        return await this.sendWithResend(to, subject, html);
+      } else {
+        return await this.sendWithSMTP(to, subject, html);
+      }
+    } catch (error) {
+      logger.error("Error sending magic link", { error });
+      return false;
+    }
+  }
 }

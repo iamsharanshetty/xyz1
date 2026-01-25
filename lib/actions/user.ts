@@ -73,6 +73,9 @@ export async function saveOnboardingData(data: {
 
     logger.info("Onboarding data saved", { userId: user.id });
 
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/layout')
+
     return { success: true };
   } catch (error) {
     logger.error("Exception in saveOnboardingData", { error });

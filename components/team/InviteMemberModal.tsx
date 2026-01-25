@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { UserPlus, Mail, AlertCircle, Check } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { inviteMember } from "@/lib/actions/organization";
 
 interface InviteMemberModalProps {
     isOpen: boolean;
@@ -24,14 +24,16 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
         setStatus("idle");
         setMessage("");
 
-        // Simulate API call for now, as real email sending requires standard SMTP/Resend setup which might be overkill for this request
-        // but we will make it feel real.
         try {
-            await new Promise(resolve => setTimeout(resolve, 1500));
-
             // Basic validation
             if (!email.includes("@")) {
                 throw new Error("Please enter a valid email address.");
+            }
+
+            const result = await inviteMember(email, role as any);
+
+            if (!result.success) {
+                throw new Error(result.error || "Failed to send invitation.");
             }
 
             setStatus("success");

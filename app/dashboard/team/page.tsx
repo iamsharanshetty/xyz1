@@ -1,10 +1,16 @@
 import TeamPageClient from "@/components/team/TeamPageClient";
-import { getProfile } from "@/lib/actions/agents";
+import { getOrganizationDetails } from "@/lib/actions/organization";
 
 export const dynamic = 'force-dynamic';
 
 export default async function TeamPage() {
-    const profile = await getProfile();
+    const { members, invitations, error } = await getOrganizationDetails();
 
-    return <TeamPageClient profile={profile} />;
+    // If error (e.g. auth), we might handle it or just pass empty
+    // For now, let's assume if it fails, we pass empty arrays.
+
+    return <TeamPageClient
+        initialMembers={members || []}
+        initialInvitations={invitations || []}
+    />;
 }

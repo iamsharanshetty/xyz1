@@ -6,7 +6,14 @@ import { UserPlus } from "lucide-react";
 import RealtimeTeamTable from "@/components/team/RealtimeTeamTable";
 import { InviteMemberModal } from "@/components/team/InviteMemberModal";
 
-export default function TeamPageClient({ profile }: { profile: any }) {
+import { OrganizationMember, Invitation } from "@/types/organization";
+
+interface TeamPageClientProps {
+    initialMembers: OrganizationMember[];
+    initialInvitations: Invitation[];
+}
+
+export default function TeamPageClient({ initialMembers, initialInvitations }: TeamPageClientProps) {
     const [isInviteOpen, setIsInviteOpen] = useState(false);
 
     return (
@@ -28,7 +35,7 @@ export default function TeamPageClient({ profile }: { profile: any }) {
 
             {/* Main Content Card */}
             <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
-                <RealtimeTeamTable initialProfile={profile} />
+                <RealtimeTeamTable initialMembers={initialMembers} initialInvitations={initialInvitations} />
             </div>
 
             <InviteMemberModal

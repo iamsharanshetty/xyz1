@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
@@ -17,48 +17,25 @@ export default function LoginPage() {
     const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
     const router = useRouter()
     const supabase = createClient()
+    const [isMagicLink, setIsMagicLink] = useState(false)
 
-    const handleEmailAuth = async (e: React.FormEvent) => {
+    const handleMagicLink = async (e: React.FormEvent) => {
         e.preventDefault()
         setLoading(true)
         setMessage(null)
 
-        console.log('Login attempt:', email, password)
-
-        // DEV BACKDOOR
-        if (email.trim() === 'arjun@gmail.com' && password.trim() === '12345678') {
-            console.log('Backdoor activated')
-            document.cookie = 'dev-auth=true; path=/'
-            router.push('/dashboard')
-            return
-        }
+        const searchParams = new URLSearchParams(window.location.search)
+        const next = searchParams.get('redirect') || searchParams.get('next') || '/dashboard'
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
 
         try {
-            if (mode === 'signup') {
-                const { data, error } = await supabase.auth.signUp({
-                    email,
-                    password,
-                    options: {
-                        emailRedirectTo: `${location.origin}/auth/callback`,
-                    },
-                })
-                if (error) throw error
+            const { sendMagicLink } = await import("@/lib/actions/auth")
+            const res = await sendMagicLink(email, redirectTo)
 
-                // CHECK: If auto-confirm is enabled, we get a session immediately
-                if (data.session) {
-                    router.refresh()
-                    router.push('/dashboard')
-                } else {
-                    setMessage({ type: 'success', text: 'Check your email to confirm your account.' })
-                }
+            if (!res.success) {
+                setMessage({ type: 'error', text: res.error || 'Failed to send magic link' })
             } else {
-                const { error } = await supabase.auth.signInWithPassword({
-                    email,
-                    password,
-                })
-                if (error) throw error
-                router.refresh()
-                router.push('/dashboard')
+                setMessage({ type: 'success', text: 'Check your email for the login link!' })
             }
         } catch (error: any) {
             setMessage({ type: 'error', text: error.message })
@@ -67,19 +44,106 @@ export default function LoginPage() {
         }
     }
 
+    const handleEmailAuth = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setLoading(true)
+        setMessage(null)
+
+        const searchParams = new URLSearchParams(window.location.search)
+        const next = searchParams.get('redirect') || searchParams.get('next') || '/dashboard'
+
+        try {
+            if (mode === 'signup') {
+                const { data, error } = await supabase.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+                    },
+                })
+                if (error) {
+                    console.error('Signup Error:', error)
+                    setMessage({ type: 'error', text: error.message || 'Signup failed' })
+                    return
+                }
+
+                // CHECK: If auto-confirm is enabled, we get a session immediately
+                if (data.session) {
+                    router.refresh()
+                    router.push(next)
+                } else {
+                    setMessage({ type: 'success', text: 'Check your email to confirm your account.' })
+                }
+            } else {
+                const { error } = await supabase.auth.signInWithPassword({
+                    email,
+                    password,
+                })
+
+                if (error) {
+                    console.error('Auth Error:', error)
+                    setMessage({ type: 'error', text: error.message || 'Authentication failed' })
+                    return
+                }
+
+                router.refresh()
+                // Small delay to ensure cookie is set before navigation
+                setTimeout(() => {
+                    router.push(next)
+                }, 100)
+            }
+        } catch (error: any) {
+            setMessage({ type: 'error', text: error.message })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleSubmit = (e: React.FormEvent) => {
+        if (isMagicLink) {
+            handleMagicLink(e)
+        } else {
+            handleEmailAuth(e)
+        }
+    }
+
     const handleOAuth = async (provider: 'google' | 'github') => {
         setLoading(true)
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider,
-            options: {
-                redirectTo: `${location.origin}/auth/callback`,
-            },
-        })
-        if (error) {
+        setMessage(null)
+        console.log(`Attempting OAuth login with ${provider}...`)
+
+        const searchParams = new URLSearchParams(window.location.search)
+        const next = searchParams.get('redirect') || searchParams.get('next') || '/dashboard'
+        const redirectTo = `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`
+
+        console.log('Redirecting to:', redirectTo)
+
+        try {
+            const { data, error } = await supabase.auth.signInWithOAuth({
+                provider,
+                options: {
+                    redirectTo,
+                },
+            })
+
+            if (error) throw error
+
+            // If we get here, Supabase SDK usually handles the redirect.
+            // If it doesn't, accessing data.url might be needed for manual redirect, 
+            // but normally signInWithOAuth redirects automatically.
+            console.log('OAuth initiated, data:', data)
+
+        } catch (error: any) {
+            console.error('OAuth Error:', error)
             setMessage({ type: 'error', text: error.message })
             setLoading(false)
         }
     }
+
+    // Verify interactivity on mount
+    React.useEffect(() => {
+        console.log('LoginPage Mounted and Interactive')
+    }, [])
 
     return (
         <div className="min-h-screen w-full flex">
@@ -143,24 +207,30 @@ export default function LoginPage() {
 
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
-                            <Button
-                                variant="outline"
-                                onClick={() => handleOAuth('github')}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    console.log('GitHub button clicked');
+                                    handleOAuth('github');
+                                }}
                                 disabled={loading}
-                                className="h-11 bg-card hover:bg-secondary border-border/50"
+                                className="flex items-center justify-center h-11 bg-card hover:bg-secondary border border-border/50 rounded-md transition-colors"
                             >
                                 <Github className="mr-2 h-4 w-4" />
                                 Github
-                            </Button>
-                            <Button
-                                variant="outline"
-                                onClick={() => handleOAuth('google')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    console.log('Google button clicked');
+                                    handleOAuth('google');
+                                }}
                                 disabled={loading}
-                                className="h-11 bg-card hover:bg-secondary border-border/50"
+                                className="flex items-center justify-center h-11 bg-card hover:bg-secondary border border-border/50 rounded-md transition-colors"
                             >
                                 <Chrome className="mr-2 h-4 w-4" />
                                 Google
-                            </Button>
+                            </button>
                         </div>
 
                         <div className="relative">
@@ -174,7 +244,7 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        <form onSubmit={handleEmailAuth} className="space-y-4">
+                        <form onSubmit={handleSubmit} className="space-y-4">
                             <div className="space-y-2">
                                 <Input
                                     id="email"
@@ -190,17 +260,30 @@ export default function LoginPage() {
                                     className="h-11 bg-muted/30 border-border/50 focus:bg-background transition-colors"
                                 />
                             </div>
-                            <div className="space-y-2">
-                                <Input
-                                    id="password"
-                                    placeholder="Password"
-                                    type="password"
-                                    disabled={loading}
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                    className="h-11 bg-muted/30 border-border/50 focus:bg-background transition-colors"
-                                />
+
+                            {!isMagicLink && (
+                                <div className="space-y-2">
+                                    <Input
+                                        id="password"
+                                        placeholder="Password"
+                                        type="password"
+                                        disabled={loading}
+                                        value={password}
+                                        onChange={(e) => setPassword(e.target.value)}
+                                        required
+                                        className="h-11 bg-muted/30 border-border/50 focus:bg-background transition-colors"
+                                    />
+                                </div>
+                            )}
+
+                            <div className="flex items-center justify-end">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsMagicLink(!isMagicLink)}
+                                    className="text-xs text-blue-600 hover:text-blue-500 font-medium"
+                                >
+                                    {isMagicLink ? "Use Password instead" : "Log in with Magic Link"}
+                                </button>
                             </div>
 
                             {message && (
@@ -220,7 +303,9 @@ export default function LoginPage() {
                                 className="w-full h-11 text-base font-semibold shadow-lg shadow-blue-500/20 bg-blue-600 hover:bg-blue-700 text-white transition-all"
                             >
                                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                {mode === 'signin' ? 'Sign In' : 'Create Account'}
+                                {isMagicLink
+                                    ? (loading ? 'Sending Link...' : 'Send Login Link')
+                                    : (mode === 'signin' ? 'Sign In' : 'Create Account')}
                             </Button>
                         </form>
                     </div>
@@ -238,7 +323,7 @@ export default function LoginPage() {
                         </button>
                     </p>
                 </div>
-            </div>
-        </div>
+            </div >
+        </div >
     )
 }

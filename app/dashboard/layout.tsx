@@ -36,10 +36,19 @@ export default async function DashboardLayout({
             .eq('id', supabaseUser.id)
             .single() as { data: { domain_occupation: string | null } | null, error: any }
 
+        console.log(`[Dashboard Layout] User: ${supabaseUser.id}`)
+        console.log(`[Dashboard Layout] Profile Domain/Occupation:`, profile?.domain_occupation)
+
         if (!profile || !profile.domain_occupation) {
+            console.log(`[Dashboard Layout] Profile incomplete, redirecting to /onboarding`)
             redirect('/onboarding')
         }
     }
+
+    // Fetch Organization Details for TeamSwitcher
+    const { getOrganizationDetails } = await import("@/lib/actions/organization")
+    const orgDetails = await getOrganizationDetails()
+    const initialOrganization = 'error' in orgDetails ? null : orgDetails.organization
 
     return (
         <div className="flex min-h-screen bg-background">
@@ -66,7 +75,10 @@ export default async function DashboardLayout({
                     <div className="flex items-center gap-4 ml-auto">
                         <ThemeToggle />
 
-                        <TeamSwitcher />
+                        <TeamSwitcher
+                            initialOrganization={initialOrganization}
+                            userName={user?.user_metadata?.full_name}
+                        />
 
                         {/* Profile Dropdown */}
                         <UserNav user={{

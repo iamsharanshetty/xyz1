@@ -6,6 +6,9 @@ export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
     const profile = await getProfile();
+    const { getOrganizationDetails } = await import("@/lib/actions/organization");
+    const orgDetails = await getOrganizationDetails();
+    const organization = 'error' in orgDetails ? null : orgDetails.organization;
 
     return (
         <div className="space-y-8 pt-2 pb-10 max-w-5xl animate-in fade-in duration-500">
@@ -14,7 +17,7 @@ export default async function SettingsPage() {
                 <p className="text-muted-foreground mt-1">Manage global settings for your organization and agents.</p>
             </div>
 
-            <RealtimeSettings initialProfile={profile} />
+            <RealtimeSettings initialProfile={profile} initialOrganization={organization} />
         </div>
     );
 }

@@ -9,13 +9,7 @@ import { ChangePasswordModal } from "@/components/profile/ChangePasswordModal";
 import { Loader2, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/Select";
+
 
 interface ProfileData {
     id: string;
@@ -61,7 +55,7 @@ export function ProfileInfoSection() {
         };
 
         fetchData();
-    }, []);
+    }, [supabase]);
 
     const handleSave = async () => {
         if (!user || !profile) return;
@@ -69,7 +63,7 @@ export function ProfileInfoSection() {
         try {
             const { error } = await supabase
                 .from('profiles')
-                // @ts-ignore
+
                 .update({
                     full_name: profile.full_name,
                     domain_occupation: profile.domain_occupation,
