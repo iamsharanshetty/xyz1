@@ -21,13 +21,5 @@ export default defineConfig({
     external: ["@sparticuz/chromium"],
   },
 
-  // ✅ CRITICAL FIX: Set environment variable to ensure postinstall runs in container
-  // This makes the postinstall script run in the RUNTIME container, not just BUILD
-  deploy: {
-    env: {
-      PUPPETEER_SKIP_DOWNLOAD: "false",
-    },
-  },
-
   dirs: ["./jobs"],
 });

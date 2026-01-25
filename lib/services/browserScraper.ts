@@ -58,33 +58,26 @@ export class BrowserScraper {
 
     console.log("🚀 Launching browser...");
 
-    // ✅ IMPROVED: Multiple ways to detect Trigger.dev
+    // ✅ Detect Trigger.dev environment
     const isTriggerDev = !!(
       process.env.TRIGGER_ENV ||
       process.env.TRIGGER_PROJECT_ID ||
       process.env.TRIGGER_API_URL ||
       process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.includes('trigger.dev') ||
-      // Check if we're in a Trigger.dev container (has specific paths)
       process.env.HOME === '/home/node'
     );
 
     const isVercel = !!(process.env.VERCEL || process.env.VERCEL_ENV);
-
-    // ✅ Check if Chrome is available at all
-    const fs = await import('fs');
-    const chromeInBuilder = fs.existsSync('/home/builder/.cache/puppeteer/chrome');
-    const chromeInNode = fs.existsSync('/home/node/.cache/puppeteer/chrome');
 
     console.log("Environment detection:", {
       isTriggerDev,
       isVercel,
       nodeEnv: process.env.NODE_ENV,
       home: process.env.HOME,
-      chromeInBuilder,
-      chromeInNode,
+      puppeteerCache: process.env.PUPPETEER_CACHE_DIR,
     });
 
-    // ✅ VERCEL: Use puppeteer-core + @sparticuz/chromium
+    // ✅ VERCEL: Use @sparticuz/chromium
     if (isVercel && process.env.NODE_ENV === "production") {
       console.log("☁️ Using Vercel Serverless (Sparticuz/Chromium)");
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -100,35 +93,53 @@ export class BrowserScraper {
         ignoreHTTPSErrors: true,
       });
     }
-    // ✅ TRIGGER.DEV OR PRODUCTION: Use full puppeteer with containerized Chrome
+    // ✅ TRIGGER.DEV: Use puppeteer with explicit Chrome path
     else if (isTriggerDev || process.env.NODE_ENV === "production") {
-      console.log("🎯 Using Containerized Environment (Full Puppeteer)");
+      console.log("🎯 Using Trigger.dev Container Environment");
 
-      // ✅ Try to find Chrome executable
+      const fs = await import('fs');
       let executablePath: string | undefined;
 
-      // Check common Puppeteer cache locations
-      const possiblePaths = [
-        '/home/node/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome',
-        '/home/builder/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome',
-        '/root/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome',
-      ];
+      // ✅ Priority 1: Check environment variable
+      if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+        executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
+        console.log(`✅ Using PUPPETEER_EXECUTABLE_PATH: ${executablePath}`);
+      }
+      // ✅ Priority 2: Check /app/.cache (our custom location)
+      else {
+        const customPath = '/app/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome';
+        if (fs.existsSync(customPath)) {
+          executablePath = customPath;
+          console.log(`✅ Found Chrome at custom path: ${customPath}`);
+        }
+      }
 
-      for (const path of possiblePaths) {
-        if (fs.existsSync(path)) {
-          executablePath = path;
-          console.log(`✅ Found Chrome at: ${path}`);
-          break;
+      // ✅ Priority 3: Check other common locations
+      if (!executablePath) {
+        const possiblePaths = [
+          '/home/node/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome',
+          '/home/builder/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome',
+          '/root/.cache/puppeteer/chrome/linux-131.0.6778.204/chrome-linux64/chrome',
+        ];
+
+        for (const path of possiblePaths) {
+          if (fs.existsSync(path)) {
+            executablePath = path;
+            console.log(`✅ Found Chrome at: ${path}`);
+            break;
+          }
         }
       }
 
       if (!executablePath) {
-        console.log("⚠️ Chrome not found at expected paths, letting Puppeteer find it...");
+        // ✅ Last resort: Let Puppeteer auto-detect
+        console.log("⚠️ Chrome not found at expected paths, using Puppeteer auto-detection");
+        console.log("💡 If this fails, ensure Chrome is installed in /app/.cache/puppeteer");
       }
 
       this.browser = await puppeteer.launch({
         headless: true,
-        executablePath, // Use found path or let Puppeteer auto-detect
+        executablePath,
         args: [
           "--no-sandbox",
           "--disable-setuid-sandbox",
@@ -143,19 +154,15 @@ export class BrowserScraper {
         ],
       });
     }
-    // ✅ LOCAL DEVELOPMENT: Use full puppeteer
+    // ✅ LOCAL DEVELOPMENT
     else {
-      console.log("💻 Using Local Development (Full Puppeteer)");
+      console.log("💻 Using Local Development");
       this.browser = await puppeteer.launch({
         headless: true,
         args: [
           "--no-sandbox",
           "--disable-setuid-sandbox",
           "--disable-dev-shm-usage",
-          "--disable-blink-features=AutomationControlled",
-          "--disable-web-security",
-          "--disable-features=IsolateOrigins,site-per-process",
-          "--window-size=1920,1080",
         ],
       });
     }
