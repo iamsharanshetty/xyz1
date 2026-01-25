@@ -161,7 +161,7 @@ export class ContentParser {
     for (const selector of this.CONTENT_SELECTORS) {
       const content = $(selector).first().text();
       // ✅ FIXED: Lower threshold to capture more content (was 200)
-      if (content && content.trim().length > 50) {
+      if (content && content.trim().length > 30) {
         console.log(`    ✓ Found content using selector: ${selector}`);
         return content;
       }
@@ -180,8 +180,8 @@ export class ContentParser {
       }
     });
 
-    // ✅ FIXED: Lower threshold from 100 to 50 chars
-    if (largestContent.length > 50) {
+    // ✅ FIXED: Lower threshold from 100 to 30 chars
+    if (largestContent.length > 30) {
       console.log(
         `    ✓ Found ${largestContent.length} chars in largest block`
       );
@@ -333,12 +333,13 @@ export class ContentParser {
       return false;
     }
 
-    // Content should have proper sentences
+    // Content should have proper sentences or be a list of keywords
     const hasSentenceMarkers = /[.!?]/.test(text);
     const wordCount = text.split(/\s+/).length;
+    const hasServiceKeywords = /service|product|feature|provide|offer|solution/i.test(text);
 
-    // Check for minimum word count and sentence structure
-    return hasSentenceMarkers && wordCount >= 10;
+    // Check for minimum word count and sentence structure, but allow lists with keywords
+    return (hasSentenceMarkers && wordCount >= 7) || (wordCount >= 5 && hasServiceKeywords);
   }
 
   /**
