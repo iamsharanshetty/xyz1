@@ -1,6 +1,5 @@
-// trigger.config.ts
+// trigger.config.ts - COMPLETE FIX
 import { defineConfig } from "@trigger.dev/sdk/v3";
-import { execSync } from "child_process";
 
 export default defineConfig({
   project: "proj_muyfbiwgxfdatxvnpqht",
@@ -20,25 +19,14 @@ export default defineConfig({
 
   build: {
     external: ["@sparticuz/chromium"],
+  },
 
-    // ✅ Install Chrome using build extension
-    extensions: [
-      {
-        name: "puppeteer-chrome",
-        onBuildStart: async () => {
-          console.log("📦 Installing Chrome for Puppeteer...");
-          try {
-            execSync("npx puppeteer browsers install chrome", {
-              stdio: "inherit"
-            });
-            console.log("✅ Chrome installed successfully");
-          } catch (error) {
-            console.error("❌ Failed to install Chrome:", error);
-            throw error;
-          }
-        },
-      },
-    ],
+  // ✅ CRITICAL FIX: Set environment variable to ensure postinstall runs in container
+  // This makes the postinstall script run in the RUNTIME container, not just BUILD
+  deploy: {
+    env: {
+      PUPPETEER_SKIP_DOWNLOAD: "false",
+    },
   },
 
   dirs: ["./jobs"],
