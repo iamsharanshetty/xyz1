@@ -179,16 +179,15 @@ export class BrowserScraper {
         });
       });
 
-      // Wait for content
+      // Wait for content with better SPA support
       await Promise.race([
-        page.waitForSelector("body", { timeout: 10000 }),
-        page.waitForFunction("document.body.innerText.length > 100", {
-          timeout: 10000,
-        }),
-        new Promise((resolve) => setTimeout(resolve, 5000)),
-      ]).catch(() => {
-        logger.warn("Content wait timeout, proceeding anyway", { url });
-      });
+        page.waitForSelector("#root > *", { timeout: 15000 }).catch(() => null),
+        page.waitForSelector("main", { timeout: 15000 }).catch(() => null),
+        page.waitForFunction("document.body.innerText.length > 500", {
+          timeout: 15000,
+        }).catch(() => null),
+        new Promise((resolve) => setTimeout(resolve, 8000)),
+      ]);
 
       // Additional wait for dynamic content
       await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -233,6 +232,8 @@ export class BrowserScraper {
       // Close the page before processing content
       await page.close();
       page = null; // Clear reference
+
+      logger.info(`Discovered ${links.length} potential links on page`, { url });
 
       // Parse content
       const parsedContent = this.contentParser.parse(html, url);
