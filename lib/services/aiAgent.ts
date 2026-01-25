@@ -286,9 +286,9 @@ export class AIAgentService {
             // ✅ LAST RESORT: Keyword search (Hybrid fallback)
             logger.info("🕒 Final attempt: Simple keyword search");
             const searchTerms = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
-            let orFilter = `content.ilike.%${query.substring(0, 20)}%`;
+            let orFilter = `content.ilike.*${query.substring(0, 20)}*`;
             if (searchTerms.length > 0) {
-              orFilter += ',' + searchTerms.map(term => `content.ilike.%${term}%`).join(',');
+              orFilter += ',' + searchTerms.map(term => `content.ilike.*${term}*`).join(',');
             }
 
             const { data: keywordData, error: keywordError } = await supabase
@@ -302,7 +302,21 @@ export class AIAgentService {
               data = keywordData.map(d => ({ ...d, similarity: 0.2 }));
               logger.info("✅ Found results via keyword fallback", { count: data.length });
             } else {
-              return [];
+              // ✅ ABSOLUTE FINAL ATTEMPT: Very low threshold semantic search
+              for (const urlVariant of urlVariations) {
+                const finalResult = await (supabase.rpc as any)("match_website_content", {
+                  query_embedding: embeddingVector,
+                  match_threshold: 0.1,
+                  match_count: 1,
+                  website_url_filter: urlVariant,
+                });
+                if (finalResult.data?.length > 0) {
+                  data = finalResult.data;
+                  logger.info("✅ Found results with emergency threshold (0.1)");
+                  break;
+                }
+              }
+              if (!data) return [];
             }
           }
         }

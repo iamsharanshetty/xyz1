@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/Button"
+import { NeonButton } from "@/components/ui/NeonButton"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { createClient } from "@/lib/supabase/client"
 import { UserNav } from "@/components/dashboard/UserNav"
@@ -94,23 +95,23 @@ export function Navbar() {
                             ) : user ? (
                                 <div className="flex items-center gap-4">
                                     <Link href="/dashboard">
-                                        <Button variant="ghost" size="sm" className="font-medium">
+                                        <NeonButton variant="ghost" size="sm" className="font-medium">
                                             Dashboard
-                                        </Button>
+                                        </NeonButton>
                                     </Link>
                                     <UserNav user={user} />
                                 </div>
                             ) : (
                                 <>
                                     <Link href="/login">
-                                        <Button variant="ghost" size="sm" className="font-medium">
+                                        <NeonButton variant="ghost" size="sm" className="font-medium">
                                             Log in
-                                        </Button>
+                                        </NeonButton>
                                     </Link>
                                     <Link href="/login">
-                                        <Button size="sm" className="rounded-full px-6 bg-foreground text-background hover:bg-foreground/90 font-medium shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5">
+                                        <NeonButton variant="solid" size="sm" className="rounded-full px-6 transition-all duration-300 transform hover:-translate-y-0.5">
                                             Start Free
-                                        </Button>
+                                        </NeonButton>
                                     </Link>
                                 </>
                             )}
@@ -149,14 +150,14 @@ export function Navbar() {
                             ))}
                             <div className="flex flex-col gap-4 mt-8">
                                 <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-                                    <Button className="w-full justify-center" size="lg">
+                                    <NeonButton variant="solid" className="w-full justify-center" size="lg">
                                         Start Free Trial
-                                    </Button>
+                                    </NeonButton>
                                 </Link>
                                 <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-                                    <Button variant="outline" className="w-full justify-center" size="lg">
+                                    <NeonButton variant="ghost" className="w-full justify-center" size="lg">
                                         Log in
-                                    </Button>
+                                    </NeonButton>
                                 </Link>
                             </div>
                         </nav>

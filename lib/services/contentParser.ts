@@ -132,7 +132,7 @@ export class ContentParser {
 
       // Remove if class/id contains ad-related or junk keywords
       const junkKeywords =
-        /ad|banner|sponsor|promo|popup|cookie|newsletter|subscribe|social|share|comment/i;
+        /ad|sponsor|popup|cookie|newsletter|subscribe|social|share|comment/i;
       if (junkKeywords.test(classNames) || junkKeywords.test(id)) {
         $el.remove();
       }
