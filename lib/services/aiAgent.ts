@@ -138,7 +138,7 @@ export class AIAgentService {
       // ✅ STEP 1: Generate embedding for the expanded query
       const queryEmbedding = await openai.embeddings.create({
         model: config.openai.embeddingModel,
-        input: expandedQuery,
+        input: expandedQuery.slice(0, 8000), // Ensure within limits
       });
 
       const embeddingVector = queryEmbedding.data[0].embedding;
@@ -281,12 +281,29 @@ export class AIAgentService {
               originalThreshold: validatedThreshold,
               fallbackThreshold,
               embeddingsFound: checkData.length,
-              recommendation:
-                "Consider lowering matchThreshold in agent settings (current: " +
-                validatedThreshold +
-                ") or improving content quality",
             });
-            return [];
+
+            // ✅ LAST RESORT: Keyword search (Hybrid fallback)
+            logger.info("🕒 Final attempt: Simple keyword search");
+            const searchTerms = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
+            let orFilter = `content.ilike.%${query.substring(0, 20)}%`;
+            if (searchTerms.length > 0) {
+              orFilter += ',' + searchTerms.map(term => `content.ilike.%${term}%`).join(',');
+            }
+
+            const { data: keywordData, error: keywordError } = await supabase
+              .from("website_embeddings")
+              .select("id, content, page_url, metadata")
+              .in("website_url", urlVariations)
+              .or(orFilter)
+              .limit(validatedCount);
+
+            if (!keywordError && keywordData && keywordData.length > 0) {
+              data = keywordData.map(d => ({ ...d, similarity: 0.2 }));
+              logger.info("✅ Found results via keyword fallback", { count: data.length });
+            } else {
+              return [];
+            }
           }
         }
       }
