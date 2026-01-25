@@ -1,4 +1,4 @@
-// lib/services/browserScraper.ts - IMPROVED VERSION WITH PUPPETEER FIX
+// lib/services/browserScraper.ts - FIXED FOR TRIGGER.DEV
 import puppeteer, { Browser, Page } from "puppeteer";
 import { ContentParser, ParsedContent } from "./contentParser";
 import { config } from "../config";
@@ -19,7 +19,7 @@ export class BrowserScraper {
   private baseUrl: string;
   private baseHostname: string;
   private contentParser: ContentParser;
-  private minQualityScore: number = config.ingestion.minQualityScore; // Lowered from 30
+  private minQualityScore: number = config.ingestion.minQualityScore;
   private browser: Browser | null = null;
 
   constructor(baseUrl: string, maxPages: number = config.ingestion.maxPages) {
@@ -48,8 +48,8 @@ export class BrowserScraper {
   }
 
   /**
-   * Initialize browser with better stealth configuration
-   * Adapted for Vercel Serverless (Production) vs Local Development
+   * Initialize browser with proper environment detection
+   * FIXED: Detects Trigger.dev vs Vercel vs Local environments
    */
   private async initBrowser(): Promise<Browser> {
     if (this.browser) {
@@ -58,17 +58,44 @@ export class BrowserScraper {
 
     console.log("🚀 Launching browser...");
 
-    if (process.env.NODE_ENV === "production") {
-      // PRODUCTION: Use puppeteer-core + @sparticuz/chromium
-      console.log("Using Production Browser (Sparticuz/Chromium)");
+    // ✅ FIXED: Check for Trigger.dev environment specifically
+    const isTriggerDev = process.env.TRIGGER_ENV || process.env.TRIGGER_PROJECT_ID;
+    const isVercel = process.env.VERCEL || process.env.VERCEL_ENV;
+
+    console.log("Environment detection:", {
+      isTriggerDev: !!isTriggerDev,
+      isVercel: !!isVercel,
+      nodeEnv: process.env.NODE_ENV
+    });
+
+    // ✅ TRIGGER.DEV: Use regular puppeteer with full Chrome
+    if (isTriggerDev) {
+      console.log("🎯 Using Trigger.dev environment (Full Puppeteer)");
+
+      this.browser = await puppeteer.launch({
+        headless: true,
+        args: [
+          "--no-sandbox",
+          "--disable-setuid-sandbox",
+          "--disable-dev-shm-usage",
+          "--disable-blink-features=AutomationControlled",
+          "--disable-web-security",
+          "--disable-features=IsolateOrigins,site-per-process",
+          "--window-size=1920,1080",
+          // Additional args for containerized environments
+          "--disable-gpu",
+          "--disable-software-rasterizer",
+          "--single-process", // Important for some containerized environments
+        ],
+      });
+    }
+    // ✅ VERCEL: Use puppeteer-core + @sparticuz/chromium
+    else if (isVercel && process.env.NODE_ENV === "production") {
+      console.log("☁️ Using Vercel Serverless (Sparticuz/Chromium)");
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const chromium = require("@sparticuz/chromium");
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const puppeteerCore = require("puppeteer-core");
-
-      // Optional: Load local chromium if running locally in "production" mode (unlikely but safe)
-      // chromium.setHeadlessMode = true; // Not needed for newer versions
-      // chromium.setGraphicsMode = false;
 
       this.browser = await puppeteerCore.launch({
         args: chromium.args,
@@ -77,9 +104,10 @@ export class BrowserScraper {
         headless: chromium.headless,
         ignoreHTTPSErrors: true,
       });
-    } else {
-      // DEVELOPMENT: Use full puppeteer
-      console.log("Using Development Browser (Full Puppeteer)");
+    }
+    // ✅ LOCAL DEVELOPMENT: Use full puppeteer
+    else {
+      console.log("💻 Using Local Development (Full Puppeteer)");
       this.browser = await puppeteer.launch({
         headless: true,
         args: [
@@ -98,6 +126,7 @@ export class BrowserScraper {
       throw new Error("Failed to launch browser");
     }
 
+    console.log("✅ Browser launched successfully");
     return this.browser;
   }
 

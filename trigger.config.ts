@@ -1,4 +1,4 @@
-// trigger.config.ts
+// trigger.config.ts - FIXED FOR TRIGGER.DEV
 import { defineConfig } from "@trigger.dev/sdk/v3";
 
 export default defineConfig({
@@ -16,10 +16,13 @@ export default defineConfig({
       randomize: true,
     },
   },
-  // Build configuration for production
+
+  // ✅ IMPORTANT: Don't externalize puppeteer for Trigger.dev
+  // Trigger.dev needs puppeteer bundled and will install Chrome via postinstall script
   build: {
-    external: ["puppeteer", "puppeteer-core", "@sparticuz/chromium"],
+    // Remove puppeteer from external - it needs to be bundled
+    external: ["@sparticuz/chromium"], // Only exclude this as it's only for Vercel
   },
 
-  dirs: ["./jobs"], // Changed from "./src/trigger" to "./jobs"
+  dirs: ["./jobs"],
 });
