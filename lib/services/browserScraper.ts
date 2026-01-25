@@ -149,10 +149,10 @@ export class BrowserScraper {
       // Configure page with stealth settings
       await this.configurePage(page);
 
-      // Navigate with longer timeout
+      // Navigate with longer timeout and better wait condition for SPAs
       try {
         await page.goto(url, {
-          waitUntil: "domcontentloaded",
+          waitUntil: "networkidle2", // Ensure SPA content is loaded
           timeout: config.scraping.browserTimeout,
         });
       } catch (navError) {
@@ -160,6 +160,24 @@ export class BrowserScraper {
           url,
         });
       }
+
+      // ✅ NEW: Scroll to bottom to trigger lazy loading
+      await page.evaluate(async () => {
+        await new Promise<void>((resolve) => {
+          let totalHeight = 0;
+          const distance = 100;
+          const timer = setInterval(() => {
+            const scrollHeight = document.body.scrollHeight;
+            window.scrollBy(0, distance);
+            totalHeight += distance;
+
+            if (totalHeight >= scrollHeight) {
+              clearInterval(timer);
+              resolve();
+            }
+          }, 100);
+        });
+      });
 
       // Wait for content
       await Promise.race([
