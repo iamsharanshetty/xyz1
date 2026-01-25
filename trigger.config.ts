@@ -1,11 +1,12 @@
-// trigger.config.ts - COMPLETE FIX
 import { defineConfig } from "@trigger.dev/sdk/v3";
+import { puppeteer } from "@trigger.dev/build/extensions/puppeteer";
 
 export default defineConfig({
   project: "proj_muyfbiwgxfdatxvnpqht",
   runtime: "node",
   logLevel: "log",
   maxDuration: 3600,
+
   retries: {
     enabledInDev: true,
     default: {
@@ -18,7 +19,7 @@ export default defineConfig({
   },
 
   build: {
-    external: ["@sparticuz/chromium"],
+    extensions: [puppeteer()],
   },
 
   dirs: ["./jobs"],

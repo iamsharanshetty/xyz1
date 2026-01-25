@@ -171,7 +171,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           duration,
           scraperUsed,
         },
-      });
+      }, true);
     } catch (logError) {
       // Don't fail the job if analytics fails
       logger.error("Failed to log analytics event", { error: logError });
