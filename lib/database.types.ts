@@ -305,10 +305,11 @@ export interface Database {
                     website_url_filter: string;
                 };
                 Returns: {
-                    id: number;
-                    content_section: string;
+                    id: string;
+                    content: string;
                     page_url: string;
                     similarity: number;
+                    metadata: Json;
                 }[];
             };
             // ' Analytics function for efficient date grouping
