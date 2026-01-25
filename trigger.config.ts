@@ -1,5 +1,6 @@
-// trigger.config.ts - FIXED FOR TRIGGER.DEV
+// trigger.config.ts
 import { defineConfig } from "@trigger.dev/sdk/v3";
+import { execSync } from "child_process";
 
 export default defineConfig({
   project: "proj_muyfbiwgxfdatxvnpqht",
@@ -17,11 +18,27 @@ export default defineConfig({
     },
   },
 
-  // ✅ IMPORTANT: Don't externalize puppeteer for Trigger.dev
-  // Trigger.dev needs puppeteer bundled and will install Chrome via postinstall script
   build: {
-    // Remove puppeteer from external - it needs to be bundled
-    external: ["@sparticuz/chromium"], // Only exclude this as it's only for Vercel
+    external: ["@sparticuz/chromium"],
+
+    // ✅ Install Chrome using build extension
+    extensions: [
+      {
+        name: "puppeteer-chrome",
+        onBuildStart: async () => {
+          console.log("📦 Installing Chrome for Puppeteer...");
+          try {
+            execSync("npx puppeteer browsers install chrome", {
+              stdio: "inherit"
+            });
+            console.log("✅ Chrome installed successfully");
+          } catch (error) {
+            console.error("❌ Failed to install Chrome:", error);
+            throw error;
+          }
+        },
+      },
+    ],
   },
 
   dirs: ["./jobs"],

@@ -81,7 +81,8 @@
     "test:coverage": "vitest --coverage",
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
-    "postinstall": "puppeteer browsers install chrome"
+    "postinstall": "puppeteer browsers install chrome",
+    "trigger:setup": "puppeteer browsers install chrome"
   },
   "version": "0.1.0"
 }
