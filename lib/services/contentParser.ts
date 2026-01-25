@@ -23,10 +23,6 @@ export class ContentParser {
   private readonly JUNK_SELECTORS = [
     "script",
     "style",
-    "nav",
-    "footer",
-    "header",
-    "aside",
     "iframe",
     "noscript",
     ".advertisement",
@@ -58,6 +54,9 @@ export class ContentParser {
     "article",
     '[role="main"]',
     "main",
+    "#root",
+    "#__next",
+    "#app",
     ".post-content",
     ".article-content",
     ".entry-content",
@@ -67,6 +66,7 @@ export class ContentParser {
     "#main",
     ".post",
     ".article",
+    "section",
   ];
 
   // Boilerplate detection patterns
@@ -333,13 +333,13 @@ export class ContentParser {
       return false;
     }
 
-    // Content should have proper sentences or be a list of keywords
+    // Content should have proper sentences or be a list of keywords or just a decent length
     const hasSentenceMarkers = /[.!?]/.test(text);
     const wordCount = text.split(/\s+/).length;
-    const hasServiceKeywords = /service|product|feature|provide|offer|solution/i.test(text);
+    const hasServiceKeywords = /service|product|feature|provide|offer|solution|ai|pipeline|support|custom/i.test(text);
 
-    // Check for minimum word count and sentence structure, but allow lists with keywords
-    return (hasSentenceMarkers && wordCount >= 7) || (wordCount >= 5 && hasServiceKeywords);
+    // check for minimum word count and sentence structure, but be very permissive for keywords
+    return (hasSentenceMarkers && wordCount >= 5) || (wordCount >= 3 && hasServiceKeywords) || (wordCount >= 10);
   }
 
   /**
