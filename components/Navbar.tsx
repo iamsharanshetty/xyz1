@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Menu, X } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Menu, X, Sparkles } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 
 import { cn } from "@/lib/utils"
@@ -17,6 +18,15 @@ export function Navbar() {
     const [scrolled, setScrolled] = React.useState(false)
     const [user, setUser] = React.useState<any>(null)
     const [loading, setLoading] = React.useState(true)
+    const router = useRouter()
+
+    const handleCreateAgent = () => {
+        if (user) {
+            router.push('/agent-setup')
+        } else {
+            router.push('/login?next=/agent-setup')
+        }
+    }
 
     React.useEffect(() => {
         const handleScroll = () => {
@@ -108,11 +118,15 @@ export function Navbar() {
                                             Log in
                                         </NeonButton>
                                     </Link>
-                                    <Link href="/login">
-                                        <NeonButton variant="solid" size="sm" className="rounded-full px-6 transition-all duration-300 transform hover:-translate-y-0.5">
-                                            Start Free
-                                        </NeonButton>
-                                    </Link>
+                                    <NeonButton
+                                        onClick={handleCreateAgent}
+                                        variant="solid"
+                                        size="sm"
+                                        className="rounded-full px-6 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-2"
+                                    >
+                                        <Sparkles className="h-4 w-4" />
+                                        Create your agent
+                                    </NeonButton>
                                 </>
                             )}
                         </div>
@@ -149,11 +163,15 @@ export function Navbar() {
                                 </Link>
                             ))}
                             <div className="flex flex-col gap-4 mt-8">
-                                <Link href="/login" onClick={() => setIsMenuOpen(false)}>
-                                    <NeonButton variant="solid" className="w-full justify-center" size="lg">
-                                        Start Free Trial
-                                    </NeonButton>
-                                </Link>
+                                <NeonButton
+                                    onClick={handleCreateAgent}
+                                    variant="solid"
+                                    className="w-full justify-center flex items-center gap-2"
+                                    size="lg"
+                                >
+                                    <Sparkles className="h-5 w-5" />
+                                    Create your agent
+                                </NeonButton>
                                 <Link href="/login" onClick={() => setIsMenuOpen(false)}>
                                     <NeonButton variant="ghost" className="w-full justify-center" size="lg">
                                         Log in
