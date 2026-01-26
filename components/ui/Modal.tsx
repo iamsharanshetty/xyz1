@@ -13,6 +13,8 @@ interface ModalProps {
     className?: string
 }
 
+import { createPortal } from "react-dom"
+
 export function Modal({
     isOpen,
     onClose,
@@ -22,6 +24,11 @@ export function Modal({
     className,
 }: ModalProps) {
     const overlayRef = React.useRef<HTMLDivElement>(null)
+    const [mounted, setMounted] = React.useState(false)
+
+    React.useEffect(() => {
+        setMounted(true)
+    }, [])
 
     React.useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
@@ -41,7 +48,7 @@ export function Modal({
         }
     }, [isOpen, onClose])
 
-    if (!isOpen) return null
+    if (!isOpen || !mounted) return null
 
     const handleOverlayClick = (e: React.MouseEvent) => {
         if (e.target === overlayRef.current) {
@@ -49,15 +56,15 @@ export function Modal({
         }
     }
 
-    return (
+    return createPortal(
         <div
             ref={overlayRef}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
             onClick={handleOverlayClick}
         >
             <div
                 className={cn(
-                    "relative z-50 w-full max-w-lg gap-4 border bg-background p-6 shadow-lg duration-200 animate-in fade-in zoom-in-95 sm:rounded-lg",
+                    "relative z-[100] w-full max-w-lg gap-4 border bg-background p-6 shadow-lg duration-200 animate-in fade-in zoom-in-95 sm:rounded-lg",
                     className
                 )}
             >
@@ -84,6 +91,7 @@ export function Modal({
                     </div>
                 )}
             </div>
-        </div>
+        </div>,
+        document.body
     )
 }

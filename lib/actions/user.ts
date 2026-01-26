@@ -12,6 +12,8 @@ export async function saveOnboardingData(data: {
   domain_occupation: string;
   project_idea: string;
   referral_source: string;
+  create_team?: boolean;
+  team_name?: string;
   onboarding_answers?: Array<{
     question_id: string;
     answer: string;
@@ -29,33 +31,37 @@ export async function saveOnboardingData(data: {
       return { success: false, error: "Authentication required" };
     }
 
-    // Check if profile exists
-    const { data: existingProfile } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("id", user.id)
-      .single();
-
-    if (existingProfile) {
-      // Update existing profile
-      const { error } = await supabase
-        .from("profiles")
-        .update({
-          domain_occupation: data.domain_occupation,
-          project_idea: data.project_idea,
-          referral_source: data.referral_source,
-          onboarding_completed: true,
-          onboarding_answers: data.onboarding_answers || [],
-        } as any)
-        .eq("id", user.id);
-
-      if (error) {
-        logger.error("Error updating profile", { error: error.message });
-        return { success: false, error: error.message };
-      }
+    // 1. Create Organization (Team or Individual Workspace)
+    let orgName = "My Workspace";
+    if (data.create_team && data.team_name) {
+      orgName = data.team_name;
     } else {
-      // Create new profile
-      const { error } = await supabase.from("profiles").insert({
+      // Default name from email or metadata
+      const name = user.user_metadata?.full_name || user.email?.split('@')[0] || "My";
+      orgName = `${name}'s Workspace`;
+    }
+
+    // Call RPC to create org and set owner
+    // @ts-ignore
+    const { error: orgError } = await supabase.rpc('create_organization_v2', {
+      org_name: orgName
+    });
+
+    if (orgError) {
+      console.error("Failed to create organization:", orgError);
+      // We log but continue, ensuring the profile is at least saved. 
+      // Ideally we might want to fail hard, but for onboarding UX capturing data is key.
+      // Actually, for "Team" creation, failing is bad.
+      if (data.create_team) {
+        return { success: false, error: "Failed to create team: " + orgError.message };
+      }
+    }
+
+    // 2. Save Profile Data
+    // Use upsert to handle both create and update cases robustly
+    const { error } = await supabase
+      .from("profiles")
+      .upsert({
         id: user.id,
         email: user.email || "",
         domain_occupation: data.domain_occupation,
@@ -63,15 +69,18 @@ export async function saveOnboardingData(data: {
         referral_source: data.referral_source,
         onboarding_completed: true,
         onboarding_answers: data.onboarding_answers || [],
-      } as any);
+        updated_at: new Date().toISOString(),
+      })
+      .select();
 
-      if (error) {
-        logger.error("Error creating profile", { error: error.message });
-        return { success: false, error: error.message };
-      }
+    if (error) {
+      console.error("❌ Error saving onboarding data:", error);
+      return { success: false, error: error.message };
     }
 
-    logger.info("Onboarding data saved", { userId: user.id });
+    console.log("✅ Onboarding data saved successfully for user:", user.id);
+
+    logger.info("Onboarding data saved", { userId: user.id, orgName });
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/layout')

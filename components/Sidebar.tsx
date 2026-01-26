@@ -13,10 +13,13 @@ import {
     Building,
     Headphones,
     Zap,
-    LifeBuoy
+    LifeBuoy,
+    Plus,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { CreateOrgModal } from "./team/CreateOrgModal"
+import { TestEmail } from "./debug/TestEmail"
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
     onLinkClick?: () => void
@@ -24,6 +27,8 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export function Sidebar({ className, onLinkClick }: SidebarProps) {
     const pathname = usePathname()
+    const [isCreateOrgOpen, setIsCreateOrgOpen] = React.useState(false)
+
 
     const navItems = [
         { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -81,7 +86,16 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                 </div>
 
                 <div>
-                    <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Organization</h3>
+                    <div className="flex items-center justify-between px-3 mb-2">
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Organization</h3>
+                        <button
+                            onClick={() => setIsCreateOrgOpen(true)}
+                            className="p-1 hover:bg-secondary rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                            title="Create New Team"
+                        >
+                            <Plus className="h-3 w-3" />
+                        </button>
+                    </div>
                     <div className="space-y-1">
                         {settingsItems.map((item) => (
                             <NavLink key={item.href} item={item} />
@@ -100,6 +114,9 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                     Alenta AI v1.0.0
                 </div>
             </div>
+
+            <CreateOrgModal isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} />
+            <TestEmail />
         </div>
     )
 }

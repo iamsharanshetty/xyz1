@@ -17,6 +17,8 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
     const [message, setMessage] = useState("");
+    const [generatedLink, setGeneratedLink] = useState<string | null>(null);
+    const [isCreateOpen, setIsCreateOpen] = useState(true); // Helper to track flow
 
     const handleInvite = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -36,16 +38,34 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
                 throw new Error(result.error || "Failed to send invitation.");
             }
 
-            setStatus("success");
-            setMessage(`Invitation sent to ${email}`);
+            if ((result as any).inviteLink) {
+                // Special handling for Resend Test Mode or Success
+                setStatus("success");
+                setMessage(`Link Created! Resend can only email YOU in test mode.`);
 
-            // Clear form after success
-            setTimeout(() => {
-                setEmail("");
-                onClose();
-                setStatus("idle");
-                setMessage("");
-            }, 2000);
+                // Hacky but effective: Show the link in the message or a prompt
+                // For a proper UI, we'd add state, but for now let's use prompt or confirm
+                // actually, let's just set a state to show it in the UI
+                setGeneratedLink((result as any).inviteLink);
+                // setIsCreateOpen(false); // Close the input form part? No, let's keep modal open
+                return;
+            }
+
+            if ((result as any).warning) {
+                setStatus("error"); // Use error style to grab attention
+                setMessage("Invite created, BUT email failed: " + (result as any).warning);
+            } else {
+                setStatus("success");
+                setMessage(`Invitation sent to ${email}`);
+
+                // Clear form after success
+                setTimeout(() => {
+                    setEmail("");
+                    onClose();
+                    setStatus("idle");
+                    setMessage("");
+                }, 2000); // Longer timeout to read message
+            }
         } catch (error: any) {
             setStatus("error");
             setMessage(error.message || "Failed to send invitation.");
@@ -53,6 +73,36 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
             setIsLoading(false);
         }
     };
+
+    // If we have a link, show the "Copy Link" UI instead of the form
+    if (generatedLink) {
+        return (
+            <Modal isOpen={isOpen} onClose={onClose} title="Invite Created" className="sm:max-w-[425px]">
+                <div className="py-6 space-y-4">
+                    <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
+                        <strong>Email Not Sent (Resend Test Mode)</strong>
+                        <p className="mt-1">You are in Test Mode, so you can only email yourself. Send this link to your friend manually:</p>
+                    </div>
+
+                    <div className="p-3 bg-slate-100 rounded border font-mono text-xs break-all select-all">
+                        {generatedLink}
+                    </div>
+
+                    <div className="flex justify-end gap-3">
+                        <Button onClick={() => {
+                            navigator.clipboard.writeText(generatedLink);
+                            alert("Copied!");
+                        }}>
+                            Copy Link
+                        </Button>
+                        <Button variant="outline" onClick={onClose}>
+                            Done
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
+        )
+    }
 
     return (
         <Modal
@@ -93,10 +143,9 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
                         >
                             <option value="member">Member</option>
                             <option value="admin">Admin</option>
-                            <option value="viewer">Viewer</option>
                         </select>
                         <p className="text-[0.8rem] text-muted-foreground">
-                            Members can view and create agents. Admins have full access.
+                            Members can view and chat. Admins have full access.
                         </p>
                     </div>
                 </div>

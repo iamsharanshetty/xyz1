@@ -58,10 +58,11 @@ export async function middleware(request: NextRequest) {
     }
 
     // Optional: Redirect root / to /dashboard if logged in
-    if (request.nextUrl.pathname === "/" && user) {
-        console.log(`[Middleware] Redirecting root access to /dashboard`)
-        return NextResponse.redirect(new URL("/dashboard", request.url));
-    }
+    // Disabled to allow viewing the landing page (which is now the main AI interface)
+    // if (request.nextUrl.pathname === "/" && user) {
+    //     console.log(`[Middleware] Redirecting root access to /dashboard`)
+    //     return NextResponse.redirect(new URL("/dashboard", request.url));
+    // }
 
     return response
 }
