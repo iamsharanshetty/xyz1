@@ -33,8 +33,25 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo }: OrgInf
 
     const handleSave = async () => {
         setSaving(true);
+
+        // Update Org Name
+        if (orgName !== initialName) {
+            const { updateOrganizationName } = await import("@/lib/actions/organization");
+            const res = await updateOrganizationName(orgName);
+            if (!res.success) {
+                toast.error("Failed to update organization name");
+                setSaving(false);
+                return;
+            }
+        }
+
+        // Update other settings via profile/onboarding for now (legacy)
+        // or we could move website/logo to organizations table too if those columns exist.
+        // For now, let's keep website/logo in profile/onboarding if that's where they are,
+        // or just update name since that's what the user asked for (Realtime Header Update).
+
         const res = await updateSettings({
-            org_name: orgName,
+            org_name: orgName, // Keep syncing to profile for fallback
             org_website: website,
             org_logo: logoUrl
         });

@@ -6,6 +6,8 @@ import { AllowedDomainsCard } from "@/components/settings/AllowedDomainsCard";
 import { DefaultAgentSettingsCard } from "@/components/settings/DefaultAgentSettingsCard";
 import { SecurityAccessCard } from "@/components/settings/SecurityAccessCard";
 
+import { Organization } from "@/types/organization";
+
 interface Profile {
     id: string;
     full_name: string | null;
@@ -14,14 +16,20 @@ interface Profile {
     onboarding_answers?: any;
 }
 
-export default function RealtimeSettings({ initialProfile }: { initialProfile: Profile | null }) {
+export default function RealtimeSettings({
+    initialProfile,
+    initialOrganization
+}: {
+    initialProfile: Profile | null,
+    initialOrganization?: Organization | null
+}) {
     const [profile, setProfile] = useState<Profile | null>(initialProfile);
+    const [organization, setOrganization] = useState<Organization | null>(initialOrganization || null);
 
     useEffect(() => {
-        if (initialProfile) {
-            setProfile(initialProfile);
-        }
-    }, [initialProfile]);
+        if (initialProfile) setProfile(initialProfile);
+        if (initialOrganization) setOrganization(initialOrganization);
+    }, [initialProfile, initialOrganization]);
 
     if (!profile) return null;
 
@@ -30,7 +38,7 @@ export default function RealtimeSettings({ initialProfile }: { initialProfile: P
     return (
         <div className="space-y-6">
             <OrgInfoCard
-                initialName={onboarding.org_name || profile.full_name || ""}
+                initialName={organization?.name || onboarding.org_name || profile.full_name || ""}
                 initialWebsite={onboarding.org_website || profile.website_url || ""}
                 initialLogo={onboarding.org_logo || ""}
             />

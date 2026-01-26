@@ -31,27 +31,39 @@ export async function middleware(request: NextRequest) {
         }
     );
 
+    // Refresh session if expired - required for Server Components
+    // https://supabase.com/docs/guides/auth/server-side/nextjs
     const {
         data: { user },
-    } = await supabase.auth.getUser();
+        error,
+    } = await supabase.auth.getUser()
 
-    // Protect /dashboard routes
-    // Protect /dashboard and /onboarding routes
-    if (request.nextUrl.pathname.startsWith("/dashboard") || request.nextUrl.pathname.startsWith("/onboarding") || request.nextUrl.pathname.startsWith("/agent-setup")) {
-        const hasDevAuth = request.cookies.get("dev-auth")?.value === "true";
-        if (!user && !hasDevAuth) {
+    console.log(`[Middleware] Path: ${request.nextUrl.pathname}`)
+    console.log(`[Middleware] User: ${user ? user.id : 'None'}`)
+    if (error) console.log(`[Middleware] Auth Error: ${error.message}`)
+
+    // Protect /dashboard routes and other protected areas
+    const protectedPaths = ["/dashboard", "/onboarding", "/agent-setup"];
+    const isProtected = protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path));
+
+    if (isProtected) {
+        if (!user) {
+            console.log(`[Middleware] Redirecting unauthenticated user from ${request.nextUrl.pathname} to /login`)
             const loginUrl = new URL("/login", request.url);
             loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
             return NextResponse.redirect(loginUrl);
+        } else {
+            console.log(`[Middleware] Allowing authenticated user to access ${request.nextUrl.pathname}`)
         }
     }
 
     // Optional: Redirect root / to /dashboard if logged in
     if (request.nextUrl.pathname === "/" && user) {
+        console.log(`[Middleware] Redirecting root access to /dashboard`)
         return NextResponse.redirect(new URL("/dashboard", request.url));
     }
 
-    return response;
+    return response
 }
 
 export const config = {

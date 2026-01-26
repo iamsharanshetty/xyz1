@@ -2,105 +2,143 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { ChevronDown } from "lucide-react";
+import { Trash2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { OrganizationMember, Invitation } from "@/types/organization";
+import { removeMember } from "@/lib/actions/organization";
+import { useRouter } from "next/navigation";
 
-interface Profile {
-    id: string;
-    email: string;
-    full_name: string;
-    avatar_url: string | null;
-    subscription_status?: string;
+interface RealtimeTeamTableProps {
+    initialMembers: OrganizationMember[];
+    initialInvitations: Invitation[];
 }
 
-export default function RealtimeTeamTable({ initialProfile }: { initialProfile: Profile | null }) {
-    const [profile, setProfile] = useState<Profile | null>(initialProfile);
+export default function RealtimeTeamTable({ initialMembers, initialInvitations }: RealtimeTeamTableProps) {
+    const [members, setMembers] = useState<OrganizationMember[]>(initialMembers);
+    const [invitations, setInvitations] = useState<Invitation[]>(initialInvitations);
     const supabase = createClient();
+    const router = useRouter();
 
-    // Subscribe to profile changes
     useEffect(() => {
-        if (!initialProfile) return;
+        setMembers(initialMembers);
+        setInvitations(initialInvitations);
+    }, [initialMembers, initialInvitations]);
 
+    // Basic realtime subscription to refresh data on changes
+    useEffect(() => {
         const channel = supabase
-            .channel('realtime_profile_team')
+            .channel('org_updates')
             .on(
                 'postgres_changes',
-                { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${initialProfile.id}` },
-                (payload) => {
-                    setProfile((prev) => ({ ...prev, ...payload.new } as Profile));
-                }
+                { event: '*', schema: 'public', table: 'organization_members' },
+                () => router.refresh()
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'invitations' },
+                () => router.refresh()
             )
             .subscribe();
 
         return () => {
             supabase.removeChannel(channel);
         };
-    }, [supabase, initialProfile]);
+    }, [supabase, router]);
 
-    if (!profile) {
-        return <div className="p-8 text-center text-muted-foreground">Please sign in to view your team.</div>;
-    }
-
-    // Single Admin View (Using Array for consistency with future multi-user)
-    const members = [
-        {
-            id: profile.id,
-            name: profile.full_name || "Admin User",
-            email: profile.email || "No email",
-            role: "Owner",
-            status: "Active",
-            lastActive: "Now", // Placeholder
-            avatar: profile.avatar_url
-        }
-    ];
+    const handleRemoveMember = async (id: string) => {
+        if (!confirm("Are you sure you want to remove this member?")) return;
+        await removeMember(id);
+        // Optimistic update or wait for refresh
+        router.refresh();
+    };
 
     return (
         <div className="w-full overflow-hidden">
+            {/* Invitations Section (if any) */}
+            {invitations.length > 0 && (
+                <div className="mb-6 p-4 bg-blue-50/50 dark:bg-blue-900/10 border-b border-blue-100 dark:border-blue-900/50">
+                    <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-3 flex items-center gap-2">
+                        <Mail className="w-4 h-4" /> Pending Invitations
+                    </h3>
+                    <div className="space-y-2">
+                        {invitations.map((invite) => (
+                            <div key={invite.id} className="flex items-center justify-between text-sm bg-white dark:bg-slate-900 p-2 rounded border border-blue-100 dark:border-blue-900/30">
+                                <div className="flex flex-col">
+                                    <span className="font-medium text-slate-700 dark:text-slate-200">{invite.email}</span>
+                                    <span className="text-xs text-slate-500">Role: {invite.role} • Status: {invite.status}</span>
+                                </div>
+                                <Button variant="ghost" size="sm" className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50" disabled>
+                                    Cancel
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             <table className="w-full border-collapse">
                 <thead className="bg-[#fafafa] dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800">
                     <tr>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[30%]">Member</th>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[25%]">Email</th>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[15%]">Role</th>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[15%]">Status</th>
-                        <th className="text-right py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[15%]">Last Active</th>
+                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[40%]">Member</th>
+                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Role</th>
+                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Joined</th>
+                        <th className="text-right py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {members.map((member) => (
                         <tr key={member.id} className="border-b border-slate-50 last:border-none hover:bg-slate-50/50 transition-colors">
-                            {/* Member */}
                             <td className="py-4 px-6">
                                 <div className="flex items-center gap-3">
-                                    <div className="h-10 w-10 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center">
-                                        {member.avatar ? (
-                                            <img src={member.avatar} alt={member.name} className="h-full w-full object-cover" />
+                                    <div className="h-10 w-10 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 font-bold shrink-0">
+                                        {member.profile?.avatar_url ? (
+                                            <img src={member.profile.avatar_url} alt={member.profile.full_name || ""} className="h-full w-full object-cover" />
                                         ) : (
-                                            <span className="text-lg font-bold text-slate-400">{member.name.charAt(0)}</span>
+                                            (member.profile?.full_name?.[0] || member.profile?.email?.[0] || "?").toUpperCase()
                                         )}
                                     </div>
-                                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{member.name}</span>
+                                    <div className="flex flex-col">
+                                        <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                            {member.profile?.full_name || "Unknown User"}
+                                        </span>
+                                        <span className="text-xs text-slate-500">{member.profile?.email}</span>
+                                    </div>
                                 </div>
                             </td>
-                            {/* Email */}
-                            <td className="py-4 px-6"><span className="text-sm font-medium text-slate-500">{member.email}</span></td>
-                            {/* Role */}
                             <td className="py-4 px-6">
-                                <Button variant="outline" size="sm" className="h-8 px-3 text-xs font-medium bg-slate-50 border-slate-200/60 flex items-center gap-1.5 dark:bg-slate-800 dark:border-slate-700">
+                                <span className={cn(
+                                    "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
+                                    member.role === 'owner' ? "bg-purple-50 text-purple-700 border-purple-100 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800" :
+                                        member.role === 'admin' ? "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800" :
+                                            "bg-slate-50 text-slate-700 border-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                                )}>
                                     {member.role}
-                                </Button>
-                            </td>
-                            {/* Status */}
-                            <td className="py-4 px-6">
-                                <span className="px-2.5 py-1 rounded-md text-xs font-semibold inline-block bg-[#e6f4ea] text-[#137333] dark:bg-green-500/10 dark:text-green-400">
-                                    {member.status}
                                 </span>
                             </td>
-                            {/* Last Active */}
-                            <td className="py-4 px-6 text-right"><span className="text-sm font-medium text-slate-900 dark:text-slate-100">{member.lastActive}</span></td>
+                            <td className="py-4 px-6 text-sm text-slate-500">
+                                {new Date(member.created_at).toLocaleDateString()}
+                            </td>
+                            <td className="py-4 px-6 text-right">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                    onClick={() => handleRemoveMember(member.id)}
+                                    disabled={member.role === 'owner'}
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </Button>
+                            </td>
                         </tr>
                     ))}
+                    {members.length === 0 && (
+                        <tr>
+                            <td colSpan={4} className="py-8 text-center text-slate-500 text-sm">
+                                No members found. Invite someone to get started!
+                            </td>
+                        </tr>
+                    )}
                 </tbody>
             </table>
         </div>

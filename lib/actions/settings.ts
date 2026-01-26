@@ -35,7 +35,7 @@ export async function updateSettings(updates: any) {
     // 3. Update profile
     const { error: updateError } = await supabase
         .from("profiles")
-        // @ts-ignore
+
         .update({ onboarding_answers: newAnswers })
         .eq("id", user.id);
 
@@ -55,7 +55,7 @@ export async function updateProfileBasic(updates: { full_name?: string; website_
 
     const { error } = await supabase
         .from("profiles")
-        // @ts-ignore
+
         .update(updates)
         .eq("id", user.id);
 

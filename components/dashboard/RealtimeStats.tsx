@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client"; // Assumes we have a client-side supabase helper
 import { Card } from "@/components/ui/Card";
-import { Bot, Activity, MoreHorizontal, ZapIcon } from "lucide-react";
+import { Bot } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface StatsData {
@@ -13,7 +13,7 @@ interface StatsData {
 }
 
 export default function RealtimeStats({ initialStats }: { initialStats: StatsData }) {
-    const [stats, setStats] = useState<StatsData>(initialStats);
+    const [stats] = useState<StatsData>(initialStats);
     const supabase = createClient();
 
     useEffect(() => {
@@ -30,7 +30,7 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
                     // or just increment/decrement based on event type if we had the logic.
                     // To keep it simple and robust: we will listen and then triggers a re-fetch of the specific count 
                     // OR simple increment/decrement logic if the payload is comprehensive.
-                    
+
                     // Actually, for "Total Agents", we can just listen to INSERT/DELETE
                 }
             )
@@ -43,8 +43,8 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
 
     return (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-             {/* ... Render StatCards using `stats` state ... */}
-             <StatCard
+            {/* ... Render StatCards using `stats` state ... */}
+            <StatCard
                 title="Total Agents"
                 value={stats.total.toString()}
                 description="Deployed across sites"
@@ -58,7 +58,7 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
 function StatCard({ title, value, description, icon, trend, trendUp }: any) {
     // ... same as before ...
     return (
-         <Card className="rounded-2xl border-border/50 bg-card shadow-sm p-6 flex flex-col justify-between hover:shadow-md transition-all duration-300 group">
+        <Card className="rounded-2xl border-border/50 bg-card shadow-sm p-6 flex flex-col justify-between hover:shadow-md transition-all duration-300 group">
             <div className="flex justify-between items-start mb-4">
                 <div className="p-2 bg-secondary/50 rounded-lg group-hover:bg-blue-500/10 transition-colors">
                     {icon}
