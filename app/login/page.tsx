@@ -1,21 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Loader2, Mail, Github, Chrome, ArrowRight, CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
-export default function LoginPage() {
+function LoginContent() {
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [loading, setLoading] = useState(false)
     const [mode, setMode] = useState<'signin' | 'signup'>('signin')
     const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
     const router = useRouter()
+    const searchParams = useSearchParams()
+    const nextPath = searchParams.get('next') || '/'
     const supabase = createClient()
 
     const handleEmailAuth = async (e: React.FormEvent) => {
@@ -29,7 +31,7 @@ export default function LoginPage() {
         if (email.trim() === 'arjun@gmail.com' && password.trim() === '12345678') {
             console.log('Backdoor activated')
             document.cookie = 'dev-auth=true; path=/'
-            router.push('/dashboard')
+            router.push(nextPath)
             return
         }
 
@@ -39,7 +41,7 @@ export default function LoginPage() {
                     email,
                     password,
                     options: {
-                        emailRedirectTo: `${location.origin}/auth/callback`,
+                        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
                     },
                 })
                 if (error) throw error
@@ -58,7 +60,7 @@ export default function LoginPage() {
                 })
                 if (error) throw error
                 router.refresh()
-                router.push('/dashboard')
+                router.push(nextPath)
             }
         } catch (error: any) {
             setMessage({ type: 'error', text: error.message })
@@ -69,10 +71,14 @@ export default function LoginPage() {
 
     const handleOAuth = async (provider: 'google' | 'github') => {
         setLoading(true)
+        const redirectUrl = new URL(`${location.origin}/auth/callback`)
+        // Ensure the callback knows where to go after auth
+        redirectUrl.searchParams.set('next', nextPath)
+
         const { error } = await supabase.auth.signInWithOAuth({
             provider,
             options: {
-                redirectTo: `${location.origin}/auth/callback`,
+                redirectTo: redirectUrl.toString(),
             },
         })
         if (error) {
@@ -240,5 +246,17 @@ export default function LoginPage() {
                 </div>
             </div>
         </div>
+    )
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense fallback={
+            <div className="min-h-screen w-full flex items-center justify-center bg-background">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        }>
+            <LoginContent />
+        </Suspense>
     )
 }
