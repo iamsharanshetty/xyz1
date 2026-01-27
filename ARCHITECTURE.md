@@ -16,7 +16,7 @@ SaaS platform that converts static websites into AI-powered conversational repre
 
 ---
 
-## Project Structure
+## Project Structure Webrep
 
 ```
 alenta/
