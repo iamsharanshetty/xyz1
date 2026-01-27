@@ -177,7 +177,7 @@ async function chatHandler(request: NextRequest) {
       .from("agents")
       .select("*")
       .eq("id", body.agentId)
-      .single();
+      .maybeSingle();
 
     if (agentError || !agent) {
       logger.warn("Agent not found", {
