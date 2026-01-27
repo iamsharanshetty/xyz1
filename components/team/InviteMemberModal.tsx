@@ -74,18 +74,24 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
         }
     };
 
-    // If we have a link, show the "Copy Link" UI instead of the form
+    // If we have a link, show the "Copy Link" UI but as a secondary helper, not a warning
     if (generatedLink) {
         return (
-            <Modal isOpen={isOpen} onClose={onClose} title="Invite Created" className="sm:max-w-[425px]">
+            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px]">
                 <div className="py-6 space-y-4">
-                    <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
-                        <strong>Email Not Sent (Resend Test Mode)</strong>
-                        <p className="mt-1">You are in Test Mode, so you can only email yourself. Send this link to your friend manually:</p>
+                    <div className="p-4 bg-green-50 border border-green-200 rounded-md text-sm text-green-800 flex items-start gap-2">
+                        <Check className="h-5 w-5 shrink-0" />
+                        <div>
+                            <strong>Invitation sent successfully!</strong>
+                            <p className="mt-1">An email has been sent to the user.</p>
+                        </div>
                     </div>
 
-                    <div className="p-3 bg-slate-100 rounded border font-mono text-xs break-all select-all">
-                        {generatedLink}
+                    <div className="p-3 bg-slate-100 rounded border">
+                        <p className="text-xs text-muted-foreground mb-1 font-semibold uppercase">Share manually</p>
+                        <div className="font-mono text-xs break-all select-all text-foreground">
+                            {generatedLink}
+                        </div>
                     </div>
 
                     <div className="flex justify-end gap-3">

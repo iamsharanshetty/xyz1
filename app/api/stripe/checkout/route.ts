@@ -1,17 +1,35 @@
 import { NextResponse } from 'next/server';
 import { getStripe } from '@/lib/stripe';
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(req: Request) {
     try {
         const stripe = await getStripe();
-        
+        const supabase = await createClient();
+
+        // Get authenticated user
+        let user;
+        try {
+            const { data } = await supabase.auth.getUser();
+            user = data.user;
+        } catch (authError) {
+            console.error('Supabase auth.getUser() failed:', authError);
+            console.error('SUPABASE_URL defined:', !!process.env.NEXT_PUBLIC_SUPABASE_URL);
+            return NextResponse.json({ error: 'Authentication service unavailable' }, { status: 500 });
+        }
+
+        if (!user) {
+            console.error("No user found in session.");
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
         if (!stripe) {
             return NextResponse.json(
                 { error: 'Stripe is not configured. Please install the stripe package and set STRIPE_SECRET_KEY.' },
                 { status: 503 }
             );
         }
-        
+
         const { priceId } = await req.json();
 
         if (!priceId) {
@@ -19,8 +37,12 @@ export async function POST(req: Request) {
         }
 
         const session = await stripe.checkout.sessions.create({
-            mode: 'subscription', // or 'payment' - assuming subscription based on 'plans'
+            mode: 'subscription',
             payment_method_types: ['card'],
+            client_reference_id: user.id,
+            metadata: {
+                userId: user.id,
+            },
             line_items: [
                 {
                     price: priceId,

@@ -41,6 +41,7 @@ interface ChatRequest {
   conversationHistory?: any[];
   stream?: boolean;
   messages?: any[]; // ✅ ADDED: Vercel AI SDK format support
+  websiteUrl?: string; // ✅ ADDED: Allow frontend to specify context base URL
 }
 
 /**
@@ -193,7 +194,8 @@ async function chatHandler(request: NextRequest) {
     }
 
     const settings = agent.settings as any;
-    const websiteUrl = settings?.url;
+    // ✅ CHANGED: Allow body.websiteUrl to override settings (critical for demo)
+    const websiteUrl = body.websiteUrl || settings?.url;
 
     if (!websiteUrl) {
       throw new ValidationError("Agent does not have a website URL configured");

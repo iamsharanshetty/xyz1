@@ -1,7 +1,7 @@
-// lib/services/scraper.ts - IMPROVED VERSION
 import axios from "axios";
 import { config } from "../config";
 import { ContentParser, ParsedContent } from "./contentParser";
+import puppeteer from "puppeteer"; // Added puppeteer import
 
 export interface ScrapedPage {
   url: string;
@@ -12,35 +12,30 @@ export interface ScrapedPage {
   qualityScore: number;
 }
 
-class Queue<T> {
-  private items: T[] = [];
-  private head = 0;
+interface QueueItem {
+  url: string;
+  priority: number;
+}
 
-  enqueue(item: T): void {
-    this.items.push(item);
+class PriorityQueue {
+  private items: QueueItem[] = [];
+
+  enqueue(url: string, priority: number): void {
+    this.items.push({ url, priority });
+    // Sort by priority (descending)
+    this.items.sort((a, b) => b.priority - a.priority);
   }
 
-  dequeue(): T | undefined {
-    if (this.isEmpty()) {
-      return undefined;
-    }
-    const item = this.items[this.head];
-    this.head++;
-
-    if (this.head > 100) {
-      this.items = this.items.slice(this.head);
-      this.head = 0;
-    }
-
-    return item;
+  dequeue(): string | undefined {
+    return this.items.shift()?.url;
   }
 
   isEmpty(): boolean {
-    return this.head >= this.items.length;
+    return this.items.length === 0;
   }
 
   get length(): number {
-    return this.items.length - this.head;
+    return this.items.length;
   }
 }
 
@@ -98,7 +93,7 @@ export class WebScraper {
     let match;
     while ((match = linkRegex.exec(html)) !== null) {
       const url = match[1];
-      
+
       // Skip hash-only links and javascript: links
       if (url.startsWith("#") || url.startsWith("javascript:") || url.startsWith("mailto:") || url.startsWith("tel:")) {
         continue;
@@ -134,6 +129,53 @@ export class WebScraper {
     }
 
     return links;
+  }
+
+  /**
+   * Calculate priority score for a URL
+   */
+  private getUrlPriority(url: string): number {
+    const lowerUrl = url.toLowerCase();
+
+    // Tier 1: Critical Business Info (10 points)
+    if (
+      lowerUrl.includes('/pricing') ||
+      lowerUrl.includes('/about') ||
+      lowerUrl.includes('/features') ||
+      lowerUrl.includes('/product') ||
+      lowerUrl.includes('/solutions') ||
+      lowerUrl.includes('/contact') ||
+      lowerUrl.includes('/services')
+    ) {
+      return 10;
+    }
+
+    // Tier 2: Helpful Support Info (5 points)
+    if (
+      lowerUrl.includes('/docs') ||
+      lowerUrl.includes('/documentation') ||
+      lowerUrl.includes('/support') ||
+      lowerUrl.includes('/faq') ||
+      lowerUrl.includes('/help') ||
+      lowerUrl.includes('/careers') ||
+      lowerUrl.includes('/jobs')
+    ) {
+      return 5;
+    }
+
+    // Tier 3: Low Priority (1 point)
+    // Blog posts, news, archives, dates
+    if (
+      lowerUrl.includes('/blog') ||
+      lowerUrl.includes('/news') ||
+      lowerUrl.includes('/press') ||
+      /\/\d{4}\//.test(lowerUrl) // Matches /2023/
+    ) {
+      return 1;
+    }
+
+    // Default Priority
+    return 3;
   }
 
   /**
@@ -199,13 +241,35 @@ export class WebScraper {
 
       if (hasVeryLittleText && (hasReactRoot || hasVueApp)) {
         console.warn(`  ⚠️  Possible JavaScript-rendered site detected`);
-        console.warn(
-          `  ⚠️  HTML has minimal text content - may need browser-based scraping`
-        );
+        console.log(`  🔄 Attempting fallback to Puppeteer browser scraping...`);
+
+        const puppeteerContent = await this.fetchWithPuppeteer(url);
+        if (puppeteerContent) {
+          console.log(`  ✓ Puppeteer retrieved ${puppeteerContent.length} chars`);
+          // Re-parse with the rendered content
+          const parsed = this.contentParser.parse(puppeteerContent, url);
+          // Recalculate everything based on new content
+          const quality = this.contentParser.calculateQualityScore(parsed);
+          const links = this.extractLinks(puppeteerContent, url); // Extract links from rendered HTML
+
+          console.log(
+            `  ✓ Parsed rendered content - Quality: ${quality}/100 - Words: ${parsed.metadata.wordCount}`
+          );
+
+          return {
+            url,
+            title: parsed.title,
+            content: parsed.mainContent,
+            parsedContent: parsed,
+            links,
+            qualityScore: quality
+          };
+        }
       }
 
-      // Parse content intelligently
+      // Parse content intelligently (standard path)
       const parsedContent = this.contentParser.parse(html, url);
+      // ... rest of standard flow ...
 
       // Calculate quality score
       const qualityScore =
@@ -224,6 +288,15 @@ export class WebScraper {
           `  ⚠️  Very low quality score - content may not have loaded properly`
         );
       }
+
+      return {
+        url,
+        title: parsedContent.title,
+        content: parsedContent.mainContent,
+        parsedContent,
+        links,
+        qualityScore,
+      };
 
       // Special handling for single-page sites
       if (links.length === 0 && this.visited.size === 1) {
@@ -259,16 +332,15 @@ export class WebScraper {
   }
 
   /**
-   * Scrape website with quality filtering
-   * ✅ IMPROVED: Start from original URL (preserves path) instead of just base domain
+   * Scrape website with quality filtering and priority-aware crawling
    */
   async scrapeWebsite(): Promise<ScrapedPage[]> {
     const pages: ScrapedPage[] = [];
-    const queue = new Queue<string>();
-    
-    // ✅ FIXED: Use original URL (with path) as starting point, fallback to baseUrl
+    const queue = new PriorityQueue();
+
+    // Use original URL (with path) as starting point, fallback to baseUrl
     const startUrl = this.originalUrl || this.baseUrl;
-    queue.enqueue(startUrl);
+    queue.enqueue(startUrl, this.getUrlPriority(startUrl));
 
     const inQueue = new Set<string>([startUrl]);
     let skippedLowQuality = 0;
@@ -289,10 +361,11 @@ export class WebScraper {
           pages.push(page);
           console.log(`  ✓ Added to queue (quality: ${page.qualityScore})`);
 
-          // Add new links to queue
+          // Add new links to queue with calculated priority
           for (const link of page.links) {
             if (!inQueue.has(link) && !this.visited.has(link)) {
-              queue.enqueue(link);
+              const priority = this.getUrlPriority(link);
+              queue.enqueue(link, priority);
               inQueue.add(link);
             }
           }
@@ -335,6 +408,43 @@ export class WebScraper {
     }
 
     return pages;
+  }
+
+  /**
+   * Fetch page content using Puppeteer (Headless Browser)
+   * Useful for SPA/React sites
+   */
+  private async fetchWithPuppeteer(url: string): Promise<string | null> {
+    let browser = null;
+    try {
+      // Launch browser
+      browser = await puppeteer.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox']
+      });
+
+      const page = await browser.newPage();
+
+      // Set viewport
+      await page.setViewport({ width: 1280, height: 800 });
+
+      // Navigate and wait for network idle to ensure JS finished
+      await page.goto(url, {
+        waitUntil: 'networkidle0',
+        timeout: 45000
+      });
+
+      // Wait a bit more for any delayed rendering
+      await new Promise(r => setTimeout(r, 2000));
+
+      const content = await page.content();
+      return content;
+    } catch (error) {
+      console.error(`  ✗ Puppeteer fetch failed for ${url}:`, error);
+      return null;
+    } finally {
+      if (browser) await browser.close();
+    }
   }
 
   /**

@@ -58,7 +58,9 @@ export function Pricing() {
             price: isAnnual ? "39" : "49",
             period: "/ month",
             billingNote: isAnnual ? "billed annually" : "billed monthly",
-            priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_STARTER,
+            priceId: isAnnual
+                ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_STARTER_ANNUAL
+                : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_STARTER_MONTHLY,
             features: [
                 "1 website",
                 "Up to 2,000 AI Conversations / month",
@@ -79,7 +81,9 @@ export function Pricing() {
             price: isAnnual ? "119" : "149",
             period: "/ month",
             billingNote: isAnnual ? "billed annually" : "billed monthly",
-            priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_GROWTH,
+            priceId: isAnnual
+                ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_GROWTH_ANNUAL
+                : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_GROWTH_MONTHLY,
             features: [
                 "1 website",
                 "Up to 8,000 AI Conversations / month",
@@ -100,7 +104,9 @@ export function Pricing() {
             price: isAnnual ? "319" : "399",
             period: "/ month",
             billingNote: isAnnual ? "billed annually" : "billed monthly",
-            priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_SCALE,
+            priceId: isAnnual
+                ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_SCALE_ANNUAL
+                : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_SCALE_MONTHLY,
             features: [
                 "Up to 5 websites",
                 "Up to 30,000 AI Conversations / month",
@@ -121,7 +127,9 @@ export function Pricing() {
             price: isAnnual ? "79" : "99",
             period: "/ month",
             billingNote: isAnnual ? "billed annually" : "billed monthly",
-            priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_EXISTING,
+            priceId: isAnnual
+                ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_EXISTING_ANNUAL
+                : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_EXISTING_MONTHLY,
             features: [
                 "1 website",
                 "Usage-based AI Conversations",

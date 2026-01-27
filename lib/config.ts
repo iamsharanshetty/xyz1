@@ -19,7 +19,7 @@ const envSchema = z.object({
     .default("development"),
   MAX_REQUESTS_PER_MINUTE: z.string().optional().default("50"),
   REQUEST_WINDOW_MS: z.string().optional().default("60000"),
-  MAX_PAGES_TO_SCRAPE: z.string().optional().default("30"),
+  MAX_PAGES_TO_SCRAPE: z.string().optional().default("50"),
   MIN_QUALITY_SCORE: z.string().optional().default("20"),
   CHUNK_SIZE: z.string().optional().default("1000"),
   CHUNK_OVERLAP: z.string().optional().default("200"),

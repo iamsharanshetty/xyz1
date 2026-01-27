@@ -2,13 +2,20 @@
 
 import { Card, CardContent } from "@/components/ui/Card";
 
-export function AgentInsightsCard() {
-    // For now, these are static "simulated" insights as we don't have detailed Q&A analytics yet.
-    // In a real app, this would come from an NLP clustering service.
-    const insights = [
-        { topic: "What is your pricing?", count: 240, percentage: 85 },
-        { topic: "Do you offer support?", count: 180, percentage: 65 },
-        { topic: "How can I contact sales?", count: 120, percentage: 45 },
+interface TopicInsight {
+    topic: string;
+    count: number;
+    percentage: number;
+}
+
+interface AgentInsightsCardProps {
+    insights?: TopicInsight[];
+}
+
+export function AgentInsightsCard({ insights = [] }: AgentInsightsCardProps) {
+    // Fallback if no data yet
+    const displayInsights = insights.length > 0 ? insights : [
+        { topic: "No data yet", count: 0, percentage: 0 }
     ];
 
     return (
@@ -25,10 +32,10 @@ export function AgentInsightsCard() {
 
                 <div>
                     <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 mb-4">
-                        Common Queries
+                        Common Queries (Last 50 msgs)
                     </h4>
                     <div className="space-y-4">
-                        {insights.map((item, index) => (
+                        {displayInsights.map((item, index) => (
                             <div key={index} className="flex items-center gap-4">
                                 <div className="flex-1 text-xs font-bold text-blue-900 dark:text-blue-300 min-w-[140px] truncate" title={item.topic}>
                                     {item.topic}

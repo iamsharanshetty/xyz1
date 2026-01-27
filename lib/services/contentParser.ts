@@ -435,13 +435,14 @@ export class ContentParser {
 
     // Has sufficient content (max 30 points)
     // Has sufficient content (max 30 points)
-    if (content.metadata.wordCount >= 30) {
-      // Changed from 100
-      score += 15;
+    // Has sufficient content (max 30 points)
+    if (content.metadata.wordCount >= 10) {
+      // Changed from 30
+      score += 10;
     }
-    if (content.metadata.wordCount >= 200) {
-      // Changed from 300
-      score += 15;
+    if (content.metadata.wordCount >= 100) {
+      // Changed from 200
+      score += 20;
     }
 
     // Has headings (max 20 points)
@@ -453,24 +454,27 @@ export class ContentParser {
     }
 
     // Has paragraphs (max 20 points)
-    if (content.paragraphs.length >= 3) {
+    if (content.paragraphs.length >= 1) {
+      // Changed from 3
       score += 10;
     }
-    if (content.paragraphs.length >= 5) {
+    if (content.paragraphs.length >= 3) {
+      // Changed from 5
       score += 10;
     }
 
     // Content is not too short or too long (max 10 points)
     const wordCount = content.metadata.wordCount;
-    if (wordCount >= 200 && wordCount <= 5000) {
+    if (wordCount >= 50 && wordCount <= 5000) {
       score += 5;
     }
-    if (wordCount >= 500 && wordCount <= 3000) {
+    if (wordCount >= 200 && wordCount <= 3000) {
       score += 5;
     }
 
     // Penalize low unique word ratio (indicates repetitive content)
-    if (content.metadata.uniqueWordRatio < 0.3) {
+    // Only apply if word count is significant (>50) to avoid false positives on short text
+    if (wordCount > 50 && content.metadata.uniqueWordRatio < 0.3) {
       score -= 10;
       console.log(
         `    ⚠️  Low unique word ratio (${content.metadata.uniqueWordRatio.toFixed(

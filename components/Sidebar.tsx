@@ -19,7 +19,6 @@ import {
 
 import { cn } from "@/lib/utils"
 import { CreateOrgModal } from "./team/CreateOrgModal"
-import { TestEmail } from "./debug/TestEmail"
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
     onLinkClick?: () => void
@@ -106,17 +105,12 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
 
             {/* Footer */}
             <div className="p-4 m-4 rounded-xl bg-secondary/30 border border-border/50">
-                <Link href="/help" className="flex items-center gap-2 text-sm font-medium text-foreground hover:text-blue-500 transition-colors mb-2">
-                    <LifeBuoy className="h-4 w-4" />
-                    Help & Support
-                </Link>
                 <div className="text-xs text-muted-foreground">
                     Alenta AI v1.0.0
                 </div>
             </div>
 
             <CreateOrgModal isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} />
-            <TestEmail />
         </div>
     )
 }

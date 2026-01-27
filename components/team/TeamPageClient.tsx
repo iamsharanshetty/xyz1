@@ -60,10 +60,4 @@ export default function TeamPageClient({ initialMembers, initialInvitations, org
     );
 }
 
-<InviteMemberModal
-    isOpen={isInviteOpen}
-    onClose={() => setIsInviteOpen(false)}
-/>
-        </div >
-    );
-}
+
