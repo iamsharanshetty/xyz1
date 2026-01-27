@@ -3,10 +3,14 @@
 import * as React from "react"
 import { motion } from "framer-motion";
 
-export function ShiningText({ text }: { text: string }) {
+interface ShiningTextProps {
+    text: string;
+}
+
+export function ShiningText({ text }: ShiningTextProps) {
     return (
-        <motion.h1
-            className="bg-[linear-gradient(110deg,#404040,35%,#fff,50%,#404040,75%,#404040)] bg-[length:200%_100%] bg-clip-text text-base font-regular text-transparent"
+        <motion.div
+            className="bg-[linear-gradient(110deg,#94a3b8,35%,#fff,50%,#94a3b8,75%,#94a3b8)] bg-[length:200%_100%] bg-clip-text text-sm font-medium text-transparent py-2 px-1"
             initial={{ backgroundPosition: "200% 0" }}
             animate={{ backgroundPosition: "-200% 0" }}
             transition={{
@@ -16,6 +20,6 @@ export function ShiningText({ text }: { text: string }) {
             }}
         >
             {text}
-        </motion.h1>
+        </motion.div>
     );
 }

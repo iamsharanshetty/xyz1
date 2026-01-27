@@ -1071,7 +1071,8 @@ export async function createAgentJson(data: {
       url: data.url,
       userId: user?.id,
       maxPages: 50, // ✅ Updated to 50 based on user request ("almost all")
-      forceRefresh: true
+      forceRefresh: true,
+      useBrowser: true
     });
 
     logger.info("Ingestion completed for new agent", { agentId: result.agentId });

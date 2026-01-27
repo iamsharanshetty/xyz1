@@ -98,7 +98,7 @@ export class WebScraper {
     let match;
     while ((match = linkRegex.exec(html)) !== null) {
       const url = match[1];
-      
+
       // Skip hash-only links and javascript: links
       if (url.startsWith("#") || url.startsWith("javascript:") || url.startsWith("mailto:") || url.startsWith("tel:")) {
         continue;
@@ -232,6 +232,12 @@ export class WebScraper {
         );
       }
 
+      // Prepend Title and Meta-Description to the knowledge context
+      const metaContext = `Title: ${parsedContent.title}${parsedContent.description ? `\nDescription: ${parsedContent.description}` : ""}\n\n`;
+      if (!parsedContent.mainContent.includes(parsedContent.title)) {
+        parsedContent.mainContent = metaContext + parsedContent.mainContent;
+      }
+
       return {
         url,
         title: parsedContent.title,
@@ -265,7 +271,7 @@ export class WebScraper {
   async scrapeWebsite(): Promise<ScrapedPage[]> {
     const pages: ScrapedPage[] = [];
     const queue = new Queue<string>();
-    
+
     // ✅ FIXED: Use original URL (with path) as starting point, fallback to baseUrl
     const startUrl = this.originalUrl || this.baseUrl;
     queue.enqueue(startUrl);

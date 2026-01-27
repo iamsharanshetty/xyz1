@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { revalidatePath } from "next/cache";
 import { Organization, OrganizationMember, Invitation, OrgRole } from "@/types/organization";
 
@@ -25,10 +26,12 @@ export async function ensurePersonalOrganization() {
         return (existingMemberships[0] as any).organization_id;
     }
 
-    // Create personal org
+    // Create personal org using service client to bypass RLS
+    const serviceClient = createServiceClient();
     const orgName = (user.user_metadata?.full_name || "My Workspace") + "'s Org";
-    const { data: newOrg, error: createError } = await supabase
-        .from("organizations" as any)
+
+    const { data: newOrg, error: createError } = await serviceClient
+        .from("organizations")
         .insert({ name: orgName })
         .select("id")
         .single();
@@ -39,13 +42,13 @@ export async function ensurePersonalOrganization() {
     }
 
     // Add user as owner
-    await supabase.from("organization_members" as any).insert({
-        organization_id: (newOrg as any).id,
+    await serviceClient.from("organization_members").insert({
+        organization_id: newOrg.id,
         user_id: user.id,
-        role: "owner",
+        role: "owner" as any,
     });
 
-    return (newOrg as any).id;
+    return newOrg.id;
 }
 
 /**

@@ -209,8 +209,7 @@ async function chatHandler(request: NextRequest) {
     };
 
     const conversationId =
-      body.conversationId ||
-      `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      body.conversationId || crypto.randomUUID();
 
     if (useStreaming) {
       return handleStreamingChat(context, sanitizedMessage, conversationId);

@@ -486,7 +486,7 @@ export class EmbeddingService {
       chunks.push(currentChunk.trim());
     }
 
-    return chunks.filter((chunk) => chunk.length > 50);
+    return chunks.filter((chunk) => chunk.length > 20);
   }
 
   async getEmbeddingStats(

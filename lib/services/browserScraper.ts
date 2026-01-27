@@ -25,7 +25,7 @@ export class BrowserScraper {
   constructor(baseUrl: string, maxPages: number = config.ingestion.maxPages) {
     this.baseUrl = this.normalizeUrl(baseUrl);
     this.maxPages = maxPages;
-    this.baseHostname = new URL(this.baseUrl).hostname.replace("www.", "");
+    this.baseHostname = new URL(this.baseUrl).hostname.toLowerCase().replace("www.", "");
     this.contentParser = new ContentParser();
   }
 
@@ -41,8 +41,12 @@ export class BrowserScraper {
   private isValidUrl(url: string): boolean {
     try {
       const urlObj = new URL(url);
-      const hostname = urlObj.hostname.replace("www.", "");
-      return hostname === this.baseHostname;
+      const hostname = urlObj.hostname.toLowerCase().replace("www.", "");
+      const pathname = urlObj.pathname.toLowerCase();
+
+      const assetExtensions = /\.(png|jpg|jpeg|gif|svg|ico|css|js|pdf|zip|gz|mp4|mp3|wav|woff|woff2|ttf|eot)$/i;
+
+      return hostname === this.baseHostname && !assetExtensions.test(pathname);
     } catch {
       return false;
     }
@@ -152,10 +156,18 @@ export class BrowserScraper {
 
       // Navigate with longer timeout and better wait condition for SPAs
       try {
-        await page.goto(url, {
+        const response = await page.goto(url, {
           waitUntil: "networkidle2", // Ensure SPA content is loaded
           timeout: config.scraping.browserTimeout,
         });
+
+        // ✅ IMPROVED: Only skip if explicitly non-HTML. 
+        // Some SPAs or Vercel deployments might return empty content-type initially.
+        const contentType = response?.headers()?.["content-type"] || "";
+        if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
+          logger.warn("Skipping non-HTML content", { url, contentType });
+          return null;
+        }
       } catch (navError) {
         logger.warn("Navigation timeout, but page may have loaded partially", {
           url,
@@ -182,16 +194,16 @@ export class BrowserScraper {
 
       // Wait for content with better SPA support
       await Promise.race([
-        page.waitForSelector("#root > *", { timeout: 15000 }).catch(() => null),
-        page.waitForSelector("main", { timeout: 15000 }).catch(() => null),
-        page.waitForFunction("document.body.innerText.length > 500", {
-          timeout: 15000,
+        page.waitForSelector("#root > *", { timeout: 30000 }).catch(() => null),
+        page.waitForSelector("main", { timeout: 30000 }).catch(() => null),
+        page.waitForFunction("document.body.innerText.length > 200", {
+          timeout: 30000,
         }).catch(() => null),
-        new Promise((resolve) => setTimeout(resolve, 8000)),
+        new Promise((resolve) => setTimeout(resolve, 20000)),
       ]);
 
       // Additional wait for dynamic content
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 10000));
 
       // Get the HTML after JavaScript execution
       const html = await page.content();
@@ -215,16 +227,28 @@ export class BrowserScraper {
         );
       }
 
-      // Extract all links
       const links = await page.evaluate((baseHostname) => {
         const anchors = Array.from(document.querySelectorAll("a[href]"));
+        const assetExtensions = /\.(png|jpg|jpeg|gif|svg|ico|css|js|pdf|zip|gz|mp4|mp3|wav|woff|woff2|ttf|eot)$/i;
+
         return anchors
           .map((a) => (a as HTMLAnchorElement).href)
           .filter((href) => {
             try {
               const url = new URL(href);
-              const hostname = url.hostname.replace("www.", "");
-              return hostname === baseHostname;
+              const hostname = url.hostname.toLowerCase().replace("www.", "");
+              const pathname = url.pathname;
+
+              const currentUrl = new URL(window.location.href);
+              const isSamePageAnchor = url.origin === currentUrl.origin &&
+                url.pathname === currentUrl.pathname &&
+                url.hash.length > 0;
+
+              return (
+                hostname === baseHostname &&
+                !assetExtensions.test(pathname) &&
+                !isSamePageAnchor
+              );
             } catch {
               return false;
             }
@@ -240,23 +264,35 @@ export class BrowserScraper {
       // Parse content
       const parsedContent = this.contentParser.parse(html, url);
 
-      // If parsing failed, use visible text directly
-      if (parsedContent.metadata.wordCount === 0 && visibleText.length > 100) {
-        logger.debug(
-          "HTML parsing returned 0 words, using visible text directly",
-          { url }
-        );
+      // ✅ ENHANCEMENT: Prepend Title and Meta-Description to the knowledge context
+      // This is the most reliable way to capture the business name and core purpose.
+      const metaContext = `Title: ${parsedContent.title}${parsedContent.description ? `\nDescription: ${parsedContent.description}` : ""}\n\n`;
+
+      // ✅ CRITICAL FIX: If parsed content is suspiciousy short (like just a footer)
+      // but visible text is much longer, prefer visible text.
+      // This handles cases where our junk removal logic is too aggressive.
+      const parsedLength = parsedContent.mainContent.length;
+      const visibleLength = visibleText.length;
+
+      if (visibleLength > parsedLength && (parsedLength < 500 || visibleLength > parsedLength * 2)) {
+        logger.info("Using visible text instead of parsed content (better coverage)", {
+          url,
+          visibleLength,
+          parsedLength
+        });
 
         const cleanText = visibleText.replace(/\s+/g, " ").trim();
-        const words = cleanText.split(/\s+/).filter((w) => w.length > 0);
-
-        parsedContent.mainContent = cleanText;
-        parsedContent.metadata.wordCount = words.length;
-        parsedContent.metadata.uniqueWordRatio =
-          new Set(words.map((w) => w.toLowerCase())).size / words.length;
-
-        logger.debug("Using visible text", { url, wordCount: words.length });
+        parsedContent.mainContent = metaContext + cleanText;
+      } else {
+        // Even if using parsed content, prepend metadata for better retrieval
+        if (!parsedContent.mainContent.includes(parsedContent.title)) {
+          parsedContent.mainContent = metaContext + parsedContent.mainContent;
+        }
       }
+
+      // Update word count for metadata
+      const words = parsedContent.mainContent.split(/\s+/).filter(w => w.length > 0);
+      parsedContent.metadata.wordCount = words.length;
 
       const qualityScore =
         this.contentParser.calculateQualityScore(parsedContent);

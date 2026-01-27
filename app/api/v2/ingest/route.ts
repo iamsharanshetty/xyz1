@@ -83,7 +83,8 @@ export async function POST(request: NextRequest) {
               progress: 100,
               updatedAt: new Date(),
               finishedAt: new Date(),
-              result: result, // Store the actual result
+              result: result, // Store for our internal logic
+              jobResult: result, // ✅ CRITICAL: Frontend expects 'jobResult' specifically
               output: result // Map to 'output' as expected by the status route
             };
           } catch (e) {

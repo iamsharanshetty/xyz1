@@ -11,6 +11,7 @@ import { AgentSettingsButton } from "@/components/agents/AgentSettings";
 import { DeleteAgentButton } from "@/components/agents/DeleteAgentButton";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -110,9 +111,19 @@ export default async function AgentDetailsPage({ params }: PageProps) {
                           {formatDistanceToNow(new Date(msg.timestamp), { addSuffix: true })}
                         </span>
                       </div>
-                      <p className="text-sm mt-1 whitespace-pre-wrap line-clamp-3">
-                        {msg.content}
-                      </p>
+                      <div className="text-sm mt-1">
+                        <ReactMarkdown
+                          components={{
+                            p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
+                            strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+                            ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
+                            ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
+                            li: ({ children }) => <li className="mb-1">{children}</li>,
+                          }}
+                        >
+                          {msg.content}
+                        </ReactMarkdown>
+                      </div>
                     </div>
                   ))}
                 </div>

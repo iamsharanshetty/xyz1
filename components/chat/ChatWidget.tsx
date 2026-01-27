@@ -4,6 +4,8 @@ import { useChat } from "@ai-sdk/react";
 import { useState, useRef, useEffect } from "react";
 import { Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
+import { ShiningText } from "@/components/ui/shining-text";
 
 interface ChatWidgetProps {
   agentId?: string;
@@ -65,15 +67,15 @@ export function ChatWidget({
       {/* Chat Window */}
       <div
         className={cn(
-          "bg-white dark:bg-slate-900 shadow-2xl rounded-2xl overflow-hidden transition-all duration-300 ease-in-out origin-bottom-right mb-4 border border-slate-200 dark:border-slate-800 pointer-events-auto",
+          "bg-white dark:bg-slate-900 shadow-2xl rounded-2xl overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-right mb-4 border border-slate-200 dark:border-slate-800 pointer-events-auto flex flex-col",
           isOpen
-            ? "w-[380px] h-[600px] opacity-100 scale-100"
-            : "w-[380px] h-0 opacity-0 scale-95"
+            ? "w-[380px] h-[min(600px,85vh)] opacity-100 scale-100 translate-y-0"
+            : "w-[380px] h-0 opacity-0 scale-95 translate-y-4"
         )}
       >
         {/* Header */}
         <div
-          className="p-4 flex items-center justify-between text-white"
+          className="p-4 flex items-center justify-between text-white shrink-0"
           style={bgPrimary}
         >
           <div className="flex items-center gap-2">
@@ -81,10 +83,10 @@ export function ChatWidget({
               <MessageCircle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-sm">{title}</h3>
-              <div className="flex items-center gap-1 opacity-80">
+              <h3 className="font-bold text-sm leading-tight">{title}</h3>
+              <div className="flex items-center gap-1 opacity-80 current-status">
                 <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-                <span className="text-xs">Online</span>
+                <span className="text-[10px] uppercase font-semibold tracking-wider">Online</span>
               </div>
             </div>
           </div>
@@ -92,12 +94,27 @@ export function ChatWidget({
             onClick={() => setIsOpen(false)}
             className="p-1 hover:bg-white/20 rounded-full transition-colors"
           >
-            <ChevronDown className="w-5 h-5" />
+            <ChevronDown className="w-5 h-5 transition-transform hover:scale-110" />
           </button>
         </div>
 
         {/* Messages Area */}
-        <div className="h-[460px] overflow-y-auto p-4 bg-slate-50 dark:bg-slate-950/50 space-y-4 scroll-smooth">
+        <div className="flex-1 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-950/50 space-y-4 scroll-smooth custom-scrollbar">
+          <style jsx>{`
+            .custom-scrollbar::-webkit-scrollbar {
+              width: 5px;
+            }
+            .custom-scrollbar::-webkit-scrollbar-track {
+              background: transparent;
+            }
+            .custom-scrollbar::-webkit-scrollbar-thumb {
+              background: rgba(0, 0, 0, 0.1);
+              border-radius: 10px;
+            }
+            .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+              background: rgba(255, 255, 255, 0.1);
+            }
+          `}</style>
           {messages.length === 0 && (
             <div className="text-center text-slate-500 mt-10">
               <p className="mb-2">Hi! How can I help you today?</p>
@@ -120,22 +137,32 @@ export function ChatWidget({
                   "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-sm",
                   m.role === "user"
                     ? "text-white rounded-br-none"
-                    : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-none"
+                    : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-none assistant-message"
                 )}
                 style={m.role === "user" ? bgPrimary : {}}
               >
-                {m.content}
+                {m.role === "user" ? (
+                  m.content
+                ) : (
+                  <ReactMarkdown
+                    components={{
+                      p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                      strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
+                      ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
+                      ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
+                      li: ({ children }) => <li className="mb-1">{children}</li>,
+                    }}
+                  >
+                    {m.content}
+                  </ReactMarkdown>
+                )}
               </div>
             </div>
           ))}
 
-          {isLoading && (
+          {isLoading && (messages.length === 0 || messages[messages.length - 1].role !== 'assistant' || !messages[messages.length - 1].content) && (
             <div className="flex w-full justify-start">
-              <div className="bg-white dark:bg-slate-800 rounded-2xl rounded-bl-none px-4 py-3 shadow-sm border border-slate-200 dark:border-slate-700 flex gap-1">
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce"></div>
-              </div>
+              <ShiningText text={`${title} is thinking...`} />
             </div>
           )}
 

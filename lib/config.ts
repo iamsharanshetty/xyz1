@@ -20,7 +20,7 @@ const envSchema = z.object({
   MAX_REQUESTS_PER_MINUTE: z.string().optional().default("50"),
   REQUEST_WINDOW_MS: z.string().optional().default("60000"),
   MAX_PAGES_TO_SCRAPE: z.string().optional().default("30"),
-  MIN_QUALITY_SCORE: z.string().optional().default("20"),
+  MIN_QUALITY_SCORE: z.string().optional().default("5"),
   CHUNK_SIZE: z.string().optional().default("1000"),
   CHUNK_OVERLAP: z.string().optional().default("200"),
 });
@@ -75,7 +75,7 @@ export const config = {
     chunkSize: parseInt(env.CHUNK_SIZE || "1000"),
     chunkOverlap: parseInt(env.CHUNK_OVERLAP || "200"),
     maxConcurrentRequests: 5,
-    minQualityScore: parseInt(env.MIN_QUALITY_SCORE || "20"),
+    minQualityScore: parseInt(env.MIN_QUALITY_SCORE || "5"),
   },
 
   rateLimit: {
@@ -85,8 +85,8 @@ export const config = {
 
   scraping: {
     httpTimeout: 20000,
-    browserTimeout: 30000,
-    pageWaitTime: 2000,
+    browserTimeout: 45000,
+    pageWaitTime: 5000,
     retryAttempts: 3,
   },
 
