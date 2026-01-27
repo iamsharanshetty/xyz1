@@ -51,7 +51,7 @@ export class BrowserScraper {
   constructor(baseUrl: string, maxPages: number = config.ingestion.maxPages) {
     this.baseUrl = this.normalizeUrl(baseUrl);
     this.maxPages = maxPages;
-    this.baseHostname = new URL(this.baseUrl).hostname.replace("www.", "");
+    this.baseHostname = new URL(this.baseUrl).hostname.toLowerCase().replace("www.", "");
     this.contentParser = new ContentParser();
   }
 
@@ -67,8 +67,12 @@ export class BrowserScraper {
   private isValidUrl(url: string): boolean {
     try {
       const urlObj = new URL(url);
-      const hostname = urlObj.hostname.replace("www.", "");
-      return hostname === this.baseHostname;
+      const hostname = urlObj.hostname.toLowerCase().replace("www.", "");
+      const pathname = urlObj.pathname.toLowerCase();
+
+      const assetExtensions = /\.(png|jpg|jpeg|gif|svg|ico|css|js|pdf|zip|gz|mp4|mp3|wav|woff|woff2|ttf|eot)$/i;
+
+      return hostname === this.baseHostname && !assetExtensions.test(pathname);
     } catch {
       return false;
     }
@@ -128,14 +132,7 @@ export class BrowserScraper {
       return this.browser;
     }
 
-    console.log("🚀 Launching browser...");
-
     const isProduction = process.env.NODE_ENV === "production";
-
-    console.log("Environment:", {
-      isProduction,
-      nodeEnv: process.env.NODE_ENV
-    });
 
     try {
       this.browser = await puppeteer.launch({
@@ -147,9 +144,9 @@ export class BrowserScraper {
         ],
       });
 
-      console.log(`✅ Browser launched (${isProduction ? "production" : "local"})`);
+      logger.info(`Browser launched (${isProduction ? "production" : "local"})`);
     } catch (error) {
-      console.error("❌ Failed to launch browser:", error);
+      logger.error("Failed to launch browser", { error });
       throw new Error(
         `Failed to initialize browser: ${error instanceof Error ? error.message : String(error)}`
       );
@@ -211,10 +208,18 @@ export class BrowserScraper {
       await this.configurePage(page);
 
       try {
-        await page.goto(url, {
-          waitUntil: "networkidle2",
+        const response = await page.goto(url, {
+          waitUntil: "networkidle2", // Ensure SPA content is loaded
           timeout: config.scraping.browserTimeout,
         });
+
+        // ✅ IMPROVED: Only skip if explicitly non-HTML. 
+        // Some SPAs or Vercel deployments might return empty content-type initially.
+        const contentType = response?.headers()?.["content-type"] || "";
+        if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
+          logger.warn("Skipping non-HTML content", { url, contentType });
+          return null;
+        }
       } catch (navError) {
         logger.warn("Navigation timeout, but page may have loaded partially", {
           url,
@@ -239,50 +244,51 @@ export class BrowserScraper {
       });
 
       await Promise.race([
-        page.waitForSelector("#root > *", { timeout: 15000 }).catch(() => null),
-        page.waitForSelector("main", { timeout: 15000 }).catch(() => null),
-        page.waitForFunction("document.body.innerText.length > 500", {
-          timeout: 15000,
+        page.waitForSelector("#root > *", { timeout: 30000 }).catch(() => null),
+        page.waitForSelector("main", { timeout: 30000 }).catch(() => null),
+        page.waitForFunction("document.body.innerText.length > 200", {
+          timeout: 30000,
         }).catch(() => null),
-        new Promise((resolve) => setTimeout(resolve, 8000)),
+        new Promise((resolve) => setTimeout(resolve, 20000)),
       ]);
 
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // Additional wait for dynamic content
+      await new Promise((resolve) => setTimeout(resolve, 10000));
 
       const html = await page.content();
       logger.debug("Browser fetch complete", { url, htmlLength: html.length });
-
       const visibleText = await page.evaluate(
         () => document.body.innerText || document.body.textContent || ""
       );
 
-      logger.debug("Visible text extracted", {
-        url,
-        textLength: visibleText.length,
-      });
-
       if (visibleText.length < 100) {
-        logger.warn(
-          "Very little visible text - page may not have loaded properly",
-          { url }
-        );
+        logger.warn("Very little visible text", { url });
       }
 
       const links = await page.evaluate((baseHostname) => {
         const anchors = Array.from(document.querySelectorAll("a[href]"));
+        const assetExtensions = /\.(png|jpg|jpeg|gif|svg|ico|css|js|pdf|zip|gz|mp4|mp3|wav|woff|woff2|ttf|eot)$/i;
+
         return anchors
           .map((a) => (a as HTMLAnchorElement).href)
           .filter((href) => {
             try {
               const url = new URL(href);
-              const hostname = url.hostname.replace("www.", "");
-              return hostname === baseHostname;
+              const hostname = url.hostname.toLowerCase().replace("www.", "");
+              const pathname = url.pathname;
+              const currentUrl = new URL(window.location.href);
+              const isSamePageAnchor = url.origin === currentUrl.origin &&
+                url.pathname === currentUrl.pathname &&
+                url.hash.length > 0;
+
+              return hostname === baseHostname && !assetExtensions.test(pathname) && !isSamePageAnchor;
             } catch {
               return false;
             }
           });
       }, this.baseHostname);
 
+      // Close page immediately after extracting links and html
       await page.close();
       page = null;
 
@@ -290,41 +296,35 @@ export class BrowserScraper {
 
       const parsedContent = this.contentParser.parse(html, url);
 
-      // Check if parsed content is significantly poor compared to visible text
-      // This handles cases where Readability/Cheerio fails on SPA apps but innerText is good
+      // ✅ ENHANCEMENT: Prepend Title and Meta-Description
+      const metaContext = `Title: ${parsedContent.title}${parsedContent.description ? `\nDescription: ${parsedContent.description}` : ""}\n\n`;
+
       const parsedLength = parsedContent.mainContent.length;
       const visibleLength = visibleText.length;
-      const shouldUseVisibleText =
-        (parsedContent.metadata.wordCount < 50 && visibleLength > 200) ||
-        (parsedLength < visibleLength * 0.4 && visibleLength > 500);
+      let fallbackUsed = false;
 
-      if (shouldUseVisibleText) {
-        logger.info(
-          "Parsed content poor, using visible text fallback",
-          {
-            url,
-            parsedWords: parsedContent.metadata.wordCount,
-            detailedStats: { parsedLength, visibleLength }
-          }
-        );
-
+      if (visibleLength > parsedLength && (parsedLength < 500 || visibleLength > parsedLength * 2)) {
+        logger.info("Using visible text fallback", { url, visibleLength, parsedLength });
         const cleanText = visibleText.replace(/\s+/g, " ").trim();
-        const words = cleanText.split(/\s+/).filter((w) => w.length > 0);
-
-        parsedContent.mainContent = cleanText;
-        parsedContent.metadata.wordCount = words.length;
-        parsedContent.metadata.uniqueWordRatio =
-          new Set(words.map((w) => w.toLowerCase())).size / words.length;
+        parsedContent.mainContent = metaContext + cleanText;
+        fallbackUsed = true;
+      } else {
+        if (!parsedContent.mainContent.includes(parsedContent.title)) {
+          parsedContent.mainContent = metaContext + parsedContent.mainContent;
+        }
       }
 
-      const qualityScore =
-        this.contentParser.calculateQualityScore(parsedContent);
+      // Update word count
+      const words = parsedContent.mainContent.split(/\s+/).filter(w => w.length > 0);
+      parsedContent.metadata.wordCount = words.length;
+
+      const qualityScore = this.contentParser.calculateQualityScore(parsedContent);
 
       logger.info("Parsed page", {
         url,
         quality: qualityScore,
         words: parsedContent.metadata.wordCount,
-        fallbackUsed: shouldUseVisibleText
+        fallbackUsed
       });
 
       return {
@@ -367,9 +367,7 @@ export class BrowserScraper {
         const url = queue.dequeue();
         if (!url) break;
 
-        logger.info(`Processing page ${pages.length + 1}/${this.maxPages}`, {
-          url,
-        });
+        logger.info(`Processing page ${pages.length + 1}/${this.maxPages}`, { url });
 
         try {
           const page = await this.scrapePage(url);
@@ -377,8 +375,8 @@ export class BrowserScraper {
           if (page) {
             if (page.qualityScore >= this.minQualityScore) {
               pages.push(page);
+              pages.push(page);
               logger.debug("Added page", { url, quality: page.qualityScore });
-
               for (const link of page.links) {
                 if (!inQueue.has(link) && !this.visited.has(link)) {
                   const priority = this.getUrlPriority(link);
@@ -388,10 +386,6 @@ export class BrowserScraper {
               }
             } else {
               skippedLowQuality++;
-              logger.debug("Skipped page (low quality)", {
-                url,
-                quality: page.qualityScore,
-              });
             }
           }
         } catch (error) {
@@ -423,9 +417,9 @@ export class BrowserScraper {
    */
   async closeBrowser(): Promise<void> {
     if (this.browser) {
-      console.log("🔒 Closing browser...");
+      logger.info("Closing browser");
       await this.browser.close().catch((err) => {
-        console.error("Error closing browser:", err);
+        logger.error("Error closing browser", { error: err });
       });
       this.browser = null;
     }

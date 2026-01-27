@@ -7,6 +7,7 @@ import { MessageCircle } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
 
 interface Message {
     id: string;
@@ -39,7 +40,7 @@ export function AgentRecentConversations({ agentId, initialConversations }: Agen
                     // New conversation row inserted
                     const newRow = payload.new;
 
-                    // Create two message objects
+                    // Create two message objects (assuming the table stores pairs or the UI shows it this way)
                     const newMessages: Message[] = [];
 
                     if (newRow.assistant_response) {
@@ -60,7 +61,7 @@ export function AgentRecentConversations({ agentId, initialConversations }: Agen
                         });
                     }
 
-                    // Prepend to list (assuming DESC order)
+                    // Prepend to list
                     setConversations(prev => [...newMessages, ...prev]);
                 }
             )
@@ -84,7 +85,7 @@ export function AgentRecentConversations({ agentId, initialConversations }: Agen
                         No messages yet. Try testing your agent!
                     </div>
                 ) : (
-                    <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2">
+                    <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
                         {conversations.map((msg) => (
                             <div key={msg.id} className="flex flex-col gap-1 p-3 rounded-lg border bg-card/50">
                                 <div className="flex justify-between items-center">
@@ -101,9 +102,23 @@ export function AgentRecentConversations({ agentId, initialConversations }: Agen
                                         {formatDistanceToNow(new Date(msg.timestamp), { addSuffix: true })}
                                     </span>
                                 </div>
-                                <p className="text-sm mt-1 whitespace-pre-wrap line-clamp-3">
-                                    {msg.content}
-                                </p>
+                                <div className="text-sm mt-1">
+                                    {msg.role === 'assistant' || msg.role === 'assistant' ? (
+                                        <ReactMarkdown
+                                            components={{
+                                                p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
+                                                strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+                                                ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
+                                                ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
+                                                li: ({ children }) => <li className="mb-1">{children}</li>,
+                                            }}
+                                        >
+                                            {msg.content}
+                                        </ReactMarkdown>
+                                    ) : (
+                                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                                    )}
+                                </div>
                             </div>
                         ))}
                     </div>

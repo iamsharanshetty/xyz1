@@ -211,8 +211,7 @@ async function chatHandler(request: NextRequest) {
     };
 
     const conversationId =
-      body.conversationId ||
-      `conv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      body.conversationId || crypto.randomUUID();
 
     if (useStreaming) {
       return handleStreamingChat(context, sanitizedMessage, conversationId);
@@ -531,8 +530,11 @@ async function chatGetHandler(request: NextRequest) {
       throw new ValidationError("conversationId is required");
     }
 
-    // ✅ STEP 1: Validate conversation ID format (prevents injection)
-    if (!conversationId.match(/^conv_\d+_[a-z0-9]{9}$/)) {
+    // ✅ STEP 1: Validate conversation ID format (supports both legacy and UUID)
+    const isLegacyId = conversationId.startsWith("conv_") && conversationId.match(/^conv_\d+_[a-z0-9]{9}$/);
+    const isUuid = conversationId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+    if (!isLegacyId && !isUuid) {
       logger.warn("Invalid conversation ID format", { conversationId });
       throw new ValidationError("Invalid conversation ID format");
     }

@@ -1100,24 +1100,26 @@ export async function createAgentJson(data: {
   }
 
   // 2. Trigger Ingestion (Backend Brain)
-  // We await this so the user gets a "ready" agent, matching their request to "analyze and ingest"
+  // We trigger this in the background so the user gets a "ready" agent immediately,
+  // matching their request to "analyze and ingest" without waiting for the full process again.
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
-    // Run ingestion directly (Server Action / Node environment)
-    await ingestWebsiteHandler({
+    // Run ingestion directly (Server Action / Node environment) but don't await the full result
+    ingestWebsiteHandler({
       url: data.url,
       userId: user?.id,
       maxPages: 50, // ✅ Updated to 50 based on user request ("almost all")
-      forceRefresh: true
+      forceRefresh: true,
+      useBrowser: true
+    }).catch(e => {
+      logger.error("Background ingestion failed", { error: e, agentId: result.agentId });
     });
 
-    logger.info("Ingestion completed for new agent", { agentId: result.agentId });
+    logger.info("Ingestion triggered for new agent", { agentId: result.agentId });
   } catch (e) {
-    logger.error("Ingestion triggered failed", { error: e });
-    // We don't fail the request because the agent DOES exist, 
-    // and the background job system (if active) might retry or user can re-sync.
+    logger.error("Failed to trigger background ingestion", { error: e });
   }
 
   return result;

@@ -479,12 +479,14 @@ function CreateAgentPageContent() {
                     onClick={async () => {
                       setIsLoading(true);
                       try {
-                        const { createAgentJson } = await import("@/lib/actions/agents");
-                        const res = await createAgentJson({
+                        const { createAgent } = await import("@/lib/actions/agents");
+                        const res = await createAgent({
                           name: `Agent for ${url.replace(/^https?:\/\//, '').split('/')[0]}`,
-                          url: url,
+                          websiteUrl: url,
                           role: selectedRole,
-                          tone: "helpful", // default
+                          settings: {
+                            tone: "helpful", // default
+                          },
                         });
 
                         if (res.success && res.agentId) {

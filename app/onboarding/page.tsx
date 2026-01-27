@@ -244,7 +244,7 @@ export default function OnboardingFlowPage() {
             };
 
             await saveOnboardingData(payload);
-            router.push('/agent-setup');
+            router.push('/dashboard/create');
         } catch (error) {
             console.error(error);
             toast.error("Failed to save your preferences. Please try again.");

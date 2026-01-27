@@ -22,9 +22,9 @@ export function Navbar() {
 
     const handleCreateAgent = () => {
         if (user) {
-            router.push('/agent-setup')
+            router.push('/dashboard/create')
         } else {
-            router.push('/login?next=/agent-setup')
+            router.push('/login?next=/dashboard/create')
         }
     }
 

@@ -74,7 +74,7 @@ export class DeduplicationService {
     url: string,
     title: string,
     content: string,
-    threshold: number = 0.95
+    threshold: number = 0.90
   ): boolean {
     const fingerprint = this.createFingerprint(url, title, content);
 
@@ -136,10 +136,10 @@ export class DeduplicationService {
       duplicateRate:
         this.fingerprints.size > 0
           ? Math.round(
-              (this.duplicateCount /
-                (this.fingerprints.size + this.duplicateCount)) *
-                100
-            )
+            (this.duplicateCount /
+              (this.fingerprints.size + this.duplicateCount)) *
+            100
+          )
           : 0,
     };
   }

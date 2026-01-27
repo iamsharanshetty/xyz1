@@ -37,7 +37,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
   const startTime = Date.now();
   const deduplicationService = new DeduplicationService();
 
-  logger.info("Starting website ingestion task", {
+  console.log("Starting website ingestion task", {
     url: payload.url,
   });
 
@@ -79,13 +79,16 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     }
 
     if (!pages || pages.length === 0) {
+      console.error("No content found on the website");
       throw new Error("No content found on the website");
     }
 
+    console.log(`✅ Scraped ${pages.length} pages using ${scraperUsed}`);
     await logger.info(
       `✅ Scraped ${pages.length} pages using ${scraperUsed}`
     );
 
+    console.log("🧠 Step 2/4: Generating embeddings...");
     await logger.info("🧠 Step 2/4: Generating embeddings...");
 
     const embeddingService = new EmbeddingService();
@@ -99,7 +102,8 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     for (let i = 0; i < pages.length; i++) {
       const page = pages[i];
 
-      if (page.content.length < 100) {
+      if (page.content.length < 30) {
+        await logger.warn(`Skipping page with too little content (${page.content.length} chars): ${page.url}`);
         continue;
       }
 
@@ -113,6 +117,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       }
 
       try {
+        console.log(`Processing page ${i + 1}/${pages.length}: ${page.url}`);
         await logger.info(
           `Processing page ${i + 1}/${pages.length}: ${page.url}`
         );

@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { Organization, OrganizationMember, Invitation, OrgRole } from "@/types/organization";
@@ -26,7 +27,6 @@ export async function ensurePersonalOrganization() {
         return (existingMemberships[0] as any).organization_id;
     }
 
-    // Create personal org via RPC (Bypasses RLS)
     const orgName = (user.user_metadata?.full_name || "My Workspace") + "'s Org";
 
     // Use RPC to safe-create org and add user as owner transactionally
@@ -35,7 +35,28 @@ export async function ensurePersonalOrganization() {
 
     if (createError || !newOrgId) {
         console.error("Failed to create personal org via RPC.", createError);
-        return null;
+
+        // Fallback to service client if RPC fails (e.g. if migration wasn't run)
+        const serviceClient = createServiceClient();
+        const { data: newOrg, error: serviceError } = await serviceClient
+            .from("organizations")
+            .insert({ name: orgName })
+            .select("id")
+            .single();
+
+        if (serviceError || !newOrg) {
+            console.error("Fallback creation also failed.", serviceError);
+            return null;
+        }
+
+        // Add user as owner
+        await serviceClient.from("organization_members").insert({
+            organization_id: newOrg.id,
+            user_id: user.id,
+            role: "owner" as any,
+        });
+
+        return newOrg.id;
     }
 
     return newOrgId;

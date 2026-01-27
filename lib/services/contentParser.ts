@@ -3,6 +3,7 @@ import * as cheerio from "cheerio";
 
 export interface ParsedContent {
   title: string;
+  description: string; // NEW: Added description
   mainContent: string;
   headings: {
     level: number;
@@ -52,10 +53,10 @@ export class ContentParser {
   // Selectors for MAIN content (in priority order)
   private readonly CONTENT_SELECTORS = [
     "article",
-    '[role="main"]',
     "main",
-    "#root",
-    "#__next",
+    '#__next', // Priority for Next.js
+    '#root',   // Priority for React
+    '[role="main"]',
     "#app",
     ".post-content",
     ".article-content",
@@ -94,6 +95,7 @@ export class ContentParser {
 
     // Step 3: Extract structured data
     const title = this.extractTitle($);
+    const description = this.extractDescription($);
     const headings = this.extractHeadings($);
     const { paragraphs, hasBoilerplate } = this.extractParagraphs($);
 
@@ -109,6 +111,7 @@ export class ContentParser {
 
     return {
       title,
+      description,
       mainContent: cleanedContent,
       headings,
       paragraphs,
@@ -133,7 +136,15 @@ export class ContentParser {
       // Remove if class/id contains ad-related or junk keywords
       const junkKeywords =
         /ad|sponsor|popup|cookie|newsletter|subscribe|social|share|comment/i;
-      if (junkKeywords.test(classNames) || junkKeywords.test(id)) {
+
+      const textLength = $el.text().trim().length;
+
+      // ONLY remove if it matches junk keywords AND it doesn't have a lot of content
+      // (This prevents removing large sections that accidentally have a "social" class)
+      if (
+        (junkKeywords.test(classNames) || junkKeywords.test(id)) &&
+        textLength < 500
+      ) {
         $el.remove();
       }
 
@@ -159,11 +170,20 @@ export class ContentParser {
   private extractMainContent($: cheerio.Root): string {
     // Try each content selector in priority order
     for (const selector of this.CONTENT_SELECTORS) {
-      const content = $(selector).first().text();
-      // ✅ FIXED: Lower threshold to capture more content (was 200)
-      if (content && content.trim().length > 30) {
-        console.log(`    ✓ Found content using selector: ${selector}`);
-        return content;
+      const elements = $(selector);
+      if (elements.length > 0) {
+        let combinedContent = "";
+        elements.each((_, el) => {
+          const text = $(el).text().trim();
+          if (text.length > 30) {
+            combinedContent += text + "\n\n";
+          }
+        });
+
+        if (combinedContent.trim().length > 30) {
+          console.log(`    ✓ Found content using selector: ${selector} (${elements.length} elements)`);
+          return combinedContent.trim();
+        }
       }
     }
 
@@ -225,6 +245,18 @@ export class ContentParser {
   }
 
   /**
+   * Extract meta description
+   */
+  private extractDescription($: cheerio.Root): string {
+    return (
+      $('meta[name="description"]').attr("content") ||
+      $('meta[property="og:description"]').attr("content") ||
+      $('meta[name="twitter:description"]').attr("content") ||
+      ""
+    ).trim();
+  }
+
+  /**
    * Extract all headings with hierarchy
    */
   private extractHeadings($: cheerio.Root): { level: number; text: string }[] {
@@ -255,7 +287,7 @@ export class ContentParser {
     const seenFingerprints = new Set<string>();
     let hasBoilerplate = false;
 
-    $("p").each((_, element) => {
+    $("p, li, span, div.skill, .badge").each((_, element) => {
       const text = $(element).text().trim();
       const isBoilerplate = this.isBoilerplate(text);
 
@@ -263,9 +295,10 @@ export class ContentParser {
         hasBoilerplate = true;
       }
 
-      // Only include paragraphs with meaningful content
+      // Only include elements with meaningful content
+      // Lowered from 50 to 20 to capture short skills/labels
       if (
-        text.length > 50 &&
+        text.length > 20 &&
         text.length < 2000 &&
         this.isLikelyContent(text) &&
         !isBoilerplate
@@ -339,7 +372,11 @@ export class ContentParser {
     const hasServiceKeywords = /service|product|feature|provide|offer|solution|ai|pipeline|support|custom/i.test(text);
 
     // check for minimum word count and sentence structure, but be very permissive for keywords
-    return (hasSentenceMarkers && wordCount >= 5) || (wordCount >= 3 && hasServiceKeywords) || (wordCount >= 10);
+    const isBusinessInfo = /copyright|authorized|registered|inc\.|llc|ai|limited|solutions|services/i.test(text);
+
+    return (hasSentenceMarkers && wordCount >= 5) ||
+      (wordCount >= 2 && (hasServiceKeywords || isBusinessInfo)) ||
+      (wordCount >= 10);
   }
 
   /**
@@ -428,9 +465,9 @@ export class ContentParser {
   calculateQualityScore(content: ParsedContent): number {
     let score = 0;
 
-    // Has good title (max 20 points)
-    if (content.title && content.title !== "Untitled Page") {
-      score += 20;
+    // Has good title (max 25 points)
+    if (content.title && content.title !== "Untitled Page" && content.title.length > 5) {
+      score += 25;
     }
 
     // Has sufficient content (max 30 points)

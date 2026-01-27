@@ -101,7 +101,10 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
             </div>
 
             {/* The Actual Widget (Controlled) */}
-            <div className={cn("fixed bottom-6 right-6 z-50 transition-all duration-300", isInternalChatOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10 pointer-events-none")}>
+            <div className={cn(
+                "fixed inset-0 z-50 pointer-events-none transition-all duration-500 ease-in-out",
+                isInternalChatOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
+            )}>
                 <ChatWidget
                     agentId={agent.id}
                     title={agent.name}

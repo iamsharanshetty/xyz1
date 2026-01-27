@@ -158,11 +158,11 @@ export class AIAgentService {
 
       // Try each URL variation
       for (const urlVariant of urlVariations) {
-        const result = await (supabase.rpc as any)("match_website_content", {
+        const result = await (supabase.rpc as any)("match_website_embeddings", {
           query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector (number[])
           match_threshold: validatedThreshold,
           match_count: validatedCount,
-          website_url_filter: urlVariant,
+          p_website_url: urlVariant,
         });
 
         if (result.error) {
@@ -250,12 +250,12 @@ export class AIAgentService {
           // Try again with lower threshold
           for (const urlVariant of urlVariations) {
             const fallbackResult = await (supabase.rpc as any)(
-              "match_website_content",
+              "match_website_embeddings",
               {
                 query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector
                 match_threshold: fallbackThreshold,
                 match_count: validatedCount,
-                website_url_filter: urlVariant,
+                p_website_url: urlVariant,
               }
             );
 
@@ -304,11 +304,11 @@ export class AIAgentService {
             } else {
               // ✅ ABSOLUTE FINAL ATTEMPT: Very low threshold semantic search
               for (const urlVariant of urlVariations) {
-                const finalResult = await (supabase.rpc as any)("match_website_content", {
+                const finalResult = await (supabase.rpc as any)("match_website_embeddings", {
                   query_embedding: embeddingVector,
                   match_threshold: 0.1,
                   match_count: 1,
-                  website_url_filter: urlVariant,
+                  p_website_url: urlVariant,
                 });
                 if (finalResult.data?.length > 0) {
                   data = finalResult.data;
