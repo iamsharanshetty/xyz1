@@ -256,6 +256,7 @@ export class BrowserScraper {
       await new Promise((resolve) => setTimeout(resolve, 10000));
 
       const html = await page.content();
+      logger.debug("Browser fetch complete", { url, htmlLength: html.length });
       const visibleText = await page.evaluate(
         () => document.body.innerText || document.body.textContent || ""
       );
@@ -290,6 +291,8 @@ export class BrowserScraper {
       // Close page immediately after extracting links and html
       await page.close();
       page = null;
+
+      logger.info(`Discovered ${links.length} potential links on page`, { url });
 
       const parsedContent = this.contentParser.parse(html, url);
 
@@ -372,6 +375,8 @@ export class BrowserScraper {
           if (page) {
             if (page.qualityScore >= this.minQualityScore) {
               pages.push(page);
+              pages.push(page);
+              logger.debug("Added page", { url, quality: page.qualityScore });
               for (const link of page.links) {
                 if (!inQueue.has(link) && !this.visited.has(link)) {
                   const priority = this.getUrlPriority(link);

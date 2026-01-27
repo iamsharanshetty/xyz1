@@ -1,7 +1,7 @@
 import axios from "axios";
 import { config } from "../config";
 import { ContentParser, ParsedContent } from "./contentParser";
-import puppeteer from "puppeteer";
+import puppeteer from "puppeteer"; // Added puppeteer import
 
 export interface ScrapedPage {
   url: string;
@@ -22,6 +22,7 @@ class PriorityQueue {
 
   enqueue(url: string, priority: number): void {
     this.items.push({ url, priority });
+    // Sort by priority (descending)
     this.items.sort((a, b) => b.priority - a.priority);
   }
 
@@ -81,6 +82,7 @@ export class WebScraper {
     let match;
     while ((match = linkRegex.exec(html)) !== null) {
       const url = match[1];
+      // Skip hash-only links and javascript: links
       if (url.startsWith("#") || url.startsWith("javascript:") || url.startsWith("mailto:") || url.startsWith("tel:")) {
         continue;
       }
@@ -109,8 +111,13 @@ export class WebScraper {
     return links;
   }
 
+  /**
+   * Calculate priority score for a URL
+   */
   private getUrlPriority(url: string): number {
     const lowerUrl = url.toLowerCase();
+
+    // Tier 1: Critical Business Info (10 points)
     if (
       lowerUrl.includes('/pricing') ||
       lowerUrl.includes('/about') ||
@@ -122,18 +129,37 @@ export class WebScraper {
     ) {
       return 10;
     }
+    // Tier 2: Helpful Support Info (5 points)
     if (
       lowerUrl.includes('/docs') ||
       lowerUrl.includes('/documentation') ||
       lowerUrl.includes('/support') ||
       lowerUrl.includes('/faq') ||
-      lowerUrl.includes('/help')
+      lowerUrl.includes('/help') ||
+      lowerUrl.includes('/careers') ||
+      lowerUrl.includes('/jobs')
     ) {
       return 5;
     }
+
+    // Tier 3: Low Priority (1 point)
+    // Blog posts, news, archives, dates
+    if (
+      lowerUrl.includes('/blog') ||
+      lowerUrl.includes('/news') ||
+      lowerUrl.includes('/press') ||
+      /\/\d{4}\//.test(lowerUrl) // Matches /2023/
+    ) {
+      return 1;
+    }
+
+    // Default Priority
     return 3;
   }
 
+  /**
+   * Scrape a single page with intelligent parsing
+   */
   async scrapePage(url: string): Promise<ScrapedPage | null> {
     if (this.visited.has(url) || this.visited.size >= this.maxPages) {
       return null;
@@ -189,9 +215,14 @@ export class WebScraper {
     }
   }
 
+  /**
+   * Scrape website with quality filtering and priority-aware crawling
+   */
   async scrapeWebsite(): Promise<ScrapedPage[]> {
     const pages: ScrapedPage[] = [];
     const queue = new PriorityQueue();
+
+    // Use original URL (with path) as starting point, fallback to baseUrl
     const startUrl = this.originalUrl || this.baseUrl;
     queue.enqueue(startUrl, this.getUrlPriority(startUrl));
 
@@ -206,9 +237,13 @@ export class WebScraper {
       if (page) {
         if (page.qualityScore >= this.minQualityScore) {
           pages.push(page);
+          console.log(`  ✓ Added to queue (quality: ${page.qualityScore})`);
+
+          // Add new links to queue with calculated priority
           for (const link of page.links) {
             if (!inQueue.has(link) && !this.visited.has(link)) {
-              queue.enqueue(link, this.getUrlPriority(link));
+              const priority = this.getUrlPriority(link);
+              queue.enqueue(link, priority);
               inQueue.add(link);
             }
           }
@@ -221,24 +256,52 @@ export class WebScraper {
     return pages;
   }
 
+  /**
+   * Fetch page content using Puppeteer (Headless Browser)
+   * Useful for SPA/React sites
+   */
   private async fetchWithPuppeteer(url: string): Promise<string | null> {
     let browser = null;
     try {
+      // Launch browser
       browser = await puppeteer.launch({
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox']
       });
+
       const page = await browser.newPage();
-      await page.goto(url, { waitUntil: 'networkidle0', timeout: 45000 });
-      return await page.content();
+
+      // Set viewport
+      await page.setViewport({ width: 1280, height: 800 });
+
+      // Navigate and wait for network idle to ensure JS finished
+      await page.goto(url, {
+        waitUntil: 'networkidle0',
+        timeout: 45000
+      });
+
+      // Wait a bit more for any delayed rendering
+      await new Promise(r => setTimeout(r, 2000));
+
+      const content = await page.content();
+      return content;
     } catch (error) {
+      console.error(`  ✗ Puppeteer fetch failed for ${url}:`, error);
       return null;
     } finally {
       if (browser) await browser.close();
     }
   }
 
-  getStats() {
+  /**
+   * Get scraping statistics
+   */
+  getStats(): {
+    pagesScraped: number;
+    pagesVisited: number;
+    maxPages: number;
+    minQualityScore: number;
+  } {
     return {
       pagesScraped: this.visited.size,
       pagesVisited: this.visited.size,

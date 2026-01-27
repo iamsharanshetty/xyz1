@@ -29,7 +29,7 @@ export async function ensurePersonalOrganization() {
 
     const orgName = (user.user_metadata?.full_name || "My Workspace") + "'s Org";
 
-    // Use RPC to safe-create org and add user as owner transactionally (Bypasses RLS)
+    // Use RPC to safe-create org and add user as owner transactionally
     const { data: newOrgId, error: createError } = await supabase
         .rpc('create_organization_v2', { org_name: orgName });
 
