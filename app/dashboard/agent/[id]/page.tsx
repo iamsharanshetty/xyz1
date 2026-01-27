@@ -1,17 +1,14 @@
-
 import { getAgent as getAgentById, getSingleAgentStats, getAgentConversations } from "@/lib/actions/agents";
 import { AgentTestWrapper } from "@/components/agents/AgentTestWrapper";
-import { ArrowLeft, Bot, Activity, Trash2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Bot, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { AgentSettingsButton } from "@/components/agents/AgentSettings";
 import { DeleteAgentButton } from "@/components/agents/DeleteAgentButton";
-import { formatDistanceToNow } from "date-fns";
-import { cn } from "@/lib/utils";
-import ReactMarkdown from "react-markdown";
+import { AgentRealtimeStats } from "@/components/agents/AgentRealtimeStats";
+import { AgentRecentConversations } from "@/components/agents/AgentRecentConversations";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -48,7 +45,7 @@ export default async function AgentDetailsPage({ params }: PageProps) {
           </h1>
         </div>
         <div className="flex gap-2">
-          <AgentSettingsButton agent={agent} />
+          {/* Removed Settings Button as requested */}
           <AgentTestWrapper agent={agent} />
         </div>
       </div>
@@ -82,79 +79,12 @@ export default async function AgentDetailsPage({ params }: PageProps) {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <MessageCircle className="w-5 h-5 text-green-500" /> Recent Conversations
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {conversations.length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  No messages yet. Try testing your agent!
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {conversations.map((msg: any) => (
-                    <div key={msg.id} className="flex flex-col gap-1 p-3 rounded-lg border bg-card/50">
-                      <div className="flex justify-between items-center">
-                        <Badge
-                          variant="secondary"
-                          className={cn(
-                            "text-xs capitalize",
-                            msg.role === 'user' ? "bg-blue-500/10 text-blue-600" : "bg-green-500/10 text-green-600"
-                          )}
-                        >
-                          {msg.role}
-                        </Badge>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatDistanceToNow(new Date(msg.timestamp), { addSuffix: true })}
-                        </span>
-                      </div>
-                      <div className="text-sm mt-1">
-                        <ReactMarkdown
-                          components={{
-                            p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
-                            strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
-                            ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
-                            ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
-                            li: ({ children }) => <li className="mb-1">{children}</li>,
-                          }}
-                        >
-                          {msg.content}
-                        </ReactMarkdown>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <AgentRecentConversations agentId={id} initialConversations={conversations as any[]} />
         </div>
 
         {/* Stats / Quick Actions */}
         <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Activity className="w-5 h-5 text-purple-500" /> Stats
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">Total Messages</span>
-                <span className="font-bold">{stats.totalMessages}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-muted-foreground">Last Active</span>
-                <span className="font-bold">
-                  {stats.lastActive
-                    ? formatDistanceToNow(new Date(stats.lastActive), { addSuffix: true })
-                    : "Never"}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+          <AgentRealtimeStats agentId={id} initialStats={stats} />
 
           <Card className="border-red-100 dark:border-red-900/20">
             <CardHeader>

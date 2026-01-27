@@ -41,6 +41,7 @@ interface ChatRequest {
   conversationHistory?: any[];
   stream?: boolean;
   messages?: any[]; // ✅ ADDED: Vercel AI SDK format support
+  websiteUrl?: string; // ✅ ADDED: Allow frontend to specify context base URL
 }
 
 /**
@@ -193,7 +194,8 @@ async function chatHandler(request: NextRequest) {
     }
 
     const settings = agent.settings as any;
-    const websiteUrl = settings?.url;
+    // ✅ CHANGED: Allow body.websiteUrl to override settings (critical for demo)
+    const websiteUrl = body.websiteUrl || settings?.url;
 
     if (!websiteUrl) {
       throw new ValidationError("Agent does not have a website URL configured");
@@ -528,8 +530,11 @@ async function chatGetHandler(request: NextRequest) {
       throw new ValidationError("conversationId is required");
     }
 
-    // ✅ STEP 1: Validate conversation ID format (prevents injection)
-    if (!conversationId.match(/^conv_\d+_[a-z0-9]{9}$/)) {
+    // ✅ STEP 1: Validate conversation ID format (supports both legacy and UUID)
+    const isLegacyId = conversationId.startsWith("conv_") && conversationId.match(/^conv_\d+_[a-z0-9]{9}$/);
+    const isUuid = conversationId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+    if (!isLegacyId && !isUuid) {
       logger.warn("Invalid conversation ID format", { conversationId });
       throw new ValidationError("Invalid conversation ID format");
     }

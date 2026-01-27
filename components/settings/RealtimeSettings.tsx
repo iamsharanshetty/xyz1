@@ -33,22 +33,25 @@ export default function RealtimeSettings({
 
     if (!profile) return null;
 
-    const onboarding = profile.onboarding_answers || {};
+    // Use Organization Settings logic
+    // Fallback to onboarding profile data only if org data is missing (legacy compat)
+    const orgSettings = (organization as any)?.settings || {};
 
     return (
         <div className="space-y-6">
             <OrgInfoCard
-                initialName={organization?.name || onboarding.org_name || profile.full_name || ""}
-                initialWebsite={onboarding.org_website || profile.website_url || ""}
-                initialLogo={onboarding.org_logo || ""}
+                initialName={organization?.name || profile.full_name || ""}
+                initialWebsite={(organization as any)?.website_url || orgSettings.org_website || profile.website_url || ""}
+                initialLogo={(organization as any)?.logo_url || orgSettings.org_logo || ""}
+                organization={organization}
             />
 
             <AllowedDomainsCard
-                initialDomains={onboarding.allowed_domains || []}
+                initialDomains={orgSettings.allowed_domains || []}
             />
 
             <DefaultAgentSettingsCard
-                initialSettings={onboarding.default_agent_settings || {}}
+                initialSettings={orgSettings.default_agent_settings || {}}
             />
 
             <SecurityAccessCard email={profile.email || ""} />

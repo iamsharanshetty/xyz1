@@ -5,20 +5,23 @@ import { createClient } from "@/lib/supabase/client";
 import { Trash2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { OrganizationMember, Invitation } from "@/types/organization";
-import { removeMember } from "@/lib/actions/organization";
+import { OrganizationMember, Invitation, OrgRole } from "@/types/organization";
+import { removeMember, cancelInvitation } from "@/lib/actions/organization";
 import { useRouter } from "next/navigation";
 
 interface RealtimeTeamTableProps {
     initialMembers: OrganizationMember[];
     initialInvitations: Invitation[];
+    userRole?: OrgRole | null;
 }
 
-export default function RealtimeTeamTable({ initialMembers, initialInvitations }: RealtimeTeamTableProps) {
+export default function RealtimeTeamTable({ initialMembers, initialInvitations, userRole }: RealtimeTeamTableProps) {
     const [members, setMembers] = useState<OrganizationMember[]>(initialMembers);
     const [invitations, setInvitations] = useState<Invitation[]>(initialInvitations);
     const supabase = createClient();
     const router = useRouter();
+
+    const canManage = userRole === 'owner' || userRole === 'admin';
 
     useEffect(() => {
         setMembers(initialMembers);
@@ -55,8 +58,8 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations }
 
     return (
         <div className="w-full overflow-hidden">
-            {/* Invitations Section (if any) */}
-            {invitations.length > 0 && (
+            {/* Invitations Section (if any) - Only visible to admins */}
+            {canManage && invitations.length > 0 && (
                 <div className="mb-6 p-4 bg-blue-50/50 dark:bg-blue-900/10 border-b border-blue-100 dark:border-blue-900/50">
                     <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-3 flex items-center gap-2">
                         <Mail className="w-4 h-4" /> Pending Invitations
@@ -68,7 +71,15 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations }
                                     <span className="font-medium text-slate-700 dark:text-slate-200">{invite.email}</span>
                                     <span className="text-xs text-slate-500">Role: {invite.role} • Status: {invite.status}</span>
                                 </div>
-                                <Button variant="ghost" size="sm" className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50" disabled>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-xs h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                                    onClick={async () => {
+                                        if (!confirm("Cancel this invitation?")) return;
+                                        await cancelInvitation(invite.id);
+                                    }}
+                                >
                                     Cancel
                                 </Button>
                             </div>
@@ -83,7 +94,7 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations }
                         <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[40%]">Member</th>
                         <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Role</th>
                         <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Joined</th>
-                        <th className="text-right py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Actions</th>
+                        {canManage && <th className="text-right py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Actions</th>}
                     </tr>
                 </thead>
                 <tbody>
@@ -109,27 +120,29 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations }
                             <td className="py-4 px-6">
                                 <span className={cn(
                                     "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
-                                    member.role === 'owner' ? "bg-purple-50 text-purple-700 border-purple-100 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800" :
-                                        member.role === 'admin' ? "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800" :
-                                            "bg-slate-50 text-slate-700 border-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                                    (member.role === 'owner' || member.role === 'admin') ? "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800" :
+                                        "bg-slate-50 text-slate-700 border-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
                                 )}>
-                                    {member.role}
+                                    {member.role === 'owner' ? 'Admin' : member.role}
                                 </span>
                             </td>
                             <td className="py-4 px-6 text-sm text-slate-500">
-                                {new Date(member.created_at).toLocaleDateString()}
+                                {new Date(member.created_at).toLocaleDateString('en-GB')}
                             </td>
-                            <td className="py-4 px-6 text-right">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
-                                    onClick={() => handleRemoveMember(member.id)}
-                                    disabled={member.role === 'owner'}
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </Button>
-                            </td>
+                            {canManage && (
+                                <td className="py-4 px-6 text-right">
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                        onClick={() => handleRemoveMember(member.id)}
+                                        disabled={member.role === 'owner'}
+                                        title={member.role === 'owner' ? "Cannot remove owner" : "Remove member"}
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                </td>
+                            )}
                         </tr>
                     ))}
                     {members.length === 0 && (

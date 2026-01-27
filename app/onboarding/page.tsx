@@ -25,6 +25,21 @@ interface Question {
 
 const ONBOARDING_QUESTIONS: Question[] = [
     {
+        id: 'usage_type',
+        type: 'choice',
+        question: 'How are you planning to use Alenta?',
+        options: [
+            'For myself (Individual)',
+            'For my team (Organization)'
+        ]
+    },
+    {
+        id: 'team_name',
+        type: 'text',
+        question: 'What is your team/company name?',
+        placeholder: 'e.g. Acme Corp'
+    },
+    {
         id: 'hearing',
         type: 'choice',
         question: 'How did you first hear about Alenta AI?',
@@ -122,10 +137,30 @@ export default function OnboardingFlowPage() {
         // For text inputs, we don't auto-advance in the render, 
         // the user clicks "Next". But for choices, we auto-advance.
         if (currentQuestion.type === 'choice') {
-            if (currentStep < totalSteps - 1) {
+            // Calculate next step index logic
+            const getNextStep = (current: number, currentAnswers: Record<string, string>) => {
+                let next = current + 1;
+                // Loop to find the next valid question
+                while (next < totalSteps) {
+                    const q = ONBOARDING_QUESTIONS[next];
+                    // Conditional Logic: Skip 'team_name' if 'usage_type' is NOT Team
+                    if (q.id === 'team_name') {
+                        if (currentAnswers['usage_type'] !== 'For my team (Organization)') {
+                            next++;
+                            continue;
+                        }
+                    }
+                    return next;
+                }
+                return next;
+            };
+
+            const nextStep = getNextStep(currentStep, newAnswers);
+
+            if (nextStep < totalSteps) {
                 setTimeout(() => {
                     setDirection(1);
-                    setCurrentStep(prev => prev + 1);
+                    setCurrentStep(nextStep);
                 }, 250);
             } else {
                 setLoading(true);
@@ -137,9 +172,27 @@ export default function OnboardingFlowPage() {
     const handleNext = async () => {
         if (!answers[currentQuestion.id]) return; // Prevent empty next
 
-        if (currentStep < totalSteps - 1) {
+        // Same logic as above but since we already have the answer in state
+        const getNextStep = (current: number, currentAnswers: Record<string, string>) => {
+            let next = current + 1;
+            while (next < totalSteps) {
+                const q = ONBOARDING_QUESTIONS[next];
+                if (q.id === 'team_name') {
+                    if (currentAnswers['usage_type'] !== 'For my team (Organization)') {
+                        next++;
+                        continue;
+                    }
+                }
+                return next;
+            }
+            return next;
+        };
+
+        const nextStep = getNextStep(currentStep, answers);
+
+        if (nextStep < totalSteps) {
             setDirection(1);
-            setCurrentStep(prev => prev + 1);
+            setCurrentStep(nextStep);
         } else {
             setLoading(true);
             await submitAll(answers);
@@ -147,18 +200,43 @@ export default function OnboardingFlowPage() {
     };
 
     const handleBack = () => {
-        if (currentStep > 0) {
+        // Back needs to reverse the logic too
+        const getPrevStep = (current: number, currentAnswers: Record<string, string>) => {
+            let prev = current - 1;
+            while (prev >= 0) {
+                const q = ONBOARDING_QUESTIONS[prev];
+                if (q.id === 'team_name') {
+                    if (currentAnswers['usage_type'] !== 'For my team (Organization)') {
+                        prev--;
+                        continue;
+                    }
+                }
+                return prev;
+            }
+            return prev;
+        };
+
+        const prevStep = getPrevStep(currentStep, answers);
+        if (prevStep >= 0) {
             setDirection(-1);
-            setCurrentStep(prev => prev - 1);
+            setCurrentStep(prevStep);
         }
     };
 
     const submitAll = async (finalAnswers: Record<string, string>) => {
         try {
+            const usageType = finalAnswers['usage_type'];
+            const teamName = finalAnswers['team_name'];
+            const isTeam = usageType === 'For my team (Organization)';
+
             const payload = {
                 domain_occupation: finalAnswers['role'] || 'Other',
                 project_idea: finalAnswers['reason'] || 'Exploring',
                 referral_source: finalAnswers['referral'] || '',
+                // New fields for Org Creation
+                create_team: isTeam,
+                team_name: isTeam ? teamName : undefined,
+
                 onboarding_answers: Object.entries(finalAnswers).map(([key, value]) => ({
                     question_id: key,
                     answer: value
@@ -166,7 +244,7 @@ export default function OnboardingFlowPage() {
             };
 
             await saveOnboardingData(payload);
-            router.push('/agent-setup');
+            router.push('/dashboard/create');
         } catch (error) {
             console.error(error);
             toast.error("Failed to save your preferences. Please try again.");

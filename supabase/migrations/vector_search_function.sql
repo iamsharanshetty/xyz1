@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION match_website_content(
   website_url_filter TEXT DEFAULT NULL
 )
 RETURNS TABLE (
-  id BIGINT,
+  id UUID,
   website_url TEXT,
   page_url TEXT,
   content_section TEXT,

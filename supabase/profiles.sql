@@ -44,7 +44,7 @@ create table public.profiles (
   -- Stripe Fields
   stripe_customer_id text,
   stripe_subscription_id text,
-  plan_tier text default 'free' check (plan_tier in ('free', 'pro')),
+  plan_tier text default 'free' check (plan_tier in ('free', 'pro', 'starter', 'growth', 'scale', 'existing')),
   subscription_status text check (subscription_status in ('active', 'trialing', 'past_due', 'canceled', 'incomplete')),
   current_period_end timestamp with time zone,
   

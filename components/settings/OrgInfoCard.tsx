@@ -10,13 +10,16 @@ import { Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import Image from "next/image";
 
+import { Organization } from "@/types/organization";
+
 interface OrgInfoCardProps {
     initialName: string;
     initialWebsite: string;
     initialLogo?: string;
+    organization?: Organization | null;
 }
 
-export function OrgInfoCard({ initialName, initialWebsite, initialLogo }: OrgInfoCardProps) {
+export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organization }: OrgInfoCardProps) {
     const [orgName, setOrgName] = useState(initialName);
     const [website, setWebsite] = useState(initialWebsite);
     const [logoUrl, setLogoUrl] = useState(initialLogo);
@@ -126,12 +129,20 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo }: OrgInf
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Default Website</label>
-                            <Input
-                                value={website}
-                                onChange={(e) => setWebsite(e.target.value)}
-                                className="bg-slate-50 border-transparent focus:bg-white focus:border-blue-600 transition-colors h-10 text-sm font-medium text-slate-700 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-100 dark:focus:border-blue-500"
-                            />
+                            <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Organization ID (Read Only)</label>
+                            <div className="flex items-center gap-2">
+                                <Input
+                                    value={organization?.id || "N/A"}
+                                    readOnly
+                                    className="bg-slate-100 text-slate-500 font-mono text-xs dark:bg-slate-900"
+                                />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Member Since</label>
+                            <div className="text-sm text-muted-foreground p-2 bg-slate-50 rounded dark:bg-slate-900">
+                                {organization?.created_at ? new Date(organization.created_at).toLocaleDateString() : "Unknown"}
+                            </div>
                         </div>
                     </div>
 

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { Organization, OrganizationMember, Invitation, OrgRole } from "@/types/organization";
 
 /**
@@ -26,29 +27,95 @@ export async function ensurePersonalOrganization() {
         return (existingMemberships[0] as any).organization_id;
     }
 
-    // Create personal org using service client to bypass RLS
-    const serviceClient = createServiceClient();
     const orgName = (user.user_metadata?.full_name || "My Workspace") + "'s Org";
 
-    const { data: newOrg, error: createError } = await serviceClient
-        .from("organizations")
-        .insert({ name: orgName })
-        .select("id")
-        .single();
+    // Use RPC to safe-create org and add user as owner transactionally (Bypasses RLS)
+    const { data: newOrgId, error: createError } = await supabase
+        .rpc('create_organization_v2', { org_name: orgName });
 
-    if (createError || !newOrg) {
-        console.error("Failed to create personal org:", createError);
-        return null;
+    if (createError || !newOrgId) {
+        console.error("Failed to create personal org via RPC.", createError);
+
+        // Fallback to service client if RPC fails (e.g. if migration wasn't run)
+        const serviceClient = createServiceClient();
+        const { data: newOrg, error: serviceError } = await serviceClient
+            .from("organizations")
+            .insert({ name: orgName })
+            .select("id")
+            .single();
+
+        if (serviceError || !newOrg) {
+            console.error("Fallback creation also failed.", serviceError);
+            return null;
+        }
+
+        // Add user as owner
+        await serviceClient.from("organization_members").insert({
+            organization_id: newOrg.id,
+            user_id: user.id,
+            role: "owner" as any,
+        });
+
+        return newOrg.id;
     }
 
-    // Add user as owner
-    await serviceClient.from("organization_members").insert({
-        organization_id: newOrg.id,
-        user_id: user.id,
-        role: "owner" as any,
-    });
+    return newOrgId;
+}
 
-    return newOrg.id;
+/**
+ * Switch active organization (Perists to Cookie)
+ */
+export async function switchOrganization(orgId: string) {
+    const cookieStore = await cookies();
+    cookieStore.set("active_org_id", orgId, { path: "/", maxAge: 60 * 60 * 24 * 30 }); // 30 days
+    revalidatePath("/dashboard");
+    return { success: true };
+}
+
+/**
+ * Get ALL organizations the user belongs to
+ */
+export async function getUserOrganizations() {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return [];
+
+    const { data } = await supabase
+        .from("organization_members" as any)
+        .select(`
+            organization:organizations!organization_members_organization_id_fkey (
+                id,
+                name,
+                slug,
+                created_at,
+                updated_at
+            ),
+            role
+        `)
+        .eq("user_id", user.id);
+
+    // Flatten structure
+    return (data || []).map((item: any) => ({
+        ...item.organization,
+        role: item.role
+    })) as (Organization & { role: OrgRole })[];
+}
+
+// Helper to check role
+async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { data } = await supabase
+        .from("organization_members" as any)
+        .select("role")
+        .eq("organization_id", orgId)
+        .eq("user_id", user.id)
+        .single();
+
+    return data && allowedRoles.includes((data as any).role);
 }
 
 /**
@@ -60,9 +127,31 @@ export async function getOrganizationDetails() {
 
     if (!user) return { error: "Unauthorized" };
 
-    // For now, simpler assumption: User has one main active org.
-    // In a multi-org app, we'd pass orgId as param or store in cookie.
-    const orgId = await ensurePersonalOrganization();
+    // 1. Check for Cookie First
+    const cookieStore = await cookies();
+    let orgId = cookieStore.get("active_org_id")?.value;
+
+    // 2. Validate membership (Security Check)
+    if (orgId) {
+        const { data: membership } = await supabase
+            .from("organization_members" as any)
+            .select("organization_id")
+            .eq("user_id", user.id)
+            .eq("organization_id", orgId)
+            .single();
+
+        if (!membership) {
+            orgId = undefined; // Invalid cookie or lost access
+        }
+    }
+
+    // 3. Fallback to default users first org
+    if (!orgId) {
+        orgId = await ensurePersonalOrganization();
+        // Cannot set cookie here ( Server Component read-only phase). 
+        // We will just use the value for this request.
+    }
+
     if (!orgId) return { error: "Could not find or create organization" };
 
     // Fetch Org
@@ -85,6 +174,10 @@ export async function getOrganizationDetails() {
     `)
         .eq("organization_id", orgId);
 
+    // Find current user role
+    const currentUserMember = (members || []).find((m: any) => m.user_id === user.id);
+    const userRole = currentUserMember ? (currentUserMember as any).role : null;
+
     // Fetch Pending Invitations
     const { data: invitations } = await supabase
         .from("invitations" as any)
@@ -95,7 +188,8 @@ export async function getOrganizationDetails() {
     return {
         organization: org as unknown as Organization,
         members: (members || []) as unknown as OrganizationMember[],
-        invitations: (invitations || []) as unknown as Invitation[]
+        invitations: (invitations || []) as unknown as Invitation[],
+        userRole: userRole as OrgRole | null
     };
 }
 
@@ -108,17 +202,27 @@ export async function inviteMember(email: string, role: OrgRole) {
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    const orgId = await ensurePersonalOrganization();
-    if (!orgId) return { success: false, error: "No organization found" };
+    // Let's use the cookie to get the *target* org ID for consistency.
+    const cookieStore = await cookies();
+    let targetOrgId = cookieStore.get("active_org_id")?.value;
+    if (!targetOrgId) {
+        // Fallback
+        targetOrgId = await ensurePersonalOrganization();
+    }
 
-    // Check permissions (Owner/Admin only)
-    // RLS handles this at DB level, but good to check here or catch error
+    if (!targetOrgId) return { success: false, error: "No organization found" };
+
+    // Permission Check
+    const isAllowed = await checkUserRole(targetOrgId, ['owner', 'admin']);
+    if (!isAllowed) {
+        return { success: false, error: "Permission denied. Only Owners and Admins can invite members." };
+    }
 
     // Create Invitation
     const token = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 
     const { error } = await supabase.from("invitations" as any).insert({
-        organization_id: orgId,
+        organization_id: targetOrgId,
         email,
         role,
         invited_by: user.id,
@@ -131,28 +235,56 @@ export async function inviteMember(email: string, role: OrgRole) {
         return { success: false, error: error.message };
     }
 
+    // Generate Link (Moved outside try/catch so we can return it)
+    const baseUrl = process.env.NODE_ENV === 'development'
+        ? 'http://localhost:3000'
+        : process.env.NEXT_PUBLIC_APP_URL;
+    const inviteLink = `${baseUrl}/invite/${token}`;
+
     // Send Email
     try {
         const { EmailService } = await import("@/lib/services/emailService");
         const emailService = new EmailService();
-        const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL}/invite/${token}`;
 
         // Fetch org name for email
         const { data: orgData } = await supabase
             .from("organizations" as any)
             .select("name")
-            .eq("id", orgId)
+            .eq("id", targetOrgId)
             .single();
 
         const orgName = (orgData as any)?.name || "Alenta Organization";
         const inviterName = user.user_metadata?.full_name || user.email || "A team member";
 
         await emailService.sendTeamInvitation(email, inviterName, orgName, inviteLink);
-    } catch (emailError) {
+    } catch (emailError: any) {
         console.error("Failed to send invite email:", emailError);
-        // We generally don't fail the whole action if email fails, 
-        // since the invite DB record is created and can be resent/copied.
+        // Don't fail the whole action, just warn
     }
+
+    revalidatePath("/dashboard/team");
+    return { success: true, inviteLink };
+}
+
+/**
+ * Cancel an invitation
+ */
+export async function cancelInvitation(invitationId: string) {
+    const supabase = await createClient();
+
+    // We need to find the orgId for this invitation to check permissions.
+    const { data: invite } = await supabase.from("invitations" as any).select("organization_id").eq("id", invitationId).single();
+    if (!invite) return { success: false, error: "Invitation not found" };
+
+    const isAllowed = await checkUserRole((invite as any).organization_id, ['owner', 'admin']);
+    if (!isAllowed) return { success: false, error: "Permission denied" };
+
+    const { error } = await supabase
+        .from("invitations" as any)
+        .delete()
+        .eq("id", invitationId);
+
+    if (error) return { success: false, error: error.message };
 
     revalidatePath("/dashboard/team");
     return { success: true };
@@ -163,6 +295,14 @@ export async function inviteMember(email: string, role: OrgRole) {
  */
 export async function removeMember(memberId: string) {
     const supabase = await createClient();
+
+    // Find orgId
+    const { data: member } = await supabase.from("organization_members" as any).select("organization_id, role").eq("id", memberId).single();
+    if (!member) return { success: false, error: "Member not found" };
+
+    const isAllowed = await checkUserRole((member as any).organization_id, ['owner', 'admin']);
+    if (!isAllowed) return { success: false, error: "Permission denied" };
+
     const { error } = await supabase
         .from("organization_members" as any)
         .delete()
@@ -179,6 +319,14 @@ export async function removeMember(memberId: string) {
  */
 export async function updateMemberRole(memberId: string, newRole: OrgRole) {
     const supabase = await createClient();
+
+    // Find orgId
+    const { data: member } = await supabase.from("organization_members" as any).select("organization_id").eq("id", memberId).single();
+    if (!member) return { success: false, error: "Member not found" };
+
+    const isAllowed = await checkUserRole((member as any).organization_id, ['owner', 'admin']);
+    if (!isAllowed) return { success: false, error: "Permission denied" };
+
     const { error } = await supabase
         .from("organization_members" as any)
         .update({ role: newRole })

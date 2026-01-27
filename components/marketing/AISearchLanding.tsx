@@ -32,7 +32,7 @@ export function AISearchLanding() {
     const { messages, input, setInput, append, isLoading } = useChat({
         api: "/api/v2/chat",
         body: {
-            agentId: "81172d0e-e966-4ff1-b4f7-6f740a1ccde9",
+            agentId: process.env.NEXT_PUBLIC_DEMO_AGENT_ID || "81172d0e-e966-4ff1-b4f7-6f740a1ccde9",
             websiteUrl: "https://alenta.ai"
         },
         onError: (err: Error) => {
@@ -54,9 +54,9 @@ export function AISearchLanding() {
 
     const handleCreateAgent = () => {
         if (user) {
-            router.push('/agent-setup')
+            router.push('/dashboard/create')
         } else {
-            router.push('/login?next=/agent-setup')
+            router.push('/login?next=/dashboard/create')
         }
     }
 
@@ -116,7 +116,7 @@ export function AISearchLanding() {
             )}>
                 <div className={cn(
                     "w-full max-w-2xl transition-all duration-500 flex flex-col px-6 md:px-0",
-                    messages.length === 0 ? "space-y-10" : "flex-1 pb-10"
+                    messages.length === 0 ? "space-y-10" : "flex-1 pb-36"
                 )}>
                     {/* Hero text */}
                     <AnimatePresence mode="wait">

@@ -9,6 +9,7 @@ import { Loader2, Mail, Github, Chrome, ArrowRight, CheckCircle2 } from 'lucide-
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
+
 function LoginContent() {
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -312,6 +313,9 @@ function LoginContent() {
                                     ? (loading ? 'Sending Link...' : 'Send Login Link')
                                     : (mode === 'signin' ? 'Sign In' : 'Create Account')}
                             </Button>
+
+
+
                         </form>
                     </div>
 

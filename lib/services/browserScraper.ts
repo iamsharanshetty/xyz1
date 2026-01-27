@@ -13,6 +13,32 @@ export interface BrowserScrapedPage {
   qualityScore: number;
 }
 
+interface QueueItem {
+  url: string;
+  priority: number;
+}
+
+class PriorityQueue {
+  private items: QueueItem[] = [];
+
+  enqueue(url: string, priority: number): void {
+    this.items.push({ url, priority });
+    this.items.sort((a, b) => b.priority - a.priority);
+  }
+
+  dequeue(): string | undefined {
+    return this.items.shift()?.url;
+  }
+
+  isEmpty(): boolean {
+    return this.items.length === 0;
+  }
+
+  get length(): number {
+    return this.items.length;
+  }
+}
+
 export class BrowserScraper {
   private visited: Set<string> = new Set();
   private maxPages: number;
@@ -53,26 +79,62 @@ export class BrowserScraper {
   }
 
   /**
+   * Calculate priority score for a URL
+   */
+  private getUrlPriority(url: string): number {
+    const lowerUrl = url.toLowerCase();
+
+    // Tier 1: Critical Business Info (10 points)
+    if (
+      lowerUrl.includes('/pricing') ||
+      lowerUrl.includes('/about') ||
+      lowerUrl.includes('/features') ||
+      lowerUrl.includes('/product') ||
+      lowerUrl.includes('/solutions') ||
+      lowerUrl.includes('/contact') ||
+      lowerUrl.includes('/services')
+    ) {
+      return 10;
+    }
+
+    // Tier 2: Helpful Support Info (5 points)
+    if (
+      lowerUrl.includes('/docs') ||
+      lowerUrl.includes('/documentation') ||
+      lowerUrl.includes('/support') ||
+      lowerUrl.includes('/faq') ||
+      lowerUrl.includes('/help') ||
+      lowerUrl.includes('/careers') ||
+      lowerUrl.includes('/jobs')
+    ) {
+      return 5;
+    }
+
+    // Tier 3: Low Priority (1 point)
+    if (
+      lowerUrl.includes('/blog') ||
+      lowerUrl.includes('/news') ||
+      lowerUrl.includes('/press') ||
+      /\/\d{4}\//.test(lowerUrl)
+    ) {
+      return 1;
+    }
+
+    // Default Priority
+    return 3;
+  }
+
+  /**
    * Initialize browser with proper environment detection
-   * FIXED: Simplified for Trigger.dev v3 with Puppeteer extension
    */
   private async initBrowser(): Promise<Browser> {
     if (this.browser) {
       return this.browser;
     }
 
-    console.log("🚀 Launching browser...");
-
     const isProduction = process.env.NODE_ENV === "production";
 
-    console.log("Environment:", {
-      isProduction,
-      nodeEnv: process.env.NODE_ENV
-    });
-
     try {
-      // ✅ Use standard puppeteer.launch for both local and production
-      // The Trigger.dev Puppeteer extension handles the environment in production
       this.browser = await puppeteer.launch({
         headless: true,
         args: [
@@ -82,9 +144,9 @@ export class BrowserScraper {
         ],
       });
 
-      console.log(`✅ Browser launched (${isProduction ? "production" : "local"})`);
+      logger.info(`Browser launched (${isProduction ? "production" : "local"})`);
     } catch (error) {
-      console.error("❌ Failed to launch browser:", error);
+      logger.error("Failed to launch browser", { error });
       throw new Error(
         `Failed to initialize browser: ${error instanceof Error ? error.message : String(error)}`
       );
@@ -101,32 +163,24 @@ export class BrowserScraper {
    * Configure page with stealth settings
    */
   private async configurePage(page: Page): Promise<void> {
-    // Ignore HTTPS errors
     await page.setBypassCSP(true);
-
-    // Set a realistic viewport
     await page.setViewport({ width: 1920, height: 1080 });
-
-    // Set a realistic user agent
     await page.setUserAgent(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     );
 
-    // Remove webdriver flag
     await page.evaluateOnNewDocument(() => {
       Object.defineProperty(navigator, "webdriver", {
         get: () => false,
       });
     });
 
-    // Add realistic browser properties
     await page.evaluateOnNewDocument(() => {
       (window.navigator as any).chrome = {
         runtime: {},
       };
     });
 
-    // Set extra headers
     await page.setExtraHTTPHeaders({
       "Accept-Language": "en-US,en;q=0.9",
       Accept:
@@ -151,10 +205,8 @@ export class BrowserScraper {
       const browser = await this.initBrowser();
       page = await browser.newPage();
 
-      // Configure page with stealth settings
       await this.configurePage(page);
 
-      // Navigate with longer timeout and better wait condition for SPAs
       try {
         const response = await page.goto(url, {
           waitUntil: "networkidle2", // Ensure SPA content is loaded
@@ -174,7 +226,6 @@ export class BrowserScraper {
         });
       }
 
-      // ✅ NEW: Scroll to bottom to trigger lazy loading
       await page.evaluate(async () => {
         await new Promise<void>((resolve) => {
           let totalHeight = 0;
@@ -192,7 +243,6 @@ export class BrowserScraper {
         });
       });
 
-      // Wait for content with better SPA support
       await Promise.race([
         page.waitForSelector("#root > *", { timeout: 30000 }).catch(() => null),
         page.waitForSelector("main", { timeout: 30000 }).catch(() => null),
@@ -205,26 +255,13 @@ export class BrowserScraper {
       // Additional wait for dynamic content
       await new Promise((resolve) => setTimeout(resolve, 10000));
 
-      // Get the HTML after JavaScript execution
       const html = await page.content();
-
-      logger.debug("Browser fetch complete", { url, htmlLength: html.length });
-
-      // Extract visible text
       const visibleText = await page.evaluate(
         () => document.body.innerText || document.body.textContent || ""
       );
 
-      logger.debug("Visible text extracted", {
-        url,
-        textLength: visibleText.length,
-      });
-
       if (visibleText.length < 100) {
-        logger.warn(
-          "Very little visible text - page may not have loaded properly",
-          { url }
-        );
+        logger.warn("Very little visible text", { url });
       }
 
       const links = await page.evaluate((baseHostname) => {
@@ -238,69 +275,53 @@ export class BrowserScraper {
               const url = new URL(href);
               const hostname = url.hostname.toLowerCase().replace("www.", "");
               const pathname = url.pathname;
-
               const currentUrl = new URL(window.location.href);
               const isSamePageAnchor = url.origin === currentUrl.origin &&
                 url.pathname === currentUrl.pathname &&
                 url.hash.length > 0;
 
-              return (
-                hostname === baseHostname &&
-                !assetExtensions.test(pathname) &&
-                !isSamePageAnchor
-              );
+              return hostname === baseHostname && !assetExtensions.test(pathname) && !isSamePageAnchor;
             } catch {
               return false;
             }
           });
       }, this.baseHostname);
 
-      // Close the page before processing content
+      // Close page immediately after extracting links and html
       await page.close();
-      page = null; // Clear reference
+      page = null;
 
-      logger.info(`Discovered ${links.length} potential links on page`, { url });
-
-      // Parse content
       const parsedContent = this.contentParser.parse(html, url);
 
-      // ✅ ENHANCEMENT: Prepend Title and Meta-Description to the knowledge context
-      // This is the most reliable way to capture the business name and core purpose.
+      // ✅ ENHANCEMENT: Prepend Title and Meta-Description
       const metaContext = `Title: ${parsedContent.title}${parsedContent.description ? `\nDescription: ${parsedContent.description}` : ""}\n\n`;
 
-      // ✅ CRITICAL FIX: If parsed content is suspiciousy short (like just a footer)
-      // but visible text is much longer, prefer visible text.
-      // This handles cases where our junk removal logic is too aggressive.
       const parsedLength = parsedContent.mainContent.length;
       const visibleLength = visibleText.length;
+      let fallbackUsed = false;
 
       if (visibleLength > parsedLength && (parsedLength < 500 || visibleLength > parsedLength * 2)) {
-        logger.info("Using visible text instead of parsed content (better coverage)", {
-          url,
-          visibleLength,
-          parsedLength
-        });
-
+        logger.info("Using visible text fallback", { url, visibleLength, parsedLength });
         const cleanText = visibleText.replace(/\s+/g, " ").trim();
         parsedContent.mainContent = metaContext + cleanText;
+        fallbackUsed = true;
       } else {
-        // Even if using parsed content, prepend metadata for better retrieval
         if (!parsedContent.mainContent.includes(parsedContent.title)) {
           parsedContent.mainContent = metaContext + parsedContent.mainContent;
         }
       }
 
-      // Update word count for metadata
+      // Update word count
       const words = parsedContent.mainContent.split(/\s+/).filter(w => w.length > 0);
       parsedContent.metadata.wordCount = words.length;
 
-      const qualityScore =
-        this.contentParser.calculateQualityScore(parsedContent);
+      const qualityScore = this.contentParser.calculateQualityScore(parsedContent);
 
       logger.info("Parsed page", {
         url,
         quality: qualityScore,
         words: parsedContent.metadata.wordCount,
+        fallbackUsed
       });
 
       return {
@@ -315,7 +336,6 @@ export class BrowserScraper {
       logger.error("Error scraping page", { url, error });
       return null;
     } finally {
-      // CRITICAL: Always close the page, even if errors occurred
       if (page) {
         try {
           await page.close();
@@ -327,25 +347,24 @@ export class BrowserScraper {
   }
 
   /**
-   * Scrape entire website using browser
+   * Scrape entire website using browser with priority queue
    */
   async scrapeWebsite(): Promise<BrowserScrapedPage[]> {
     const pages: BrowserScrapedPage[] = [];
-    const queue: string[] = [this.baseUrl];
+    const queue = new PriorityQueue();
+    queue.enqueue(this.baseUrl, this.getUrlPriority(this.baseUrl));
+
     const inQueue = new Set<string>([this.baseUrl]);
     let skippedLowQuality = 0;
 
     try {
-      // Initialize browser at the start
       await this.initBrowser();
 
-      while (queue.length > 0 && pages.length < this.maxPages) {
-        const url = queue.shift();
+      while (!queue.isEmpty() && pages.length < this.maxPages) {
+        const url = queue.dequeue();
         if (!url) break;
 
-        logger.info(`Processing page ${pages.length + 1}/${this.maxPages}`, {
-          url,
-        });
+        logger.info(`Processing page ${pages.length + 1}/${this.maxPages}`, { url });
 
         try {
           const page = await this.scrapePage(url);
@@ -353,29 +372,21 @@ export class BrowserScraper {
           if (page) {
             if (page.qualityScore >= this.minQualityScore) {
               pages.push(page);
-              logger.debug("Added page", { url, quality: page.qualityScore });
-
-              // Add new links to queue
               for (const link of page.links) {
                 if (!inQueue.has(link) && !this.visited.has(link)) {
-                  queue.push(link);
+                  const priority = this.getUrlPriority(link);
+                  queue.enqueue(link, priority);
                   inQueue.add(link);
                 }
               }
             } else {
               skippedLowQuality++;
-              logger.debug("Skipped page (low quality)", {
-                url,
-                quality: page.qualityScore,
-              });
             }
           }
         } catch (error) {
           logger.error("Error scraping page", { url, error });
-          // Continue with next page instead of failing entire operation
         }
 
-        // Rate limiting between pages
         await new Promise((resolve) =>
           setTimeout(resolve, config.scraping.pageWaitTime)
         );
@@ -392,7 +403,6 @@ export class BrowserScraper {
       logger.error("Browser scraping failed", { error });
       throw error;
     } finally {
-      // CRITICAL: Always close the browser, even if errors occurred
       await this.closeBrowser();
     }
   }
@@ -402,9 +412,9 @@ export class BrowserScraper {
    */
   async closeBrowser(): Promise<void> {
     if (this.browser) {
-      console.log("🔒 Closing browser...");
+      logger.info("Closing browser");
       await this.browser.close().catch((err) => {
-        console.error("Error closing browser:", err);
+        logger.error("Error closing browser", { error: err });
       });
       this.browser = null;
     }

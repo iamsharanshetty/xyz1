@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Plus, Trash2, Loader2 } from "lucide-react";
-import { updateSettings } from "@/lib/actions/settings";
+import { updateOrganizationSettings } from "@/lib/actions/settings";
 import { toast } from "sonner";
 import {
     Dialog,
@@ -36,7 +36,7 @@ export function AllowedDomainsCard({ initialDomains }: AllowedDomainsCardProps) 
         setSaving(true);
 
         const updatedDomains = [...domains, newDomain];
-        const res = await updateSettings({ allowed_domains: updatedDomains });
+        const res = await updateOrganizationSettings({ settings: { allowed_domains: updatedDomains } });
 
         if (res.success) {
             setDomains(updatedDomains);
@@ -56,7 +56,7 @@ export function AllowedDomainsCard({ initialDomains }: AllowedDomainsCardProps) 
         // Optimistic update
         setDomains(updatedDomains);
 
-        const res = await updateSettings({ allowed_domains: updatedDomains });
+        const res = await updateOrganizationSettings({ settings: { allowed_domains: updatedDomains } });
         if (!res.success) {
             toast.error("Failed to remove domain");
             // Revert

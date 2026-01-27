@@ -23,7 +23,16 @@ export function createServiceClient() {
   }
 
   if (!supabaseServiceKey) {
-    throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY environment variable");
+    console.warn("⚠️ SUPABASE_SERVICE_ROLE_KEY missing - falling back to ANON client for public operations");
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!anonKey) throw new Error("Missing NEXT_PUBLIC_SUPABASE_ANON_KEY");
+
+    return createClient<Database>(supabaseUrl, anonKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    });
   }
 
   return createClient<Database>(supabaseUrl, supabaseServiceKey, {

@@ -29,6 +29,8 @@ export default async function DashboardLayout({
     } : null)
 
     // Check onboarding status for real users
+    // Check onboarding status for real users (DISABLED to fix loop)
+    /*
     if (supabaseUser) {
         const { data: profile } = await supabase
             .from('profiles')
@@ -44,11 +46,13 @@ export default async function DashboardLayout({
             redirect('/onboarding')
         }
     }
+    */
 
     // Fetch Organization Details for TeamSwitcher
-    const { getOrganizationDetails } = await import("@/lib/actions/organization")
+    const { getOrganizationDetails, getUserOrganizations } = await import("@/lib/actions/organization")
     const orgDetails = await getOrganizationDetails()
     const initialOrganization = 'error' in orgDetails ? null : orgDetails.organization
+    const userOrganizations = await getUserOrganizations();
 
     return (
         <div className="flex min-h-screen bg-background">
@@ -77,6 +81,7 @@ export default async function DashboardLayout({
 
                         <TeamSwitcher
                             initialOrganization={initialOrganization}
+                            userOrganizations={userOrganizations}
                             userName={user?.user_metadata?.full_name}
                         />
 

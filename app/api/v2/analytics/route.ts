@@ -104,8 +104,8 @@ async function analyticsGetHandler(request: NextRequest) {
       .select("status")
       .eq("agent_id", agentId)
       .gte("captured_at", startDate.toISOString())) as {
-      data: Array<{ status: string }> | null;
-    };
+        data: Array<{ status: string }> | null;
+      };
 
     const statusBreakdown = leadsByStatus?.reduce((acc, lead) => {
       acc[lead.status] = (acc[lead.status] || 0) + 1;
@@ -124,6 +124,44 @@ async function analyticsGetHandler(request: NextRequest) {
       conversationsByDayCount: conversationsByDay?.length || 0,
     });
 
+    // ✅ TOPIC INSIGHTS: Analyze recent user messages
+    // Fetch last 50 conversations for topic analysis to keep it fast
+    const { data: topicConversations } = await supabase
+      .from("conversations")
+      .select("user_message")
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    // Simple keyword extraction (Topic Modeling Lite)
+    const stopWords = new Set(["the", "is", "a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by", "from", "up", "about", "into", "over", "after", "i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them", "my", "your", "his", "her", "its", "our", "their", "hello", "hi", "hey", "can", "could", "would", "should", "do", "does", "did", "im", "am", "are", "was", "were", "be", "been", "being", "have", "has", "had", "test", "testing"]);
+
+    const wordCounts: Record<string, number> = {};
+    let totalWords = 0;
+
+    topicConversations?.forEach(c => {
+      if (!c.user_message) return;
+      // Normalize: lowercase, remove special chars, split by whitespace
+      const words = c.user_message.toLowerCase().replace(/[^\w\s]/g, '').split(/\s+/);
+
+      words.forEach(word => {
+        if (word.length > 3 && !stopWords.has(word) && !/^\d+$/.test(word)) {
+          wordCounts[word] = (wordCounts[word] || 0) + 1;
+          totalWords++;
+        }
+      });
+    });
+
+    // Convert to array and sort
+    const topTopics = Object.entries(wordCounts)
+      .sort((a, b) => b[1] - a[1]) // Sort by count desc
+      .slice(0, 5) // Top 5
+      .map(([topic, count]) => ({
+        topic: topic.charAt(0).toUpperCase() + topic.slice(1), // Capitalize
+        count,
+        percentage: totalWords > 0 ? Math.round((count / totalWords) * 100) : 0
+      }));
+
     return NextResponse.json({
       success: true,
       data: {
@@ -140,10 +178,10 @@ async function analyticsGetHandler(request: NextRequest) {
           positive: feedbackStats.positiveCount,
           negative: feedbackStats.negativeCount,
         },
-        // ✅ Now comes directly from database aggregation
         conversationsByDay: conversationsByDay || [],
         statusBreakdown: statusBreakdown || {},
         recentConversations: recentConversations || [],
+        topicInsights: topTopics, // ✅ Added dynamic topics
       },
     });
   } catch (error) {
@@ -247,8 +285,7 @@ function convertToCSV(data: { conversations: any[]; leads: any[] }): string {
   lines.push("Date,Name,Email,Phone,Company,Status");
   data.leads.forEach((lead) => {
     lines.push(
-      `"${lead.captured_at}","${lead.name || ""}","${lead.email || ""}","${
-        lead.phone || ""
+      `"${lead.captured_at}","${lead.name || ""}","${lead.email || ""}","${lead.phone || ""
       }","${lead.company || ""}","${lead.status}"`
     );
   });
