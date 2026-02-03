@@ -109,6 +109,10 @@ export default buildConfig({
     db: postgresAdapter({
         pool: {
             connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL,
+            // Serverless-friendly connection pool settings
+            max: 1, // Limit connections in serverless
+            idleTimeoutMillis: 30000,
+            connectionTimeoutMillis: 10000,
         },
         schemaName: 'payload',
     }),
