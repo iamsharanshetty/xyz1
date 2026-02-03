@@ -10,8 +10,9 @@ export const revalidate = 0 // Disable static generation
 export default async function BlogPage() {
     const supabase = await createClient()
 
-    // Fetch posts directly from Supabase
+    // Fetch posts directly from Supabase (posts table is in 'payload' schema)
     const { data: posts, error } = await supabase
+        .schema('payload')
         .from('posts')
         .select('*')
         .order('createdAt', { ascending: false })
