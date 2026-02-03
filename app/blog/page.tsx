@@ -1,22 +1,27 @@
 import { Navbar } from "@/components/Navbar"
 import { AnimatedGridPattern } from "@/components/ui/AnimatedGridPattern"
 import Link from 'next/link'
-import configPromise from '@payload-config'
-import { getPayload } from 'payload'
 import Image from 'next/image'
+import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic' // Force dynamic rendering
 export const revalidate = 0 // Disable static generation
 
 export default async function BlogPage() {
-    const payload = await getPayload({ config: configPromise })
+    const supabase = await createClient()
 
-    // Fetch posts from Payload
-    const posts = await payload.find({
-        collection: 'posts',
-        limit: 100,
-        sort: '-createdAt',
-    })
+    // Fetch posts directly from Supabase
+    const { data: posts, error } = await supabase
+        .from('posts')
+        .select('*')
+        .order('createdAt', { ascending: false })
+        .limit(100)
+
+    if (error) {
+        console.error('Error fetching posts:', error)
+    }
+
+    const postsData = posts || []
 
     return (
         <div className="relative min-h-screen bg-background overflow-hidden selection:bg-blue-500/30">
@@ -39,13 +44,13 @@ export default async function BlogPage() {
                     </p>
                 </div>
 
-                {posts.totalDocs === 0 ? (
+                {postsData.length === 0 ? (
                     <div className="text-center py-20 bg-muted/20 rounded-2xl border border-muted/50">
                         <p className="text-muted-foreground">No posts found yet. Check back soon!</p>
                     </div>
                 ) : (
                     <div className="grid gap-8 md:grid-cols-2">
-                        {posts.docs.map((post) => (
+                        {postsData.map((post: any) => (
                             <Link
                                 key={post.id}
                                 href={`/blog/${post.slug}`}
