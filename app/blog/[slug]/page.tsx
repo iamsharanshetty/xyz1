@@ -8,7 +8,8 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
-export const revalidate = 600
+export const dynamic = 'force-dynamic' // Force dynamic rendering
+export const revalidate = 0 // Disable static generation
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
     const slug = (await params).slug

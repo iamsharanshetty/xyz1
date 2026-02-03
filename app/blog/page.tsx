@@ -5,7 +5,8 @@ import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import Image from 'next/image'
 
-export const revalidate = 600 // Revalidate every 10 minutes
+export const dynamic = 'force-dynamic' // Force dynamic rendering
+export const revalidate = 0 // Disable static generation
 
 export default async function BlogPage() {
     const payload = await getPayload({ config: configPromise })
