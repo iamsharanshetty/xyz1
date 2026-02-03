@@ -11,6 +11,7 @@ export default async function BlogPage() {
     const supabase = await createClient()
 
     // Fetch posts directly from Supabase (posts table is in 'payload' schema)
+    // @ts-ignore - payload schema not in generated types
     const { data: posts, error } = await supabase
         .schema('payload')
         .from('posts')
