@@ -78,6 +78,34 @@ function rowToAgent(row: AgentRow): Agent {
 import { cookies } from "next/headers";
 
 /**
+ * Helper to get and validate the active organization ID
+ */
+async function getActiveOrganizationId(supabase: any, userId: string) {
+  const cookieStore = await cookies();
+  let orgId = cookieStore.get("active_org_id")?.value;
+
+  if (orgId) {
+    // Validate membership
+    const { data: membership } = await supabase
+      .from("organization_members" as any)
+      .select("organization_id")
+      .eq("organization_id", orgId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (!membership) {
+      orgId = undefined;
+    }
+  }
+
+  if (!orgId) {
+    const { ensurePersonalOrganization } = await import("./organization");
+    orgId = (await ensurePersonalOrganization()) || undefined;
+  }
+  return orgId;
+}
+
+/**
  * Get all agents for the current user's ACTIVE organization
  */
 export async function getAgents(): Promise<Agent[]> {
@@ -94,22 +122,15 @@ export async function getAgents(): Promise<Agent[]> {
       return [];
     }
 
-    // 1. Get Active Org
-    const cookieStore = await cookies();
-    let orgId = cookieStore.get("active_org_id")?.value;
-
-    if (!orgId) {
-      const { ensurePersonalOrganization } = await import("./organization");
-      orgId = (await ensurePersonalOrganization()) || undefined;
-    }
-
-    if (!orgId) return []; // Should not happen if ensurePersonalOrganization works
+    // 1. Get Active Org with Validation
+    const orgId = await getActiveOrganizationId(supabase, user.id);
+    if (!orgId) return [];
 
     // 2. Fetch Agents for this Org
     const { data, error } = await supabase
       .from("agents")
       .select("*")
-      .eq("organization_id", orgId) // KEY CHANGE
+      .eq("organization_id", orgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
 
@@ -142,6 +163,14 @@ export async function getAgent(agentId: string): Promise<Agent | null> {
       return null;
     }
 
+    // Note: for getAgent, RLS protects access, 
+    // but strict org checks might still be desirable if we want to enforce
+    // "only show if in CURRENT active org".
+    // For now, let's allow accessing any agent the user has RLS access to (any of their orgs),
+    // as jumping directly to an agent URL should probably work even if you're in a different context.
+    // However, if we want strict dashboard consistency, we might enforce valid org context.
+
+    // Let's rely on RLS 'Enable access for organization members' which we just added.
     const { data, error } = await supabase
       .from("agents")
       .select("*")
@@ -177,9 +206,13 @@ export async function getAgentStats() {
       return { total: 0, active: 0, inactive: 0, training: 0, messages: 0 };
     }
 
+    const orgId = await getActiveOrganizationId(supabase, user.id);
+    if (!orgId) return { total: 0, active: 0, inactive: 0, training: 0, messages: 0 };
+
     const { data: agents, error } = await supabase
       .from("agents")
       .select("status")
+      .eq("organization_id", orgId)
       .returns<Pick<AgentRow, "status">[]>();
 
     if (error) {
@@ -187,9 +220,11 @@ export async function getAgentStats() {
       return { total: 0, active: 0, inactive: 0, training: 0, messages: 0 };
     }
 
+    // Fix: Join with agents to filter conversations by organization
     const { count: messagesCount } = await supabase
       .from("conversations")
-      .select("*", { count: "exact", head: true });
+      .select("*, agents!inner(organization_id)", { count: "exact", head: true })
+      .eq("agents.organization_id", orgId);
 
     const stats = {
       total: agents?.length || 0,
@@ -231,7 +266,22 @@ export async function createAgent(data: {
     const cookieStore = await cookies();
     let orgId = cookieStore.get("active_org_id")?.value;
 
-    // Fallback to personal org if no cookie
+    // Validate membership if orgId from cookie is present
+    if (orgId) {
+      const { data: membership } = await supabase
+        .from("organization_members" as any)
+        .select("organization_id")
+        .eq("organization_id", orgId)
+        .eq("user_id", user.id)
+        .maybeSingle(); // Use maybeSingle to avoid error if not found
+
+      if (!membership) {
+        logger.warn("Active org cookie invalid or user not member, falling back", { orgId });
+        orgId = undefined; // Invalidate so we fall back to personal org
+      }
+    }
+
+    // Fallback to personal org if no cookie or validation failed
     if (!orgId) {
       const { ensurePersonalOrganization } = await import("./organization");
       orgId = (await ensurePersonalOrganization()) || undefined;
@@ -563,13 +613,28 @@ export async function getTrafficData() {
     });
   }
 
-  // Fetch analytics events for last 7 days
+  // Get active org
+  const orgId = await getActiveOrganizationId(supabase, user.id);
+  if (!orgId) return [];
+
+  // Get agents for this org
+  const { data: agents } = await supabase
+    .from("agents")
+    .select("id")
+    .eq("organization_id", orgId);
+
+  const agentIds = agents?.map(a => a.id) || [];
+
+  if (agentIds.length === 0) return [];
+
+  // Fetch analytics events for last 7 days for these agents
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
   const { data, error } = await supabase
     .from("analytics_events")
     .select("created_at")
+    .in("agent_id", agentIds)
     .gte("created_at", sevenDaysAgo.toISOString());
 
   if (error || !data) {
@@ -708,11 +773,24 @@ export async function getRecentActivity() {
       ];
     }
 
-    // Fetch recent analytics events
+    const orgId = await getActiveOrganizationId(supabase, user.id);
+    if (!orgId) return [];
+
+    // Get agents for this org to filter events
+    const { data: orgAgents } = await supabase
+      .from("agents")
+      .select("id")
+      .eq("organization_id", orgId);
+
+    const orgAgentIds = orgAgents?.map(a => a.id) || [];
+
+    if (orgAgentIds.length === 0) return [];
+
+    // Fetch recent analytics events for these agents
     const { data, error } = await supabase
       .from("analytics_events")
       .select("id, event_type, agent_id, created_at, metadata")
-      .eq("user_id", user.id)
+      .in("agent_id", orgAgentIds)
       .order("created_at", { ascending: false })
       .limit(10);
 

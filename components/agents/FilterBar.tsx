@@ -3,13 +3,12 @@
 import { Search, ChevronDown, Filter } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-    DropdownMenuCheckboxItem,
-    DropdownMenuSeparator
-} from "@/components/ui/dropdown-menu";
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 interface FilterBarProps {
     onSearchChange?: (value: string) => void;
@@ -41,91 +40,42 @@ export function FilterBar({
 
             {/* Filters */}
             <div className="flex items-center gap-3 w-full md:w-auto">
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="outline"
-                            className="h-10 px-4 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide gap-2 rounded-lg transition-colors"
-                        >
+                <Select
+                    value={statusFilter || "all"}
+                    onValueChange={(val) => onStatusChange?.(val === "all" ? "" : val)}
+                >
+                    <SelectTrigger className="h-10 w-[140px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors">
+                        <div className="flex items-center gap-2">
                             <Filter className="h-3.5 w-3.5" />
-                            {statusFilter || "Status"}
-                            <ChevronDown className="h-3 w-3 opacity-50" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-[180px]">
-                        <DropdownMenuCheckboxItem
-                            checked={statusFilter === undefined}
-                            onCheckedChange={() => onStatusChange?.("")}
-                        >
-                            All Statuses
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuCheckboxItem
-                            checked={statusFilter === "Running"}
-                            onCheckedChange={() => onStatusChange?.("Running")}
-                        >
-                            Running
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={statusFilter === "Paused"}
-                            onCheckedChange={() => onStatusChange?.("Paused")}
-                        >
-                            Paused
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={statusFilter === "Draft"}
-                            onCheckedChange={() => onStatusChange?.("Draft")}
-                        >
-                            Draft
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={statusFilter === "Archived"}
-                            onCheckedChange={() => onStatusChange?.("Archived")}
-                        >
-                            Archived
-                        </DropdownMenuCheckboxItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                            <SelectValue placeholder="STATUS" />
+                        </div>
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                        <SelectItem value="all">All Statuses</SelectItem>
+                        <SelectItem value="Running">Running</SelectItem>
+                        <SelectItem value="Paused">Paused</SelectItem>
+                        <SelectItem value="Draft">Draft</SelectItem>
+                        <SelectItem value="Archived">Archived</SelectItem>
+                    </SelectContent>
+                </Select>
 
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="outline"
-                            className="h-10 px-4 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide gap-2 rounded-lg transition-colors"
-                        >
+                <Select
+                    value={typeFilter || "all"}
+                    onValueChange={(val) => onTypeChange?.(val === "all" ? "" : val)}
+                >
+                    <SelectTrigger className="h-10 w-[140px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors">
+                        <div className="flex items-center gap-2">
                             <Filter className="h-3.5 w-3.5" />
-                            {typeFilter || "Type"}
-                            <ChevronDown className="h-3 w-3 opacity-50" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-[180px]">
-                        <DropdownMenuCheckboxItem
-                            checked={typeFilter === undefined}
-                            onCheckedChange={() => onTypeChange?.("")}
-                        >
-                            All Types
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuCheckboxItem
-                            checked={typeFilter === "support"}
-                            onCheckedChange={() => onTypeChange?.("support")}
-                        >
-                            Support
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={typeFilter === "sales"}
-                            onCheckedChange={() => onTypeChange?.("sales")}
-                        >
-                            Sales
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={typeFilter === "assistant"}
-                            onCheckedChange={() => onTypeChange?.("assistant")}
-                        >
-                            Assistant
-                        </DropdownMenuCheckboxItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                            <SelectValue placeholder="TYPE" />
+                        </div>
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                        <SelectItem value="all">All Types</SelectItem>
+                        <SelectItem value="support">Support</SelectItem>
+                        <SelectItem value="sales">Sales</SelectItem>
+                        <SelectItem value="assistant">Assistant</SelectItem>
+                    </SelectContent>
+                </Select>
             </div>
         </div>
     );

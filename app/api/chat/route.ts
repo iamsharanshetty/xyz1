@@ -13,8 +13,18 @@ export const maxDuration = 30;
 import { createClient } from '@/lib/supabase/server';
 
 export async function POST(req: Request) {
+    // ⚠️ DEPRECATION NOTICE
+    // This endpoint is deprecated and will be removed in a future version.
+    // Please migrate to /api/v2/chat which provides:
+    // - Better error handling
+    // - Lead detection and CRM integration
+    // - Rate limiting
+    // - Improved security
+    // - Analytics and monitoring
+    console.warn("⚠️ DEPRECATED: /api/chat is deprecated. Please use /api/v2/chat instead.");
+
     try {
-        if (!process.env.OPENAI_API_KEY && !process.env.ALENTA_OPENAI_KEY) {
+        if (!process.env.OPENAI_API_KEY) {
             console.error("Missing OpenAI API Key");
             return new Response("OpenAI API Key is missing on the server.", { status: 401 });
         }

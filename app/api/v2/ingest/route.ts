@@ -64,6 +64,24 @@ export async function POST(request: NextRequest) {
           updatedAt: new Date(),
         };
 
+        // Create progress record in database BEFORE starting the job
+        try {
+          await supabase
+            .from('scraping_progress')
+            .insert({
+              job_id: mockId,
+              website_url: url,
+              user_id: user?.id,
+              total_pages: maxPages || 50,
+              pages_scraped: 0,
+              pages_processed: 0,
+              status: 'pending',
+            });
+          logger.info("Progress record created", { jobId: mockId });
+        } catch (progressError) {
+          logger.warn("Failed to create progress record", { error: progressError });
+        }
+
         // Run async
         (async () => {
           try {
@@ -74,7 +92,7 @@ export async function POST(request: NextRequest) {
               useBrowser,
               forceRefresh,
               userId: user?.id,
-            }, {} as any);
+            }, { ctx: { run: { id: mockId } } } as any);
 
             logger.info("Direct execution completed.");
             globalStore[mockId] = {

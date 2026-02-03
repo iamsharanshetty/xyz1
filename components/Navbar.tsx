@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { Menu, X, Sparkles } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
@@ -13,7 +14,7 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { createClient } from "@/lib/supabase/client"
 import { UserNav } from "@/components/dashboard/UserNav"
 
-export function Navbar() {
+export function Navbar({ forceScrolled }: { forceScrolled?: boolean }) {
     const [isMenuOpen, setIsMenuOpen] = React.useState(false)
     const [scrolled, setScrolled] = React.useState(false)
     const [user, setUser] = React.useState<any>(null)
@@ -61,7 +62,7 @@ export function Navbar() {
             <motion.header
                 className={cn(
                     "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
-                    scrolled ? "py-4" : "py-6"
+                    (scrolled || forceScrolled) ? "py-4" : "py-6"
                 )}
                 initial={{ y: -100 }}
                 animate={{ y: 0 }}
@@ -70,65 +71,78 @@ export function Navbar() {
                 <div className="container mx-auto px-4">
                     <nav className={cn(
                         "rounded-full border transition-all duration-300 flex items-center justify-between px-6 py-3",
-                        scrolled
-                            ? "bg-background/80 backdrop-blur-md border-border shadow-sm support-[backdrop-filter]:bg-background/60"
+                        (scrolled || forceScrolled)
+                            ? "glass border-white/20 shadow-md"
                             : "bg-transparent border-transparent"
                     )}>
                         {/* Logo */}
                         <Link href="/" className="flex items-center gap-2 group">
-                            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-violet-600 flex items-center justify-center text-white font-bold text-lg shadow-lg group-hover:shadow-blue-500/25 transition-all duration-300">
-                                A
+                            <div className="relative h-8 w-32 transition-all duration-300">
+                                <Image
+                                    src="/logo-black.png"
+                                    alt="Alenta AI"
+                                    fill
+                                    className="object-contain dark:hidden"
+                                    priority
+                                />
+                                <Image
+                                    src="/logo-white.png"
+                                    alt="Alenta AI"
+                                    fill
+                                    className="object-contain hidden dark:block"
+                                    priority
+                                />
                             </div>
-                            <span className="font-bold text-lg tracking-tight select-none">Alenta AI</span>
                         </Link>
 
-                        {/* Desktop Nav */}
+                        {/* Desktop Nav & Actions */}
                         <div className="hidden md:flex items-center gap-8">
-                            {['Features', 'Pricing', 'About'].map((item) => (
-                                <Link
-                                    key={item}
-                                    href={`/${item.toLowerCase()}`}
-                                    className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors relative group"
-                                >
-                                    {item}
-                                    <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-foreground transition-all duration-300 group-hover:w-full opacity-0 group-hover:opacity-100" />
-                                </Link>
-                            ))}
-                        </div>
-
-                        {/* Actions */}
-                        <div className="hidden md:flex items-center gap-4">
-                            <ThemeToggle />
-                            <div className="w-px h-4 bg-border" />
-                            {loading ? (
-                                <div className="h-9 w-20 bg-slate-100 dark:bg-slate-800 animate-pulse rounded-md" />
-                            ) : user ? (
-                                <div className="flex items-center gap-4">
-                                    <Link href="/dashboard">
-                                        <NeonButton variant="ghost" size="sm" className="font-medium">
-                                            Dashboard
-                                        </NeonButton>
-                                    </Link>
-                                    <UserNav user={user} />
-                                </div>
-                            ) : (
-                                <>
-                                    <Link href="/login">
-                                        <NeonButton variant="ghost" size="sm" className="font-medium">
-                                            Log in
-                                        </NeonButton>
-                                    </Link>
-                                    <NeonButton
-                                        onClick={handleCreateAgent}
-                                        variant="solid"
-                                        size="sm"
-                                        className="rounded-full px-6 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-2"
+                            <div className="flex items-center gap-8">
+                                {['Pricing', 'Blog'].map((item) => (
+                                    <Link
+                                        key={item}
+                                        href={`/${item.toLowerCase()}`}
+                                        className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors relative group"
                                     >
-                                        <Sparkles className="h-4 w-4" />
-                                        Create your agent
-                                    </NeonButton>
-                                </>
-                            )}
+                                        {item}
+                                        <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-foreground transition-all duration-300 group-hover:w-full opacity-0 group-hover:opacity-100" />
+                                    </Link>
+                                ))}
+                            </div>
+
+                            <div className="flex items-center gap-4">
+                                <ThemeToggle />
+                                <div className="w-px h-4 bg-border" />
+                                {loading ? (
+                                    <div className="h-9 w-20 bg-slate-100 dark:bg-slate-800 animate-pulse rounded-md" />
+                                ) : user ? (
+                                    <div className="flex items-center gap-4">
+                                        <Link href="/dashboard">
+                                            <NeonButton variant="ghost" size="sm" className="font-medium">
+                                                Dashboard
+                                            </NeonButton>
+                                        </Link>
+                                        <UserNav user={user} />
+                                    </div>
+                                ) : (
+                                    <>
+                                        <Link href="/login">
+                                            <NeonButton variant="ghost" size="sm" className="font-medium">
+                                                Log in
+                                            </NeonButton>
+                                        </Link>
+                                        <NeonButton
+                                            onClick={handleCreateAgent}
+                                            variant="solid"
+                                            size="sm"
+                                            className="rounded-full px-6 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-2"
+                                        >
+                                            <Sparkles className="h-4 w-4" />
+                                            Create your agent
+                                        </NeonButton>
+                                    </>
+                                )}
+                            </div>
                         </div>
 
                         {/* Mobile Toggle */}
@@ -152,7 +166,7 @@ export function Navbar() {
                         className="fixed inset-0 z-40 bg-background pt-24 px-4 md:hidden"
                     >
                         <nav className="flex flex-col gap-4 text-lg font-medium">
-                            {['Features', 'Pricing', 'About'].map((item) => (
+                            {['Pricing', 'Blog'].map((item) => (
                                 <Link
                                     key={item}
                                     href={`/${item.toLowerCase()}`}

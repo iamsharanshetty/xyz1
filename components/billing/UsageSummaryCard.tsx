@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import Link from "next/link";
 
 interface UsageStats {
@@ -15,9 +15,11 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
     if (!usage) {
         // Skeleton state
         return (
-            <Card className="rounded-xl border border-slate-100 shadow-sm bg-white h-full dark:bg-slate-900 dark:border-slate-800">
-                <CardContent className="p-6 space-y-6">
+            <Card className="h-full">
+                <CardHeader>
                     <div className="h-4 w-32 bg-slate-100 rounded animate-pulse" />
+                </CardHeader>
+                <CardContent className="space-y-6">
                     <div className="space-y-2">
                         <div className="flex justify-between"><div className="h-3 w-20 bg-slate-100 rounded" /><div className="h-3 w-10 bg-slate-100 rounded" /></div>
                         <div className="h-2 w-full bg-slate-100 rounded" />
@@ -34,16 +36,17 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
     const conversationsPercent = isPro ? 5 : Math.min(100, (conversationsCount / planLimit.conversations) * 100);
 
     return (
-        <Card className="rounded-xl border border-slate-100 shadow-sm bg-white h-full dark:bg-slate-900 dark:border-slate-800">
-            <CardContent className="p-6">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-6">Usage Summary</h3>
-
+        <Card className="h-full">
+            <CardHeader>
+                <CardTitle className="text-sm font-medium">Usage Summary</CardTitle>
+            </CardHeader>
+            <CardContent>
                 <div className="space-y-6">
                     {/* Agents Used */}
                     <div className="space-y-2">
                         <div className="flex justify-between text-xs font-bold">
                             <span className="text-slate-900 dark:text-slate-200">Agents Used</span>
-                            <span className="text-slate-500 dark:text-slate-400">
+                            <span className="text-muted-foreground">
                                 {agentsCount} / {isPro ? '∞' : planLimit.agents}
                             </span>
                         </div>
@@ -59,7 +62,7 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
                     <div className="space-y-2">
                         <div className="flex justify-between text-xs font-bold">
                             <span className="text-slate-900 dark:text-slate-200">Total Events</span>
-                            <span className="text-slate-500 dark:text-slate-400">
+                            <span className="text-muted-foreground">
                                 {conversationsCount} / {isPro ? '∞' : planLimit.conversations}
                             </span>
                         </div>

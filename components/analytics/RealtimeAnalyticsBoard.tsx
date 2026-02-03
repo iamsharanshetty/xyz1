@@ -4,16 +4,16 @@ import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MetricCard } from "@/components/analytics/MetricCard";
 import { AnalyticsChart } from "@/components/analytics/AnalyticsChart";
-import { AgentSummaryCard } from "@/components/analytics/AgentSummaryCard";
-import { AgentInsightsCard } from "@/components/analytics/AgentInsightsCard";
+import { LiveActivityChart } from "@/components/analytics/LiveActivityChart";
 import { Button } from "@/components/ui/Button";
 import { ChevronDown, Calendar, Users } from "lucide-react";
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 interface AnalyticsEvent {
     id: string;
@@ -200,39 +200,40 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
                 </div>
                 <div className="flex items-center gap-3">
                     {/* Time Range Filter */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="h-9 gap-2 text-xs font-semibold border-border/50 bg-card hover:bg-secondary transition-all">
+                    {/* Time Range Filter */}
+                    <Select value={timeRange} onValueChange={(val: "7d" | "30d" | "90d") => setTimeRange(val)}>
+                        <SelectTrigger className="h-9 w-[160px] text-xs font-semibold border-border/50 bg-card hover:bg-secondary/80 transition-all">
+                            <div className="flex items-center gap-2">
                                 <Calendar className="h-3.5 w-3.5 opacity-70" />
-                                {timeRange === '7d' ? 'Last 7 Days' : timeRange === '30d' ? 'Last 30 Days' : 'Last 90 Days'}
-                                <ChevronDown className="h-3 w-3 opacity-50" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setTimeRange("7d")}>Last 7 Days</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setTimeRange("30d")}>Last 30 Days</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setTimeRange("90d")}>Last 90 Days</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                <SelectValue />
+                            </div>
+                        </SelectTrigger>
+                        <SelectContent align="end">
+                            <SelectItem value="7d">Last 7 Days</SelectItem>
+                            <SelectItem value="30d">Last 30 Days</SelectItem>
+                            <SelectItem value="90d">Last 90 Days</SelectItem>
+                        </SelectContent>
+                    </Select>
 
                     {/* Agent Filter */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="h-9 gap-2 text-xs font-semibold border-border/50 bg-card hover:bg-secondary transition-all uppercase tracking-wide">
+                    <Select value={selectedAgentId} onValueChange={setSelectedAgentId}>
+                        <SelectTrigger className="h-9 w-[180px] text-xs font-semibold border-border/50 bg-card hover:bg-secondary/80 transition-all uppercase tracking-wide">
+                            <div className="flex items-center gap-2 truncate">
                                 <Users className="h-3.5 w-3.5 opacity-70" />
-                                {selectedAgentName}
-                                <ChevronDown className="h-3 w-3 opacity-50" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setSelectedAgentId("all")}>All Agents</DropdownMenuItem>
+                                <span className="truncate">
+                                    <SelectValue />
+                                </span>
+                            </div>
+                        </SelectTrigger>
+                        <SelectContent align="end">
+                            <SelectItem value="all">All Agents</SelectItem>
                             {agents.map(agent => (
-                                <DropdownMenuItem key={agent.id} onClick={() => setSelectedAgentId(agent.id)}>
+                                <SelectItem key={agent.id} value={agent.id}>
                                     {agent.name}
-                                </DropdownMenuItem>
+                                </SelectItem>
                             ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                        </SelectContent>
+                    </Select>
                 </div>
             </div>
 
@@ -274,10 +275,9 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
                 />
             </div>
 
-            {/* Bottom Detail Cards */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <AgentSummaryCard agentStats={agentStats} totalEvents={totalEvents} />
-                <AgentInsightsCard insights={analyticsData?.topicInsights} />
+            {/* Bottom: Live Activity Monitor (Replaces Performance/Insights) */}
+            <div className="w-full">
+                <LiveActivityChart events={filteredEvents} />
             </div>
         </div>
     );

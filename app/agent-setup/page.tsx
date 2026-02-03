@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { validateUrl } from "@/lib/validation";
 // ✅ FIXED: Import from agents.ts instead of agent.ts
 import { createAgent } from "@/lib/actions/agents";
+import { ScrapingProgressLoader } from "@/components/agents/ScrapingProgressLoader";
 
 // Progress steps that match the backend job
 const PROGRESS_STEPS = [
@@ -46,6 +47,8 @@ export default function AgentSetupPage() {
   const [analysisResult, setAnalysisResult] = useState<any>(null);
   const [generatedAgentId, setGeneratedAgentId] = useState<string | null>(null);
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [earlyRedirectThreshold] = useState(1); // Redirect after 1 page
+  const [hasRedirected, setHasRedirected] = useState(false);
 
   // Cleanup polling on unmount
   useEffect(() => {
@@ -145,6 +148,167 @@ export default function AgentSetupPage() {
   };
 
   /**
+   * Poll scraping progress for early redirect
+   */
+  const pollScrapingProgress = async (jobId: string) => {
+    const maxAttempts = 60;
+    let attempts = 0;
+
+    const poll = async () => {
+      try {
+        attempts++;
+
+        const response = await fetch(`/api/v2/scraping/progress/${jobId}`);
+        const result = await response.json();
+
+        if (!response.ok) {
+          // Progress endpoint might not be ready yet, continue polling
+          if (attempts >= maxAttempts) {
+            throw new Error("Timeout waiting for scraping to start");
+          }
+          return;
+        }
+
+        if (result.success && result.data) {
+          const { pagesScraped, status } = result.data;
+
+          console.log(`📊 Progress: ${pagesScraped} pages scraped, status: ${status}`);
+
+          // Update progress UI
+          if (pagesScraped > 0) {
+            const stepIndex = Math.min(
+              Math.floor((pagesScraped / earlyRedirectThreshold) * PROGRESS_STEPS.length),
+              PROGRESS_STEPS.length - 1
+            );
+            setProgressIndex(stepIndex);
+          }
+
+          // Early redirect after threshold pages - create agent and redirect
+          if (pagesScraped >= earlyRedirectThreshold && !hasRedirected && persona) {
+            console.log(`✅ Reached ${earlyRedirectThreshold} pages, creating agent and redirecting...`);
+
+            if (pollingIntervalRef.current) {
+              clearInterval(pollingIntervalRef.current);
+              pollingIntervalRef.current = null;
+            }
+
+            setHasRedirected(true);
+
+            try {
+              // Create agent immediately
+              const hostname = new URL(url).hostname.replace("www.", "");
+              const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"}`;
+
+              const agentResult = await createAgent({
+                name: agentName,
+                websiteUrl: url,
+                role: persona as "sales" | "support",
+                settings: {
+                  name: agentName,
+                  url: url,
+                  role: persona as "sales" | "support",
+                  summary: `AI agent for ${hostname}`,
+                  persona:
+                    persona === "sales"
+                      ? "Helpful sales representative focused on understanding customer needs"
+                      : "Patient and knowledgeable support specialist",
+                },
+              });
+
+              if (!agentResult.success || !agentResult.agentId) {
+                throw new Error(agentResult.error || "Failed to create agent");
+              }
+
+              console.log("✅ Agent created:", agentResult.agentId);
+
+              // Redirect to agent page with jobId to show progress
+              router.push(`/dashboard/agent/${agentResult.agentId}?jobId=${jobId}`);
+            } catch (error) {
+              console.error("❌ Error creating agent:", error);
+              const errorMessage = error instanceof Error ? error.message : "Failed to create agent";
+              setError(errorMessage);
+              setLoading(false);
+              setStep(1);
+            }
+            return;
+          }
+
+          // If completed before threshold, also create agent and redirect
+          if (status === 'completed' && !hasRedirected && persona) {
+            console.log("✅ Scraping completed");
+
+            if (pollingIntervalRef.current) {
+              clearInterval(pollingIntervalRef.current);
+              pollingIntervalRef.current = null;
+            }
+
+            setHasRedirected(true);
+
+            try {
+              // Create agent
+              const hostname = new URL(url).hostname.replace("www.", "");
+              const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"}`;
+
+              const agentResult = await createAgent({
+                name: agentName,
+                websiteUrl: url,
+                role: persona as "sales" | "support",
+                settings: {
+                  name: agentName,
+                  url: url,
+                  role: persona as "sales" | "support",
+                  summary: `AI agent for ${hostname}`,
+                  persona:
+                    persona === "sales"
+                      ? "Helpful sales representative focused on understanding customer needs"
+                      : "Patient and knowledgeable support specialist",
+                },
+              });
+
+              if (!agentResult.success || !agentResult.agentId) {
+                throw new Error(agentResult.error || "Failed to create agent");
+              }
+
+              console.log("✅ Agent created:", agentResult.agentId);
+
+              // Redirect to agent page (no jobId since it's already complete)
+              router.push(`/dashboard/agent/${agentResult.agentId}`);
+            } catch (error) {
+              console.error("❌ Error creating agent:", error);
+              const errorMessage = error instanceof Error ? error.message : "Failed to create agent";
+              setError(errorMessage);
+              setLoading(false);
+              setStep(1);
+            }
+            return;
+          }
+
+          if (status === 'failed') {
+            throw new Error(result.data.error || "Scraping failed");
+          }
+        }
+      } catch (error) {
+        console.error("❌ Progress polling error:", error);
+
+        if (pollingIntervalRef.current) {
+          clearInterval(pollingIntervalRef.current);
+          pollingIntervalRef.current = null;
+        }
+
+        const errorMessage =
+          error instanceof Error ? error.message : "Failed to check scraping progress";
+        setError(errorMessage);
+        setLoading(false);
+        setStep(1);
+      }
+    };
+
+    // Start polling immediately
+    poll();
+    pollingIntervalRef.current = setInterval(poll, 2000); // Poll every 2 seconds
+  };
+
+  /**
    * Step 1: Submit URL and start ingestion
    */
   const handleUrlSubmit = async () => {
@@ -156,15 +320,16 @@ export default function AgentSetupPage() {
 
     setError("");
     setLoading(true);
+    setHasRedirected(false);
 
     try {
       console.log("🚀 Starting website analysis:", url);
 
       // Start showing progress
-      setStep(1.5); // Intermediate step to show progress UI
+      setStep(2.5); // Intermediate step to show progress UI
       setProgressIndex(0);
 
-      // Call the ingestion API
+      // Call the ingestion API with early redirect enabled
       const response = await fetch("/api/v2/ingest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -173,6 +338,8 @@ export default function AgentSetupPage() {
           useBrowser: true,
           forceRefresh: true,
           maxPages: 50,
+          earlyRedirect: true,
+          earlyRedirectThreshold: earlyRedirectThreshold,
         }),
       });
 
@@ -192,8 +359,8 @@ export default function AgentSetupPage() {
       console.log("✅ Job created:", jobId);
       setCurrentJobId(jobId);
 
-      // Start polling for job status
-      await pollJobStatus(jobId);
+      // Start polling for scraping progress (early redirect)
+      await pollScrapingProgress(jobId);
     } catch (err) {
       console.error("❌ Error starting analysis:", err);
       const errorMessage =
@@ -289,8 +456,8 @@ export default function AgentSetupPage() {
             <div key={s} className="flex items-center gap-2">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm transition-colors ${step >= s
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-200 text-slate-500"
+                  ? "bg-blue-600 text-white"
+                  : "bg-slate-200 text-slate-500"
                   }`}
               >
                 {step > s ? <CheckCircle2 className="w-5 h-5" /> : s}
@@ -306,7 +473,7 @@ export default function AgentSetupPage() {
         </div>
 
         <AnimatePresence mode="wait">
-          {/* STEP 1: Website URL */}
+          {/* STEP 1: Persona Selection */}
           {step === 1 && (
             <motion.div
               key="step1"
@@ -317,11 +484,84 @@ export default function AgentSetupPage() {
               <Card className="border-0 shadow-xl">
                 <CardHeader className="text-center">
                   <CardTitle className="text-2xl">
-                    Let's train your AI Agent
+                    Choose your Agent's Persona
                   </CardTitle>
                   <CardDescription>
-                    Enter your website URL. We'll analyze your content to build
-                    your custom knowledge base.
+                    How should your AI representative interact with visitors?
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div
+                    onClick={() => handlePersonaSelect("support")}
+                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${persona === "support"
+                      ? "border-blue-600 bg-blue-50 dark:bg-blue-900/20"
+                      : "border-slate-100 dark:border-slate-800"
+                      }`}
+                  >
+                    <div className="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center mb-4">
+                      <MessageSquare className="w-6 h-6" />
+                    </div>
+                    <h3 className="font-bold text-lg mb-2">Support Hero</h3>
+                    <p className="text-slate-500 text-sm">
+                      Focuses on answering FAQs, troubleshooting, and providing
+                      helpful information.
+                    </p>
+                  </div>
+
+                  <div
+                    onClick={() => handlePersonaSelect("sales")}
+                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${persona === "sales"
+                      ? "border-blue-600 bg-blue-50 dark:bg-blue-900/20"
+                      : "border-slate-100 dark:border-slate-800"
+                      }`}
+                  >
+                    <div className="w-12 h-12 bg-purple-100 text-purple-600 rounded-lg flex items-center justify-center mb-4">
+                      <Layout className="w-6 h-6" />
+                    </div>
+                    <h3 className="font-bold text-lg mb-2">Sales Expert</h3>
+                    <p className="text-slate-500 text-sm">
+                      Focuses on value proposition, handling objections, and
+                      driving conversions.
+                    </p>
+                  </div>
+                </CardContent>
+                {error && (
+                  <div className="px-6 pb-4">
+                    <div className="flex items-center text-sm text-red-500 p-3 bg-red-50 dark:bg-red-950/20 rounded-md">
+                      <AlertCircle className="h-4 w-4 mr-2" />
+                      {error}
+                    </div>
+                  </div>
+                )}
+                <CardFooter className="flex justify-end">
+                  <Button
+                    size="lg"
+                    onClick={() => setStep(2)}
+                    disabled={!persona}
+                  >
+                    Next
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                </CardFooter>
+              </Card>
+            </motion.div>
+          )}
+
+          {/* STEP 2: Website URL */}
+          {step === 2 && (
+            <motion.div
+              key="step2"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+            >
+              <Card className="border-0 shadow-xl">
+                <CardHeader className="text-center">
+                  <CardTitle className="text-2xl">
+                    Enter Your Website URL
+                  </CardTitle>
+                  <CardDescription>
+                    We'll analyze your content to build your custom knowledge base.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -347,145 +587,6 @@ export default function AgentSetupPage() {
                     </p>
                   </div>
                 </CardContent>
-                <CardFooter className="flex justify-end">
-                  <Button
-                    size="lg"
-                    onClick={handleUrlSubmit}
-                    disabled={loading || !url}
-                  >
-                    {loading ? (
-                      <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                    ) : null}
-                    Analyze Website
-                  </Button>
-                </CardFooter>
-              </Card>
-            </motion.div>
-          )}
-
-          {/* STEP 1.5: Progress */}
-          {step === 1.5 && (
-            <motion.div
-              key="step1.5"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              <Card className="border-0 shadow-xl">
-                <CardHeader className="text-center">
-                  <CardTitle className="text-2xl">
-                    Building your agent...
-                  </CardTitle>
-                  <CardDescription>Analyzing {url}</CardDescription>
-                  {currentJobId && (
-                    <p className="text-xs text-muted-foreground font-mono mt-2">
-                      Job ID: {currentJobId}
-                    </p>
-                  )}
-                </CardHeader>
-                <CardContent className="space-y-4 py-8">
-                  {PROGRESS_STEPS.map((text, index) => (
-                    <div key={index} className="flex items-center space-x-3">
-                      {index < progressIndex ? (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-white">
-                          <CheckCircle2 className="h-4 w-4" />
-                        </div>
-                      ) : index === progressIndex ? (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-blue-600">
-                          <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-                        </div>
-                      ) : (
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-300">
-                          <span className="text-xs text-slate-400">
-                            {index + 1}
-                          </span>
-                        </div>
-                      )}
-                      <span
-                        className={`text-sm ${index === progressIndex
-                            ? "font-medium text-foreground"
-                            : index < progressIndex
-                              ? "text-muted-foreground"
-                              : "text-muted-foreground/50"
-                          }`}
-                      >
-                        {text}
-                      </span>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
-
-          {/* STEP 2: Persona */}
-          {step === 2 && (
-            <motion.div
-              key="step2"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-            >
-              <Card className="border-0 shadow-xl">
-                <CardHeader className="text-center">
-                  <CardTitle className="text-2xl">
-                    Choose your Agent's Persona
-                  </CardTitle>
-                  <CardDescription>
-                    How should your AI representative interact with visitors?
-                  </CardDescription>
-                  {analysisResult && (
-                    <div className="mt-4 text-sm text-muted-foreground">
-                      Analyzed{" "}
-                      {analysisResult.pagesProcessed ||
-                        analysisResult.pagesScraped}{" "}
-                      pages successfully
-                    </div>
-                  )}
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div
-                    onClick={() => handlePersonaSelect("support")}
-                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${persona === "support"
-                        ? "border-blue-600 bg-blue-50 dark:bg-blue-900/20"
-                        : "border-slate-100 dark:border-slate-800"
-                      }`}
-                  >
-                    <div className="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center mb-4">
-                      <MessageSquare className="w-6 h-6" />
-                    </div>
-                    <h3 className="font-bold text-lg mb-2">Support Hero</h3>
-                    <p className="text-slate-500 text-sm">
-                      Focuses on answering FAQs, troubleshooting, and providing
-                      helpful information.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => handlePersonaSelect("sales")}
-                    className={`cursor-pointer border-2 rounded-xl p-6 hover:border-blue-500 transition-all ${persona === "sales"
-                        ? "border-blue-600 bg-blue-50 dark:bg-blue-900/20"
-                        : "border-slate-100 dark:border-slate-800"
-                      }`}
-                  >
-                    <div className="w-12 h-12 bg-purple-100 text-purple-600 rounded-lg flex items-center justify-center mb-4">
-                      <Layout className="w-6 h-6" />
-                    </div>
-                    <h3 className="font-bold text-lg mb-2">Sales Expert</h3>
-                    <p className="text-slate-500 text-sm">
-                      Focuses on value proposition, handling objections, and
-                      driving conversions.
-                    </p>
-                  </div>
-                </CardContent>
-                {error && (
-                  <div className="px-6 pb-4">
-                    <div className="flex items-center text-sm text-red-500 p-3 bg-red-50 dark:bg-red-950/20 rounded-md">
-                      <AlertCircle className="h-4 w-4 mr-2" />
-                      {error}
-                    </div>
-                  </div>
-                )}
                 <CardFooter className="flex justify-between">
                   <Button
                     variant="ghost"
@@ -496,18 +597,38 @@ export default function AgentSetupPage() {
                   </Button>
                   <Button
                     size="lg"
-                    onClick={handlePersonaSubmit}
-                    disabled={loading || !persona}
+                    onClick={handleUrlSubmit}
+                    disabled={loading || !url}
                   >
                     {loading ? (
                       <Loader2 className="w-5 h-5 animate-spin mr-2" />
                     ) : null}
-                    Create Agent
+                    Start Training
                   </Button>
                 </CardFooter>
               </Card>
             </motion.div>
           )}
+
+          {/* STEP 2.5: Progress - Fancy Loader with Percentages */}
+          {step === 2.5 && currentJobId && (
+            <ScrapingProgressLoader
+              jobId={currentJobId}
+              onComplete={() => {
+                console.log("✅ Scraping completed via loader");
+                // This shouldn't happen as we redirect early
+                setLoading(false);
+              }}
+              onError={(error) => {
+                console.error("❌ Scraping failed:", error);
+                setError(error);
+                setLoading(false);
+                setStep(2);
+              }}
+            />
+          )}
+
+
 
           {/* STEP 3: Success */}
           {step === 3 && generatedAgentId && (

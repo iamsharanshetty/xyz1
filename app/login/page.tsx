@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Loader2, Mail, Github, Chrome, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Loader2, Mail, Chrome, ArrowRight, CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
@@ -115,7 +115,7 @@ function LoginContent() {
         }
     }
 
-    const handleOAuth = async (provider: 'google' | 'github') => {
+    const handleOAuth = async (provider: 'google') => {
         setLoading(true)
         setMessage(null)
         console.log(`Attempting OAuth login with ${provider}...`)
@@ -212,32 +212,18 @@ function LoginContent() {
                     </div>
 
                     <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    console.log('GitHub button clicked');
-                                    handleOAuth('github');
-                                }}
-                                disabled={loading}
-                                className="flex items-center justify-center h-11 bg-card hover:bg-secondary border border-border/50 rounded-md transition-colors"
-                            >
-                                <Github className="mr-2 h-4 w-4" />
-                                Github
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    console.log('Google button clicked');
-                                    handleOAuth('google');
-                                }}
-                                disabled={loading}
-                                className="flex items-center justify-center h-11 bg-card hover:bg-secondary border border-border/50 rounded-md transition-colors"
-                            >
-                                <Chrome className="mr-2 h-4 w-4" />
-                                Google
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                console.log('Google button clicked');
+                                handleOAuth('google');
+                            }}
+                            disabled={loading}
+                            className="w-full flex items-center justify-center h-11 bg-card hover:bg-secondary border border-border/50 rounded-md transition-colors"
+                        >
+                            <Chrome className="mr-2 h-4 w-4" />
+                            Continue with Google
+                        </button>
 
                         <div className="relative">
                             <div className="absolute inset-0 flex items-center">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateSettings } from "@/lib/actions/settings";
@@ -41,12 +41,12 @@ export function DefaultAgentSettingsCard({ initialSettings }: DefaultAgentSettin
     };
 
     return (
-        <Card className="rounded-xl border border-slate-100 shadow-sm bg-white overflow-hidden dark:bg-slate-900 dark:border-slate-800">
-            <CardContent className="p-8">
-                <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Default Agent Setting</h3>
-                    {saving && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
-                </div>
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
+                <CardTitle className="text-base font-bold">Default Agent Setting</CardTitle>
+                {saving && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+            </CardHeader>
+            <CardContent>
 
                 {/* Toggle */}
                 <div className="flex items-center justify-between mb-8">

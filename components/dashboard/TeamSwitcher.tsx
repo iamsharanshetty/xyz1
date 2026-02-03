@@ -113,7 +113,7 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     <Button
                         variant="outline"
                         role="combobox"
-                        className="w-[200px] justify-between border-dashed bg-card/50"
+                        className="w-[200px] justify-between bg-card border-border/50 text-xs font-bold text-foreground hover:bg-secondary hover:text-foreground transition-all h-9"
                     >
                         <div className="flex items-center gap-2 truncate">
                             <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">

@@ -13,6 +13,16 @@ export interface BrowserScrapedPage {
   qualityScore: number;
 }
 
+export interface ScrapingProgress {
+  pagesScraped: number;
+  totalPages: number;
+  currentUrl: string;
+  percentage: number;
+  status: 'scraping' | 'processing' | 'completed' | 'failed';
+}
+
+export type ProgressCallback = (progress: ScrapingProgress) => void | Promise<void>;
+
 interface QueueItem {
   url: string;
   priority: number;
@@ -47,12 +57,18 @@ export class BrowserScraper {
   private contentParser: ContentParser;
   private minQualityScore: number = config.ingestion.minQualityScore;
   private browser: Browser | null = null;
+  private onProgress?: ProgressCallback;
 
-  constructor(baseUrl: string, maxPages: number = config.ingestion.maxPages) {
+  constructor(
+    baseUrl: string,
+    maxPages: number = config.ingestion.maxPages,
+    onProgress?: ProgressCallback
+  ) {
     this.baseUrl = this.normalizeUrl(baseUrl);
     this.maxPages = maxPages;
     this.baseHostname = new URL(this.baseUrl).hostname.toLowerCase().replace("www.", "");
     this.contentParser = new ContentParser();
+    this.onProgress = onProgress;
   }
 
   private normalizeUrl(url: string): string {
@@ -350,6 +366,26 @@ export class BrowserScraper {
   }
 
   /**
+   * Emit progress update to callback if provided
+   */
+  private async emitProgress(
+    pagesScraped: number,
+    currentUrl: string,
+    status: ScrapingProgress['status'] = 'scraping'
+  ): Promise<void> {
+    if (this.onProgress) {
+      const percentage = Math.round((pagesScraped / this.maxPages) * 100);
+      await this.onProgress({
+        pagesScraped,
+        totalPages: this.maxPages,
+        currentUrl,
+        percentage,
+        status,
+      });
+    }
+  }
+
+  /**
    * Scrape entire website using browser with priority queue
    */
   async scrapeWebsite(): Promise<BrowserScrapedPage[]> {
@@ -375,8 +411,11 @@ export class BrowserScraper {
           if (page) {
             if (page.qualityScore >= this.minQualityScore) {
               pages.push(page);
-              pages.push(page);
               logger.debug("Added page", { url, quality: page.qualityScore });
+
+              // Emit progress after each successful page scrape
+              await this.emitProgress(pages.length, url, 'scraping');
+
               for (const link of page.links) {
                 if (!inQueue.has(link) && !this.visited.has(link)) {
                   const priority = this.getUrlPriority(link);
@@ -403,9 +442,14 @@ export class BrowserScraper {
         skippedLowQuality,
       });
 
+      // Emit final completion progress
+      await this.emitProgress(pages.length, this.baseUrl, 'completed');
+
       return pages;
     } catch (error) {
       logger.error("Browser scraping failed", { error });
+      // Emit failure progress
+      await this.emitProgress(pages.length, this.baseUrl, 'failed');
       throw error;
     } finally {
       await this.closeBrowser();

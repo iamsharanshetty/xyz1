@@ -78,6 +78,7 @@ export interface Database {
                     settings: Json;
                     updated_at: string;
                     website_url: string;
+                    organization_id: string;
                     system_prompt: string | null;
                     metadata: Json | null;
                 };
@@ -85,6 +86,7 @@ export interface Database {
                     id?: string;
                     created_at?: string;
                     user_id: string;
+                    organization_id?: string;
                     name: string;
                     role: string;
                     status?: string;
@@ -98,6 +100,7 @@ export interface Database {
                     id?: string;
                     created_at?: string;
                     user_id?: string;
+                    organization_id?: string;
                     name?: string;
                     role?: string;
                     status?: string;
@@ -291,6 +294,68 @@ export interface Database {
                     created_at?: string;
                 };
                 Relationships: [];
+            };
+            // NEW: Scraping Progress Table
+            scraping_progress: {
+                Row: {
+                    id: string;
+                    job_id: string;
+                    website_url: string;
+                    agent_id: string | null;
+                    user_id: string | null;
+                    total_pages: number;
+                    pages_scraped: number;
+                    pages_processed: number;
+                    status: 'pending' | 'scraping' | 'processing' | 'completed' | 'failed';
+                    error_message: string | null;
+                    created_at: string;
+                    updated_at: string;
+                    completed_at: string | null;
+                };
+                Insert: {
+                    id?: string;
+                    job_id: string;
+                    website_url: string;
+                    agent_id?: string | null;
+                    user_id?: string | null;
+                    total_pages?: number;
+                    pages_scraped?: number;
+                    pages_processed?: number;
+                    status?: 'pending' | 'scraping' | 'processing' | 'completed' | 'failed';
+                    error_message?: string | null;
+                    created_at?: string;
+                    updated_at?: string;
+                    completed_at?: string | null;
+                };
+                Update: {
+                    id?: string;
+                    job_id?: string;
+                    website_url?: string;
+                    agent_id?: string | null;
+                    user_id?: string | null;
+                    total_pages?: number;
+                    pages_scraped?: number;
+                    pages_processed?: number;
+                    status?: 'pending' | 'scraping' | 'processing' | 'completed' | 'failed';
+                    error_message?: string | null;
+                    created_at?: string;
+                    updated_at?: string;
+                    completed_at?: string | null;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "scraping_progress_agent_id_fkey";
+                        columns: ["agent_id"];
+                        referencedRelation: "agents";
+                        referencedColumns: ["id"];
+                    },
+                    {
+                        foreignKeyName: "scraping_progress_user_id_fkey";
+                        columns: ["user_id"];
+                        referencedRelation: "profiles";
+                        referencedColumns: ["id"];
+                    }
+                ];
             };
         };
         Views: {

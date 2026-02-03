@@ -21,9 +21,7 @@ const serverEnvSchema = z.object({
 function validateServerEnv() {
   try {
     const result = serverEnvSchema.safeParse({
-      // Check both possible OpenAI key names
-      OPENAI_API_KEY:
-        process.env.ALENTA_OPENAI_KEY || process.env.OPENAI_API_KEY,
+      OPENAI_API_KEY: process.env.OPENAI_API_KEY,
       SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
       REDIS_URL: process.env.REDIS_URL,
     });
@@ -33,8 +31,8 @@ function validateServerEnv() {
       console.error(result.error.format());
       throw new Error(
         "🚨 Missing required server environment variables!\n" +
-          "Please check your .env.local file and make sure you have:\n" +
-          "- OPENAI_API_KEY or ALENTA_OPENAI_KEY"
+        "Please check your .env.local file and make sure you have:\n" +
+        "- OPENAI_API_KEY"
       );
     }
 
@@ -45,19 +43,34 @@ function validateServerEnv() {
   }
 }
 
-// Step 3: Load and validate environment variables when this file is imported
-const serverEnv = validateServerEnv();
+// Step 3: Lazy load and validate environment variables
+// Note: Validation happens on first access, not at module load time
+// This allows the build to succeed without environment variables
+let serverEnv: z.infer<typeof serverEnvSchema> | null = null;
 
-// Step 4: Export the server configuration
+function getServerEnv() {
+  if (!serverEnv) {
+    serverEnv = validateServerEnv();
+  }
+  return serverEnv;
+}
+
+// Step 4: Export the server configuration with lazy loading
 export const serverConfig = {
-  openai: {
-    apiKey: serverEnv.OPENAI_API_KEY,
+  get openai() {
+    return {
+      apiKey: getServerEnv().OPENAI_API_KEY,
+    };
   },
-  supabase: {
-    serviceRoleKey: serverEnv.SUPABASE_SERVICE_ROLE_KEY,
+  get supabase() {
+    return {
+      serviceRoleKey: getServerEnv().SUPABASE_SERVICE_ROLE_KEY,
+    };
   },
-  redis: {
-    url: serverEnv.REDIS_URL,
+  get redis() {
+    return {
+      url: getServerEnv().REDIS_URL,
+    };
   },
 } as const;
 
@@ -70,12 +83,13 @@ export function isServerSide(): boolean {
 if (typeof window !== "undefined") {
   throw new Error(
     "🚨 SECURITY ERROR: config.server.ts was imported in client-side code!\n" +
-      "This file contains secrets and should ONLY be imported in:\n" +
-      "- API routes (app/api/*/route.ts)\n" +
-      "- Server Actions (files with 'use server')\n" +
-      "- Server Components (no 'use client' directive)\n" +
-      "Please use 'lib/config.ts' instead for client-side code."
+    "This file contains secrets and should ONLY be imported in:\n" +
+    "- API routes (app/api/*/route.ts)\n" +
+    "- Server Actions (files with 'use server')\n" +
+    "- Server Components (no 'use client' directive)\n" +
+    "Please use 'lib/config.ts' instead for client-side code."
   );
 }
 
-console.log("✅ Server config loaded successfully");
+// Note: Validation now happens on first access, not at module load time
+// This allows the build to succeed without environment variables

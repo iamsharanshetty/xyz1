@@ -5,9 +5,19 @@ import OpenAI from "openai";
 import { createServiceClient } from "@/lib/supabase/service";
 import crypto from "crypto";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// Lazy initialization to avoid build-time errors
+let openaiClient: OpenAI | null = null;
+function getOpenAIClient(): OpenAI {
+  if (!openaiClient) {
+    if (!process.env.OPENAI_API_KEY) {
+      throw new Error("OPENAI_API_KEY environment variable is required");
+    }
+    openaiClient = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY,
+    });
+  }
+  return openaiClient;
+}
 
 // =====================================================
 // CONFIGURATION
@@ -196,7 +206,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
     const cleanText = text.replace(/\s+/g, " ").trim().slice(0, 8000);
     if (!cleanText) throw new Error("Empty text");
 
-    const response = await openai.embeddings.create({
+    const response = await getOpenAIClient().embeddings.create({
       model: EMBEDDING_CONFIG.model,
       input: cleanText,
       dimensions: EMBEDDING_CONFIG.dimensions,
@@ -413,7 +423,7 @@ export class EmbeddingService {
 
     try {
 
-      const response = await openai.embeddings.create({
+      const response = await getOpenAIClient().embeddings.create({
         model: EMBEDDING_CONFIG.model,
         input: text.slice(0, 8000),
         dimensions: EMBEDDING_CONFIG.dimensions,

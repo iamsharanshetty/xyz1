@@ -9,9 +9,10 @@ import { inviteMember } from "@/lib/actions/organization";
 interface InviteMemberModalProps {
     isOpen: boolean;
     onClose: () => void;
+    orgId?: string;
 }
 
-export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
+export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalProps) {
     const [email, setEmail] = useState("");
     const [role, setRole] = useState("member");
     const [isLoading, setIsLoading] = useState(false);
@@ -32,7 +33,7 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
                 throw new Error("Please enter a valid email address.");
             }
 
-            const result = await inviteMember(email, role as any);
+            const result = await inviteMember(email, role as any, orgId);
 
             if (!result.success) {
                 throw new Error(result.error || "Failed to send invitation.");
@@ -48,22 +49,26 @@ export function InviteMemberModal({ isOpen, onClose }: InviteMemberModalProps) {
                 // actually, let's just set a state to show it in the UI
                 setGeneratedLink((result as any).inviteLink);
                 // setIsCreateOpen(false); // Close the input form part? No, let's keep modal open
-                return;
+                setEmail(""); // Clear email input for a fresh form if modal stays open
+                return; // Exit early as we're showing the link UI
             }
 
             if ((result as any).warning) {
+                // Invite created, but email sending had a warning (e.g., test mode, or actual failure)
                 setStatus("error"); // Use error style to grab attention
                 setMessage("Invite created, BUT email failed: " + (result as any).warning);
+                setEmail(""); // Clear email input for a fresh form
             } else {
+                // Full success: invite created and email sent without warnings
                 setStatus("success");
                 setMessage(`Invitation sent to ${email}`);
+                setEmail(""); // Clear email input for a fresh form
 
-                // Clear form after success
+                // Optionally close modal after a short delay
                 setTimeout(() => {
-                    setEmail("");
                     onClose();
-                    setStatus("idle");
-                    setMessage("");
+                    setStatus("idle"); // Reset status for next open
+                    setMessage(""); // Reset message for next open
                 }, 2000); // Longer timeout to read message
             }
         } catch (error: any) {

@@ -1,6 +1,5 @@
 import { Navbar } from "@/components/Navbar"
 import { Pricing } from "@/components/marketing/Pricing"
-import { PricingAddons } from "@/components/marketing/PricingAddons"
 import { PricingFAQ } from "@/components/marketing/PricingFAQ"
 import Link from 'next/link'
 
@@ -10,7 +9,6 @@ export default function PricingPage() {
             <Navbar />
             <main className="flex-1">
                 <Pricing />
-                <PricingAddons />
                 <PricingFAQ />
 
                 {/* Final CTA Strip */}

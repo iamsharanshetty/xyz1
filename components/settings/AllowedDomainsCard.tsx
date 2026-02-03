@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { updateOrganizationSettings } from "@/lib/actions/settings";
@@ -67,39 +67,39 @@ export function AllowedDomainsCard({ initialDomains }: AllowedDomainsCardProps) 
     };
 
     return (
-        <Card className="rounded-xl border border-slate-100 shadow-sm bg-white overflow-hidden dark:bg-slate-900 dark:border-slate-800">
-            <CardContent className="p-8">
-                <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Allowed Domains</h3>
-                    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                        <DialogTrigger asChild>
-                            <Button variant="ghost" className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 p-0 h-auto">
-                                + Add Domain
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
+                <CardTitle className="text-base font-bold">Allowed Domains</CardTitle>
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="ghost" className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 p-0 h-auto">
+                            + Add Domain
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Add Allowed Domain</DialogTitle>
+                            <DialogDescription>
+                                Enter the domain you want to whitelist for your agents.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="py-4">
+                            <Input
+                                placeholder="example.com"
+                                value={newDomain}
+                                onChange={(e) => setNewDomain(e.target.value)}
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button onClick={handleAddDomain} disabled={saving}>
+                                {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                                Add Domain
                             </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Add Allowed Domain</DialogTitle>
-                                <DialogDescription>
-                                    Enter the domain you want to whitelist for your agents.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <div className="py-4">
-                                <Input
-                                    placeholder="example.com"
-                                    value={newDomain}
-                                    onChange={(e) => setNewDomain(e.target.value)}
-                                />
-                            </div>
-                            <DialogFooter>
-                                <Button onClick={handleAddDomain} disabled={saving}>
-                                    {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                                    Add Domain
-                                </Button>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
-                </div>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            </CardHeader>
+            <CardContent>
 
                 <div className="w-full">
                     {domains.length === 0 ? (

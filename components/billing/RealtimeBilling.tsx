@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/Card";
 import { UsageSummaryCard } from "@/components/billing/UsageSummaryCard";
 import { PaymentMethodCard } from "@/components/billing/PaymentMethodCard";
 import { InvoicesTable } from "@/components/billing/InvoicesTable";
@@ -55,31 +55,34 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
     return (
         <div className="space-y-8 animate-in fade-in duration-500">
             {/* Current Plan Card */}
-            <Card className="rounded-xl border border-slate-100 shadow-sm bg-white overflow-hidden dark:bg-slate-900 dark:border-slate-800">
-                <CardContent className="p-8 relative">
-                    <div className="absolute top-8 right-8 bg-slate-50 text-slate-500 text-xs font-bold px-3 py-1.5 rounded-md dark:bg-slate-800 dark:text-slate-400">
-                        {profile?.subscription_status === 'active' ? 'Active' : 'Trialing'}
-                    </div>
-
-                    <div className="mb-8">
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{planName}</h3>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                            {isPro ? "Unlimited Access to Alenta AI Agents" : "Perfect for hobbyists and testing"}
-                        </p>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                        <div className="text-3xl font-bold text-slate-900 dark:text-white">
-                            {price}<span className="text-lg text-slate-400 font-medium">/month</span>
+            {/* Current Plan Card */}
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle>{planName}</CardTitle>
+                            <CardDescription className="mt-2">
+                                {isPro ? "Unlimited Access to Alenta AI Agents" : "Perfect for hobbyists and testing"}
+                            </CardDescription>
                         </div>
-                        <Button
-                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-10 px-6 rounded-lg shadow-sm shadow-blue-200 dark:shadow-blue-900 transition-colors"
-                            onClick={() => router.push('/pricing')}
-                        >
-                            {isPro ? "Manage Subscription" : "Upgrade Plan"}
-                        </Button>
+                        <div className="bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-bold px-3 py-1.5 rounded-md">
+                            {profile?.subscription_status === 'active' ? 'Active' : 'Trialing'}
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="text-3xl font-bold">
+                        {price}<span className="text-lg text-muted-foreground font-medium">/month</span>
                     </div>
                 </CardContent>
+                <CardFooter>
+                    <Button
+                        className="w-full sm:w-auto"
+                        onClick={() => router.push('/pricing')}
+                    >
+                        {isPro ? "Manage Subscription" : "Upgrade Plan"}
+                    </Button>
+                </CardFooter>
             </Card>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

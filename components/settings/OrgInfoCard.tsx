@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { updateSettings } from "@/lib/actions/settings";
 import { createClient } from "@/lib/supabase/client";
@@ -107,15 +107,15 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
     };
 
     return (
-        <Card className="rounded-xl border border-slate-100 shadow-sm bg-white overflow-hidden dark:bg-slate-900 dark:border-slate-800">
-            <CardContent className="p-8">
-                <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Organization Info</h3>
-                    <Button onClick={handleSave} disabled={saving} size="sm">
-                        {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                        Save Changes
-                    </Button>
-                </div>
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
+                <CardTitle className="text-lg font-bold">Organization Info</CardTitle>
+                <Button onClick={handleSave} disabled={saving} size="sm">
+                    {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                    Save Changes
+                </Button>
+            </CardHeader>
+            <CardContent>
 
                 <div className="flex flex-col lg:flex-row gap-8">
                     {/* Left Side: Inputs */}

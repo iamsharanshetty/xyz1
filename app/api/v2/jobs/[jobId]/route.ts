@@ -33,9 +33,32 @@ export async function GET(
         }, { status: 404 });
       }
 
+      // Fetch REAL progress from database even for dev jobs
+      let realProgress = localJob.progress || 0;
+      try {
+        const { createClient } = await import("@/lib/supabase/server");
+        const supabase = await createClient();
+
+        const { data: progressData } = await supabase
+          .from('scraping_progress')
+          .select('pages_scraped, total_pages')
+          .eq('job_id', jobId)
+          .single();
+
+        if (progressData && progressData.total_pages > 0) {
+          realProgress = Math.round((progressData.pages_scraped / progressData.total_pages) * 100);
+          logger.debug("Real progress from database (dev job)", { jobId, realProgress, pagesScraped: progressData.pages_scraped, totalPages: progressData.total_pages });
+        }
+      } catch (error) {
+        logger.warn("Failed to fetch real progress for dev job, using fallback", { error });
+      }
+
       return NextResponse.json({
         success: true,
-        data: localJob
+        data: {
+          ...localJob,
+          progress: realProgress, // Override with real progress
+        }
       });
     }
 
@@ -75,12 +98,38 @@ export async function GET(
 
     const status = statusMap[run.status] || "unknown";
 
-    // Calculate progress
+    // Fetch real progress from scraping_progress table
     let progress = 0;
-    if (status === "running") {
-      progress = 50;
-    } else if (status === "completed") {
-      progress = 100;
+    try {
+      const { createClient } = await import("@/lib/supabase/server");
+      const supabase = await createClient();
+
+      // Try to get real progress from database
+      const { data: progressData } = await supabase
+        .from('scraping_progress')
+        .select('pages_scraped, total_pages')
+        .eq('job_id', jobId)
+        .single();
+
+      if (progressData && progressData.total_pages > 0) {
+        progress = Math.round((progressData.pages_scraped / progressData.total_pages) * 100);
+        logger.debug("Real progress from database", { jobId, progress, pagesScraped: progressData.pages_scraped, totalPages: progressData.total_pages });
+      } else {
+        // Fallback to basic progress estimation
+        if (status === "running") {
+          progress = 10; // Show some progress when running
+        } else if (status === "completed") {
+          progress = 100;
+        }
+      }
+    } catch (error) {
+      // Fallback if database query fails
+      logger.warn("Failed to fetch real progress, using fallback", { error });
+      if (status === "running") {
+        progress = 10;
+      } else if (status === "completed") {
+        progress = 100;
+      }
     }
 
     const response = {

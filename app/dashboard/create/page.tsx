@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowRight, Bot, Check, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -29,6 +29,7 @@ const PROGRESS_STEPS = [
 
 function CreateAgentPageContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const urlFromParam = searchParams.get("url");
 
   const [step, setStep] = React.useState<"input" | "generating" | "settings">(
@@ -39,6 +40,7 @@ function CreateAgentPageContent() {
     AGENT_ROLES[0].id
   );
   const [progressIndex, setProgressIndex] = React.useState(0);
+  const [realProgress, setRealProgress] = React.useState(0); // Real backend progress percentage
   const [error, setError] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
   const [analysisResult, setAnalysisResult] = React.useState<any>(null);
@@ -64,11 +66,26 @@ function CreateAgentPageContent() {
     };
   }, []);
 
+  // Auto-increment progress for visual effect
+  React.useEffect(() => {
+    if (step === "generating") {
+      const interval = setInterval(() => {
+        setProgressIndex((prev) => {
+          // Cycle through steps quickly
+          const next = (prev + 1) % PROGRESS_STEPS.length;
+          return next;
+        });
+      }, 800); // Change step every 800ms for fast animation
+
+      return () => clearInterval(interval);
+    }
+  }, [step]);
+
   /**
    * Poll job status from Trigger.dev
    */
   const pollJobStatus = async (jobId: string) => {
-    const maxAttempts = 60; // Poll for up to 5 minutes (60 × 5 seconds)
+    const maxAttempts = 600; // Poll for up to 5 minutes (600 × 500ms = 5 minutes)
     let attempts = 0;
 
     const poll = async () => {
@@ -92,8 +109,14 @@ function CreateAgentPageContent() {
         if (result.success) {
           const { status, progress, result: jobResult } = result.data;
 
+          console.log("📊 Job status data:", { status, progress, jobResult });
+
           // Update progress indicator based on job progress
           if (progress !== undefined) {
+            // Store real progress percentage
+            console.log("✅ Progress value received:", progress);
+            setRealProgress(Math.round(progress));
+
             const stepIndex = Math.floor(
               (progress / 100) * PROGRESS_STEPS.length
             );
@@ -103,6 +126,7 @@ function CreateAgentPageContent() {
               }`
             );
           } else if (status === "running") {
+            console.log("⚠️ No progress value, status is running");
             // Fallback: slowly increment progress if no specific progress reported
             setProgressIndex((prev) => {
               const next = prev + 1;
@@ -172,9 +196,9 @@ function CreateAgentPageContent() {
       }
     };
 
-    // Start polling immediately, then every 5 seconds
+    // Start polling immediately, then every 500ms for real-time updates
     poll();
-    pollingIntervalRef.current = setInterval(poll, 5000);
+    pollingIntervalRef.current = setInterval(poll, 500); // Fast polling for real-time progress
   };
 
   /**
@@ -382,47 +406,65 @@ function CreateAgentPageContent() {
 
       {/* Step 2: Generating */}
       {step === "generating" && (
-        <div className="w-full max-w-md space-y-8 text-center">
-          <div className="relative w-24 h-24 mx-auto">
-            <div className="absolute inset-0 bg-blue-500/20 rounded-full animate-ping" />
-            <div className="relative bg-card border border-border shadow-2xl rounded-full w-full h-full flex items-center justify-center">
-              <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
-            </div>
-          </div>
+        <div className="w-full max-w-lg space-y-8">
+          <Card className="border-0 shadow-2xl">
+            <CardHeader className="text-center pb-6">
+              <CardTitle className="text-2xl mb-2">
+                Building Your AI Agent
+              </CardTitle>
+              <p className="text-sm text-muted-foreground mt-2">
+                {url}
+              </p>
+            </CardHeader>
 
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight">Scanning Website</h2>
-            <p className="text-muted-foreground">Analyzing {url}</p>
-          </div>
-
-          <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-blue-600 to-violet-600 transition-all duration-500 ease-out"
-              style={{ width: `${((progressIndex + 1) / PROGRESS_STEPS.length) * 100}%` }}
-            />
-          </div>
-
-          <div className="space-y-3">
-            {PROGRESS_STEPS.map((text, index) => (
-              <div key={index} className={cn("flex items-center gap-3 transition-opacity duration-300",
-                index === progressIndex ? "opacity-100 scale-105" : "opacity-40 scale-95"
-              )}>
-                <div className={cn("w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border",
-                  index < progressIndex ? "bg-green-500 border-green-500 text-white" :
-                    index === progressIndex ? "bg-blue-600 border-blue-600 text-white animate-pulse" : "border-border text-muted-foreground"
-                )}>
-                  {index < progressIndex ? <Check className="w-3 h-3" /> : index + 1}
+            <CardContent className="space-y-6">
+              {/* Large Percentage Display */}
+              <div className="text-center">
+                <div className="text-6xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+                  {realProgress}%
                 </div>
-                <span className={cn("text-sm font-medium", index === progressIndex ? "text-blue-600" : "text-muted-foreground")}>
-                  {text}
-                </span>
+                <p className="text-base text-muted-foreground">
+                  {PROGRESS_STEPS[progressIndex]}
+                </p>
               </div>
-            ))}
-          </div>
 
-          <Button variant="ghost" className="text-muted-foreground hover:text-red-500" onClick={handleCancelJob}>
-            Cancel Process
-          </Button>
+              {/* Simple Line Progress Bar */}
+              <div className="space-y-2">
+
+                <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-blue-600 to-violet-600 transition-all duration-500 ease-out"
+                    style={{ width: `${realProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Step List */}
+              <div className="space-y-2">
+                {PROGRESS_STEPS.map((text, index) => (
+                  <div key={index} className={cn("flex items-center gap-3 text-sm transition-opacity duration-300",
+                    index === progressIndex ? "opacity-100" : "opacity-40"
+                  )}>
+                    <div className={cn("w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold border flex-shrink-0",
+                      index < progressIndex ? "bg-green-500 border-green-500 text-white" :
+                        index === progressIndex ? "bg-blue-600 border-blue-600 text-white" : "border-border text-muted-foreground"
+                    )}>
+                      {index < progressIndex ? <Check className="w-3 h-3" /> : index + 1}
+                    </div>
+                    <span className={cn("font-medium", index === progressIndex ? "text-foreground" : "text-muted-foreground")}>
+                      {text}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+
+            <div className="px-6 pb-6">
+              <Button variant="ghost" className="w-full text-muted-foreground hover:text-red-500" onClick={handleCancelJob}>
+                Cancel Process
+              </Button>
+            </div>
+          </Card>
         </div>
       )}
 
@@ -491,7 +533,7 @@ function CreateAgentPageContent() {
 
                         if (res.success && res.agentId) {
                           // Redirect to agent config
-                          window.location.href = `/dashboard/agent/${res.agentId}`;
+                          router.push(`/dashboard/agent/${res.agentId}`);
                         } else {
                           setError(res.error || "Failed to create agent");
                           setIsLoading(false);

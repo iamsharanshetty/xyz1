@@ -55,13 +55,13 @@ export function AnalyticsChart({ title, data = [], color = "#3b82f6" }: Analytic
     ];
 
     return (
-        <Card className="rounded-xl border border-slate-100 shadow-sm bg-white overflow-hidden dark:bg-slate-900 dark:border-slate-800">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
+        <Card>
+            <CardHeader>
+                <CardTitle>
                     {title}
                 </CardTitle>
             </CardHeader>
-            <CardContent className="pt-4 pb-0 pl-0 pr-0">
+            <CardContent className="pl-2">
                 <div className="h-[200px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart

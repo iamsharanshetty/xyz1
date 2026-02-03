@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -43,9 +43,11 @@ export function SecurityAccessCard({ email }: SecurityAccessCardProps) {
     };
 
     return (
-        <Card className="rounded-xl border border-slate-100 shadow-sm bg-white overflow-hidden dark:bg-slate-900 dark:border-slate-800">
-            <CardContent className="p-8">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-6">Security & Access</h3>
+        <Card>
+            <CardHeader>
+                <CardTitle>Security & Access</CardTitle>
+            </CardHeader>
+            <CardContent>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                     <div className="space-y-2">

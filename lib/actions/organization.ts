@@ -103,17 +103,20 @@ export async function getUserOrganizations() {
 }
 
 // Helper to check role
-async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
+export async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
 
+    console.log(`[checkUserRole] Fetching role for user ${user.id} in org ${orgId}`);
     const { data } = await supabase
         .from("organization_members" as any)
         .select("role")
         .eq("organization_id", orgId)
         .eq("user_id", user.id)
         .single();
+
+    console.log(`[checkUserRole] Role data:`, data);
 
     return data && allowedRoles.includes((data as any).role);
 }
@@ -196,24 +199,32 @@ export async function getOrganizationDetails() {
 /**
  * Invite a new member by email
  */
-export async function inviteMember(email: string, role: OrgRole) {
+export async function inviteMember(email: string, role: OrgRole, orgId?: string) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    // Let's use the cookie to get the *target* org ID for consistency.
-    const cookieStore = await cookies();
-    let targetOrgId = cookieStore.get("active_org_id")?.value;
+    let targetOrgId = orgId;
+
     if (!targetOrgId) {
-        // Fallback
+        // Fallback to cookie if not explicitly passed
+        const cookieStore = await cookies();
+        targetOrgId = cookieStore.get("active_org_id")?.value;
+    }
+
+    if (!targetOrgId) {
+        // Final fallback to personal org
         targetOrgId = await ensurePersonalOrganization();
     }
 
     if (!targetOrgId) return { success: false, error: "No organization found" };
 
     // Permission Check
+    console.log(`[inviteMember] Checking permissions for user ${user.id} in org ${targetOrgId}`);
     const isAllowed = await checkUserRole(targetOrgId, ['owner', 'admin']);
+    console.log(`[inviteMember] isAllowed: ${isAllowed}`);
+
     if (!isAllowed) {
         return { success: false, error: "Permission denied. Only Owners and Admins can invite members." };
     }

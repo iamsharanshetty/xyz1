@@ -77,12 +77,7 @@ const tests = [
     required: true,
     validator: (val) => val && val.startsWith("sk-"),
   },
-  {
-    name: "ALENTA_OPENAI_KEY",
-    value: process.env.ALENTA_OPENAI_KEY,
-    required: false,
-    validator: (val) => val && val.startsWith("sk-"),
-  },
+
   {
     name: "NEXT_PUBLIC_SUPABASE_URL",
     value: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -141,8 +136,7 @@ console.log("=================================\n");
 if (hasErrors) {
   console.log("❌ RESULT: ERRORS FOUND!");
   console.log(
-    `   Passed: ${passedCount} / ${
-      tests.filter((t) => t.required).length
+    `   Passed: ${passedCount} / ${tests.filter((t) => t.required).length
     } required tests`
   );
   console.log("\nPlease fix the issues above in your .env.local file.");

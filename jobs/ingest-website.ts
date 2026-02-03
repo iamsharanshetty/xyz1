@@ -1,7 +1,7 @@
 // jobs/ingest-website.ts - FINAL FIXED VERSION
 import { task, logger } from "@trigger.dev/sdk/v3";
 import { WebScraper } from "@/lib/services/scraper";
-import { BrowserScraper } from "@/lib/services/browserScraper";
+import { BrowserScraper, ProgressCallback } from "@/lib/services/browserScraper";
 import { EmbeddingService } from "@/lib/services/embeddings";
 import { DeduplicationService } from "@/lib/services/deduplication";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -12,6 +12,9 @@ export interface IngestWebsitePayload {
   useBrowser?: boolean;
   forceRefresh?: boolean;
   userId?: string;
+  agentId?: string;
+  earlyRedirect?: boolean;
+  earlyRedirectThreshold?: number;
 }
 
 export interface IngestWebsiteResult {
@@ -44,15 +47,64 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
   try {
     const supabase = createServiceClient();
     logger.info("✓ Supabase service client created");
+
+    // Create progress tracking record
+    const progressId = `progress_${Date.now()}`;
+    const { data: progressRecord, error: progressError } = await supabase
+      .from('scraping_progress')
+      .insert({
+        job_id: ctx?.run?.id || progressId,
+        website_url: payload.url,
+        agent_id: payload.agentId,
+        user_id: payload.userId,
+        total_pages: payload.maxPages || 50,
+        pages_scraped: 0,
+        pages_processed: 0,
+        status: 'pending',
+      })
+      .select()
+      .single();
+
+    if (progressError) {
+      logger.warn("Failed to create progress record", { error: progressError });
+    } else {
+      logger.info("Progress tracking initialized", { progressId: progressRecord.id });
+    }
+
     await logger.info("🔍 Step 1/4: Starting website scraping...");
 
     let pages;
     let scraperUsed: "axios" | "puppeteer";
 
+    // Progress callback to update database
+    const onProgress: ProgressCallback = async (progress) => {
+      if (progressRecord) {
+        console.log(`🔄 Updating progress: ${progress.pagesScraped}/${progress.totalPages} (${progress.percentage}%)`);
+
+        const { error: updateError } = await supabase
+          .from('scraping_progress')
+          .update({
+            pages_scraped: progress.pagesScraped,
+            status: progress.status === 'scraping' ? 'scraping' : progress.status,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', progressRecord.id);
+
+        if (updateError) {
+          console.error('❌ Failed to update progress:', updateError);
+        } else {
+          console.log(`✅ Progress updated in DB: ${progress.pagesScraped}/${progress.totalPages}`);
+        }
+
+        logger.info(`Progress: ${progress.pagesScraped}/${progress.totalPages} pages (${progress.percentage}%)`);
+      }
+    };
+
     if (payload.useBrowser) {
       const browserScraper = new BrowserScraper(
         payload.url,
-        payload.maxPages
+        payload.maxPages,
+        onProgress
       );
       pages = await browserScraper.scrapeWebsite();
       scraperUsed = "puppeteer";
@@ -71,7 +123,8 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         );
         const browserScraper = new BrowserScraper(
           payload.url,
-          payload.maxPages
+          payload.maxPages,
+          onProgress
         );
         pages = await browserScraper.scrapeWebsite();
         scraperUsed = "puppeteer";
@@ -90,6 +143,17 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
     console.log("🧠 Step 2/4: Generating embeddings...");
     await logger.info("🧠 Step 2/4: Generating embeddings...");
+
+    // Update progress to processing status
+    if (progressRecord) {
+      await supabase
+        .from('scraping_progress')
+        .update({
+          status: 'processing',
+          pages_scraped: pages.length,
+        })
+        .eq('id', progressRecord.id);
+    }
 
     const embeddingService = new EmbeddingService();
     await embeddingService.deleteWebsiteEmbeddings(payload.url, supabase);
@@ -143,6 +207,16 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           error: errorMessage,
         });
       }
+
+      // Update pages_processed in progress
+      if (progressRecord) {
+        await supabase
+          .from('scraping_progress')
+          .update({
+            pages_processed: processedPages,
+          })
+          .eq('id', progressRecord.id);
+      }
     }
 
     const duration = Date.now() - startTime;
@@ -180,6 +254,18 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     } catch (logError) {
       // Don't fail the job if analytics fails
       logger.error("Failed to log analytics event", { error: logError });
+    }
+
+    // Mark progress as completed
+    if (progressRecord) {
+      await supabase
+        .from('scraping_progress')
+        .update({
+          status: 'completed',
+          pages_processed: processedPages,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', progressRecord.id);
     }
 
     logger.info("Website ingestion completed", result);
