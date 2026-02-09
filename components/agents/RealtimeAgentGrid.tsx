@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { AgentWithStats, getAgentsWithStats } from "@/lib/actions/agents";
+import { AgentCard, AgentProps } from "@/components/agents/AgentCard";
+import { EmptyStateCard } from "@/components/agents/EmptyStateCard";
+import { FilterBar } from "@/components/agents/FilterBar";
+
+// Function to map DB Agent to AgentProps
+function mapAgentToProp(agent: AgentWithStats): AgentProps {
+    const settings = (agent.settings as any) || {};
+
+    // Helper for "Relative Time" (Simple version)
+    const getRelativeTime = (dateStr: string | null) => {
+        if (!dateStr) return "Never";
+        const date = new Date(dateStr);
+        const now = new Date();
+        const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+        if (diffInSeconds < 60) return "Just now";
+        if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
+        if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
+        return date.toLocaleDateString();
+    };
+
+    return {
+        id: agent.id,
+        name: agent.name,
+        type: (agent.role as any) || "Custom",
+        status: agent.status,
+        description: settings.summary || settings.description || "No description provided.",
+        website: agent.website_url || settings.url || "unknown",
+        conversations: agent.conversations_count.toString(),
+        lastActive: getRelativeTime(agent.last_active),
+        tags: [agent.role, "AI"],
+    };
+}
+
+export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: AgentWithStats[] }) {
+    const [agents, setAgents] = useState<AgentWithStats[]>(initialAgents);
+    const [filteredAgents, setFilteredAgents] = useState<AgentWithStats[]>(initialAgents);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState<string | undefined>();
+    const [typeFilter, setTypeFilter] = useState<string | undefined>();
+
+    // Store Supabase client
+    const supabase = createClient();
+
+    // 1. Real-time Subscription
+    useEffect(() => {
+        const handleAgentChange = (payload: any) => {
+            if (payload.eventType === 'INSERT') {
+                // For new agents, we don't have stats yet, but they'll be 0
+                const newAgent = { ...payload.new, conversations_count: 0, last_active: null } as AgentWithStats;
+                setAgents((prev) => [newAgent, ...prev]);
+            } else if (payload.eventType === 'UPDATE') {
+                setAgents((prev) => prev.map(a => a.id === payload.new.id ? { ...a, ...payload.new } : a));
+            } else if (payload.eventType === 'DELETE') {
+                setAgents((prev) => prev.filter(a => a.id !== payload.old.id));
+            }
+        };
+
+        const handleConversationChange = async (payload: any) => {
+            console.log('Grid: Conversation change detected', payload);
+            // Re-fetch all agents with stats to keep it simple and accurate
+            // (Alternative: manually increment the specific agent's count)
+            try {
+                const updatedAgents = await getAgentsWithStats();
+                setAgents(updatedAgents);
+            } catch (error) {
+                console.error("Failed to refresh agents with stats", error);
+            }
+        };
+
+        const channel = supabase
+            .channel('realtime_agent_grid_full')
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'agents' },
+                handleAgentChange
+            )
+            .on(
+                'postgres_changes',
+                { event: 'INSERT', schema: 'public', table: 'conversations' },
+                handleConversationChange
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [supabase]);
+
+    // 2. Client-side Filtering
+    useEffect(() => {
+        let result = agents;
+
+        // Search Filter
+        if (search) {
+            result = result.filter(a => a.name.toLowerCase().includes(search.toLowerCase()));
+        }
+
+        // Status Filter
+        if (statusFilter) {
+            // Note: DB status is lowercase 'running', 'paused', 'active', 'archived', 'draft'
+            // statusFilter values: "Running", "Paused", "Draft"
+            const dbStatus = statusFilter.toLowerCase();
+            // Handle mapping if needed. 'Running' matches 'active' or 'running'
+            if (statusFilter === "Running") {
+                result = result.filter(a => a.status === 'running' || a.status === 'active');
+            } else {
+                result = result.filter(a => a.status === dbStatus);
+            }
+        } else {
+            // Default: Hide archived agents
+            result = result.filter(a => a.status !== 'archived');
+        }
+
+        // Type Filter (role)
+        if (typeFilter) {
+            result = result.filter(a => a.role === typeFilter);
+        }
+
+        setFilteredAgents(result);
+    }, [agents, search, statusFilter, typeFilter]);
+
+
+    return (
+        <>
+            <FilterBar
+                onSearchChange={setSearch}
+                onStatusChange={setStatusFilter}
+                onTypeChange={setTypeFilter}
+                statusFilter={statusFilter}
+                typeFilter={typeFilter}
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {filteredAgents.length > 0 ? (
+                    filteredAgents.map((agent) => (
+                        <AgentCard key={agent.id} agent={mapAgentToProp(agent)} />
+                    ))
+                ) : (
+                    <div className="col-span-full flex justify-center py-10">
+                        <EmptyStateCard />
+                    </div>
+                )}
+            </div>
+        </>
+    );
+}

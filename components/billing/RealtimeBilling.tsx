@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/Card";
+import { UsageSummaryCard } from "@/components/billing/UsageSummaryCard";
+import { PaymentMethodCard } from "@/components/billing/PaymentMethodCard";
+import { InvoicesTable } from "@/components/billing/InvoicesTable";
+import { getBillingUsage } from "@/lib/actions/agents";
+import { useRouter } from "next/navigation";
+
+interface Profile {
+    id: string;
+    plan_tier?: string;
+    subscription_status?: string;
+    stripe_card_last4?: string; // We might add this to profile schema later, or pass separately
+}
+
+interface UsageStats {
+    agentsCount: number;
+    conversationsCount: number;
+    planLimit: { agents: number; conversations: number };
+    isPro: boolean;
+}
+
+export default function RealtimeBilling({ initialProfile }: { initialProfile: Profile | null }) {
+    const [profile, setProfile] = useState<Profile | null>(initialProfile);
+    const [usage, setUsage] = useState<UsageStats | null>(null);
+    const supabase = createClient();
+    const router = useRouter();
+
+    useEffect(() => {
+        // Fetch initial usage
+        getBillingUsage().then(setUsage);
+
+        if (!initialProfile) return;
+
+        // Subscribe to profile changes
+        const channel = supabase.channel('realtime_billing')
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${initialProfile.id}` }, (payload) => {
+                setProfile((prev) => ({ ...prev, ...payload.new } as Profile));
+                // Refetch usage on profile change (e.g. upgrade)
+                getBillingUsage().then(setUsage);
+            })
+            .subscribe();
+
+        return () => { supabase.removeChannel(channel); };
+    }, [supabase, initialProfile]);
+
+    const planName = profile?.plan_tier === 'pro' ? 'Pro Plan' : 'Free Plan';
+    const price = profile?.plan_tier === 'pro' ? '$49' : '$0';
+    const isPro = profile?.plan_tier === 'pro';
+
+    return (
+        <div className="space-y-8 animate-in fade-in duration-500">
+            {/* Current Plan Card */}
+            {/* Current Plan Card */}
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle>{planName}</CardTitle>
+                            <CardDescription className="mt-2">
+                                {isPro ? "Unlimited Access to Alenta AI Agents" : "Perfect for hobbyists and testing"}
+                            </CardDescription>
+                        </div>
+                        <div className="bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-bold px-3 py-1.5 rounded-md">
+                            {profile?.subscription_status === 'active' ? 'Active' : 'Trialing'}
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="text-3xl font-bold">
+                        {price}<span className="text-lg text-muted-foreground font-medium">/month</span>
+                    </div>
+                </CardContent>
+                <CardFooter>
+                    <Button
+                        className="w-full sm:w-auto"
+                        onClick={() => router.push('/pricing')}
+                    >
+                        {isPro ? "Manage Subscription" : "Upgrade Plan"}
+                    </Button>
+                </CardFooter>
+            </Card>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <UsageSummaryCard usage={usage} />
+                <PaymentMethodCard isPro={isPro} />
+            </div>
+
+            <InvoicesTable />
+        </div>
+    );
+}

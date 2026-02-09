@@ -1,0 +1,210 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Loader2, CheckCircle2, Globe, Zap } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Progress } from "@/components/ui/Progress";
+
+interface ScrapingProgressLoaderProps {
+    jobId: string;
+    onComplete?: () => void;
+    onError?: (error: string) => void;
+}
+
+interface ProgressData {
+    jobId: string;
+    websiteUrl: string;
+    totalPages: number;
+    pagesScraped: number;
+    pagesProcessed: number;
+    percentage: number;
+    status: 'pending' | 'scraping' | 'processing' | 'completed' | 'failed';
+    error?: string;
+}
+
+export function ScrapingProgressLoader({
+    jobId,
+    onComplete,
+    onError,
+}: ScrapingProgressLoaderProps) {
+    const [progress, setProgress] = useState<ProgressData | null>(null);
+    const [isComplete, setIsComplete] = useState(false);
+    const [visualStepIndex, setVisualStepIndex] = useState(0);
+
+    // Auto-increment visual step for animation
+    useEffect(() => {
+        const steps = [
+            "Scraping website content...",
+            "Parsing HTML structure...",
+            "Extracting meaningful content...",
+            "Generating embeddings...",
+            "Storing in database...",
+        ];
+
+        const interval = setInterval(() => {
+            setVisualStepIndex((prev) => (prev + 1) % steps.length);
+        }, 700); // Fast cycling every 700ms
+
+        return () => clearInterval(interval);
+    }, []);
+
+    useEffect(() => {
+        let intervalId: NodeJS.Timeout;
+
+        const fetchProgress = async () => {
+            try {
+                const response = await fetch(`/api/v2/scraping/progress/${jobId}`);
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || "Failed to fetch progress");
+                }
+
+                if (result.success && result.data) {
+                    setProgress(result.data);
+
+                    // Check if completed
+                    if (result.data.status === 'completed') {
+                        setIsComplete(true);
+                        clearInterval(intervalId);
+
+                        // Wait a bit to show completion animation
+                        setTimeout(() => {
+                            onComplete?.();
+                        }, 2000);
+                    } else if (result.data.status === 'failed') {
+                        clearInterval(intervalId);
+                        onError?.(result.data.error || "Scraping failed");
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching progress:", error);
+                const errorMessage = error instanceof Error ? error.message : "Unknown error";
+                onError?.(errorMessage);
+                clearInterval(intervalId);
+            }
+        };
+
+        // Initial fetch
+        fetchProgress();
+
+        // Poll every 500ms for real-time updates
+        intervalId = setInterval(fetchProgress, 500);
+
+        return () => {
+            if (intervalId) {
+                clearInterval(intervalId);
+            }
+        };
+    }, [jobId, onComplete, onError]);
+
+    const getStatusMessage = () => {
+        const steps = [
+            "Scraping website content...",
+            "Parsing HTML structure...",
+            "Extracting meaningful content...",
+            "Generating embeddings...",
+            "Storing in database...",
+        ];
+
+        if (isComplete) return "All done! Your agent is ready.";
+        if (!progress) return "Initializing...";
+        if (progress.status === 'failed') return "Scraping failed";
+
+        // Return current visual step for animation
+        return steps[visualStepIndex];
+    };
+
+    return (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <AnimatePresence mode="wait">
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.3 }}
+                >
+                    <Card className="w-full max-w-lg border-0 shadow-2xl">
+                        <CardHeader className="text-center pb-6">
+                            <CardTitle className="text-2xl mb-2">
+                                {isComplete ? "Scraping Complete!" : "Building Your AI Agent"}
+                            </CardTitle>
+                            {progress && (
+                                <p className="text-sm text-muted-foreground mt-2">
+                                    {progress.websiteUrl}
+                                </p>
+                            )}
+                        </CardHeader>
+
+                        <CardContent className="space-y-6">
+                            {/* Large Percentage Display */}
+                            <div className="text-center">
+                                <div className="text-6xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+                                    {progress?.percentage || 0}%
+                                </div>
+                                <p className="text-base text-muted-foreground">
+                                    {getStatusMessage()}
+                                </p>
+                            </div>
+
+                            {/* Simple Line Progress Bar */}
+                            <div className="space-y-2">
+                                <Progress
+                                    value={progress?.percentage || 0}
+                                    className="h-2"
+                                />
+                            </div>
+
+                            {/* Page Count */}
+                            {progress && (
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                                            <span className="text-xs text-muted-foreground">Pages Scraped</span>
+                                        </div>
+                                        <p className="text-2xl font-bold">
+                                            {progress.pagesScraped}
+                                            <span className="text-sm text-muted-foreground ml-1">
+                                                / {progress.totalPages}
+                                            </span>
+                                        </p>
+                                    </div>
+
+                                    <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <Zap className="w-4 h-4 text-purple-600" />
+                                            <span className="text-xs text-muted-foreground">Processed</span>
+                                        </div>
+                                        <p className="text-2xl font-bold">
+                                            {progress.pagesProcessed}
+                                            <span className="text-sm text-muted-foreground ml-1">
+                                                pages
+                                            </span>
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Status Messages */}
+                            <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
+                                <p className="text-sm text-blue-700 dark:text-blue-300">
+                                    {isComplete ? (
+                                        "✨ Your AI agent has been successfully trained and is ready to use!"
+                                    ) : progress?.status === 'scraping' ? (
+                                        "🔍 We're crawling your website to gather content..."
+                                    ) : progress?.status === 'processing' ? (
+                                        "🧠 Processing content and creating knowledge base..."
+                                    ) : (
+                                        "⚡ Getting everything ready..."
+                                    )}
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </motion.div>
+            </AnimatePresence>
+        </div>
+    );
+}

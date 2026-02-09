@@ -1,0 +1,18 @@
+
+services:
+
+
+# Optional: If you want to run PostgreSQL in Docker too
+# postgres:
+#   image: postgres:15-alpine
+#   ports:
+#     - 5432:5432
+#   environment:
+#     POSTGRES_USER: postgres
+#     POSTGRES_PASSWORD: postgres
+#     POSTGRES_DB: alenta
+#   volumes:
+#     - postgres_data:/var/lib/postgresql/data
+
+# volumes:
+#   postgres_data:
