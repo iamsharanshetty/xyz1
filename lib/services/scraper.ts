@@ -6,6 +6,8 @@ import { ScrapingProgress, ProgressCallback } from "./browserScraper";
 import { getRandomUserAgent, STANDARD_HEADERS } from "@/lib/utils/userAgents";
 import { logger } from "@/lib/utils/logger";
 
+export type PageCallback = (page: ScrapedPage) => void | Promise<void>;
+
 export interface ScrapedPage {
   url: string;
   title: string;
@@ -51,11 +53,13 @@ export class WebScraper {
   private contentParser: ContentParser;
   private minQualityScore: number = config.ingestion.minQualityScore;
   private onProgress?: ProgressCallback;
+  private onPageScraped?: PageCallback;
 
   constructor(
     baseUrl: string,
     maxPages: number = config.ingestion.maxPages,
-    onProgress?: ProgressCallback
+    onProgress?: ProgressCallback,
+    onPageScraped?: PageCallback
   ) {
     this.originalUrl = baseUrl;
     this.baseUrl = this.normalizeUrl(baseUrl);
@@ -63,6 +67,7 @@ export class WebScraper {
     this.baseHostname = new URL(this.baseUrl).hostname;
     this.contentParser = new ContentParser();
     this.onProgress = onProgress;
+    this.onPageScraped = onPageScraped;
   }
 
   private normalizeUrl(url: string): string {
@@ -299,6 +304,11 @@ export class WebScraper {
 
             // Emit progress
             await this.emitProgress(pages.length, url, 'scraping');
+
+            // Emit page for real-time processing
+            if (this.onPageScraped) {
+              await this.onPageScraped(page);
+            }
 
             // Add new links to queue
             for (const link of page.links) {

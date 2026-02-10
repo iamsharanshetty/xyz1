@@ -44,13 +44,15 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     url: payload.url,
   });
 
+  const supabase = createServiceClient();
+  let progressRecord: any = null;
+
   try {
-    const supabase = createServiceClient();
     logger.info("✓ Supabase service client created");
 
     // Create or update progress tracking record (upsert to avoid race condition)
     const jobId = ctx?.run?.id || `progress_${Date.now()}`;
-    const { data: progressRecord, error: progressError } = await supabase
+    const { data: createdRecord, error: progressError } = await supabase
       .from('scraping_progress')
       .upsert({
         job_id: jobId,
@@ -65,6 +67,8 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       .select()
       .single();
 
+    progressRecord = createdRecord;
+
     if (progressError) {
       logger.warn("Failed to create progress record", { error: progressError });
     } else {
@@ -73,12 +77,14 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
     await logger.info("🔍 Step 1/4: Starting website scraping...");
 
-    let pages;
-    let scraperUsed: "axios" | "puppeteer";
+    let pages: any[] = [];
+    let scraperUsed: "axios" | "puppeteer" = "axios";
 
     // Progress callback to update database
     const onProgress: ProgressCallback = async (progress) => {
       if (progressRecord) {
+        // Log locally but only update DB occasionally to save calls? 
+        // Actually for Trigger.dev duration, DB calls are fine.
         console.log(`🔄 Updating progress: ${progress.pagesScraped}/${progress.totalPages} (${progress.percentage}%)`);
 
         const { error: updateError } = await supabase
@@ -92,11 +98,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
         if (updateError) {
           console.error('❌ Failed to update progress:', updateError);
-        } else {
-          console.log(`✅ Progress updated in DB: ${progress.pagesScraped}/${progress.totalPages}`);
         }
-
-        logger.info(`Progress: ${progress.pagesScraped}/${progress.totalPages} pages (${progress.percentage}%)`);
       }
     };
 
@@ -139,11 +141,72 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       }
     }
 
+    const totalEmbeddingsRef = { count: 0 };
+    const processedPagesRef = { count: 0 };
+    const embeddingService = new EmbeddingService();
+    const deduplicationService = new DeduplicationService();
+
+    // ✅ PIPELINE CALLBACK: Process page immediately after it's scraped
+    const onPageScraped = async (page: any) => {
+      // 🛑 Check for cancellation
+      if (ctx?.signal?.aborted) {
+        logger.warn("Job canceled, skipping page processing", { url: page.url });
+        return;
+      }
+
+      if (page.content.length < 30) {
+        await logger.warn(`Skipping page with too little content: ${page.url}`);
+        return;
+      }
+
+      // Check for duplicates
+      if (deduplicationService.isDuplicate(page.url, page.title, page.content)) {
+        logger.debug(`Skipping duplicate page: ${page.url}`);
+        return;
+      }
+
+      try {
+        logger.info(`🔄 Pipelined Embedding: ${page.url}`);
+        const result = await embeddingService.storeEmbeddings(
+          payload.url,
+          page.url,
+          page.content,
+          {
+            title: page.title,
+            scrapedAt: new Date().toISOString(),
+          },
+          supabase
+        );
+
+        totalEmbeddingsRef.count += result.chunksSaved;
+        processedPagesRef.count++;
+
+        // Update progress in DB in real-time
+        if (progressRecord) {
+          await supabase
+            .from('scraping_progress')
+            .update({
+              pages_processed: processedPagesRef.count,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', progressRecord.id);
+        }
+      } catch (error) {
+        logger.error(`Failed to process ${page.url} in pipeline`, { error });
+      }
+    };
+
+    // Scrapers will use the shared variables defined above
+
+    // Delete old embeddings first to avoid confusion
+    await embeddingService.deleteWebsiteEmbeddings(payload.url, supabase);
+
     if (payload.useBrowser) {
       const browserScraper = new BrowserScraper(
         payload.url,
         payload.maxPages,
-        onProgress
+        onProgress,
+        onPageScraped // Pass real-time callback
       );
       pages = await browserScraper.scrapeWebsite(sitemapUrls);
       scraperUsed = "puppeteer";
@@ -151,14 +214,13 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       const scraper = new WebScraper(
         payload.url,
         payload.maxPages,
-        onProgress
+        onProgress,
+        onPageScraped // Pass real-time callback
       );
       pages = await scraper.scrapeWebsite(sitemapUrls);
       scraperUsed = "axios";
 
-      // ✅ IMPROVED: Check for meaningful content, not just page count
-      // SPAs often return 1 page (index.html) with no content via Axios
-      // Also check for common bot protection keywords
+      // Fallback logic remains basically the same but also uses callback
       const isBotProtectionPage = (content: string) => {
         const lower = content.toLowerCase();
         return lower.includes('sgcaptcha') ||
@@ -174,12 +236,13 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
       if (!pages || pages.length === 0 || !hasMeaningfulContent) {
         await logger.warn(
-          "Insufficient content found with HTTP scraper (likely SPA or bot protection), switching to browser..."
+          "Insufficient content found with HTTP scraper, switching to browser..."
         );
         const browserScraper = new BrowserScraper(
           payload.url,
           payload.maxPages,
-          onProgress
+          onProgress,
+          onPageScraped
         );
         pages = await browserScraper.scrapeWebsite(sitemapUrls);
         scraperUsed = "puppeteer";
@@ -191,88 +254,14 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       throw new Error("No content found on the website");
     }
 
-    console.log(`✅ Scraped ${pages.length} pages using ${scraperUsed}`);
+    console.log(`✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`);
     await logger.info(
-      `✅ Scraped ${pages.length} pages using ${scraperUsed}`
+      `✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`
     );
 
-    console.log("🧠 Step 2/4: Generating embeddings...");
-    await logger.info("🧠 Step 2/4: Generating embeddings...");
-
-    // Update progress to processing status
-    if (progressRecord) {
-      await supabase
-        .from('scraping_progress')
-        .update({
-          status: 'processing',
-          pages_scraped: pages.length,
-        })
-        .eq('id', progressRecord.id);
-    }
-
-    const embeddingService = new EmbeddingService();
-    await embeddingService.deleteWebsiteEmbeddings(payload.url, supabase);
-
-    let processedPages = 0;
-    let skippedDuplicates = 0;
-    let totalEmbeddings = 0;
-    const errors: string[] = [];
-
-    for (let i = 0; i < pages.length; i++) {
-      const page = pages[i];
-
-      if (page.content.length < 30) {
-        await logger.warn(`Skipping page with too little content (${page.content.length} chars): ${page.url}`);
-        continue;
-      }
-
-      // Check for duplicates
-      if (
-        deduplicationService.isDuplicate(page.url, page.title, page.content)
-      ) {
-        skippedDuplicates++;
-        await logger.info(`Skipping duplicate page: ${page.url}`);
-        continue;
-      }
-
-      try {
-        console.log(`Processing page ${i + 1}/${pages.length}: ${page.url}`);
-        await logger.info(
-          `Processing page ${i + 1}/${pages.length}: ${page.url}`
-        );
-
-        const result = await embeddingService.storeEmbeddings(
-          payload.url,
-          page.url,
-          page.content,
-          {
-            title: page.title,
-            scrapedAt: new Date().toISOString(),
-          },
-          supabase
-        );
-
-        totalEmbeddings += result.chunksSaved;
-        processedPages++;
-      } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : "Unknown error";
-        errors.push(`Failed to process ${page.url}: ${errorMessage}`);
-        await logger.error(`Error processing ${page.url}`, {
-          error: errorMessage,
-        });
-      }
-
-      // Update pages_processed in progress
-      if (progressRecord) {
-        await supabase
-          .from('scraping_progress')
-          .update({
-            pages_processed: processedPages,
-          })
-          .eq('id', progressRecord.id);
-      }
-    }
+    const processedPages = processedPagesRef.count;
+    const totalEmbeddings = totalEmbeddingsRef.count;
+    const skippedDuplicates = pages.length - processedPages;
 
     const duration = Date.now() - startTime;
     const dedupStats = deduplicationService.getStats();
@@ -280,13 +269,15 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     await logger.info("✅ Step 3/4: Embeddings generated successfully");
     await logger.info("🎉 Step 4/4: Task completed!");
 
-    // ✅ Final status update: Mark as completed only after EVERYTHING is done
+    // ✅ Final status update
     if (progressRecord) {
       await supabase
         .from('scraping_progress')
         .update({
           status: 'completed',
           updated_at: new Date().toISOString(),
+          completed_at: new Date().toISOString(),
+          pages_processed: processedPages, // Ensure final count is accurate
         })
         .eq('id', progressRecord.id);
     }
@@ -307,7 +298,6 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     try {
       const { AnalyticsService } = await import("@/lib/services/analytics");
       await AnalyticsService.logEvent("agent_created", {
-        // simple session ID or just omit if not available in job
         userId: payload.userId,
         websiteUrl: payload.url,
         metadata: {
@@ -318,20 +308,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         },
       }, true);
     } catch (logError) {
-      // Don't fail the job if analytics fails
       logger.error("Failed to log analytics event", { error: logError });
-    }
-
-    // Mark progress as completed
-    if (progressRecord) {
-      await supabase
-        .from('scraping_progress')
-        .update({
-          status: 'completed',
-          pages_processed: processedPages,
-          completed_at: new Date().toISOString(),
-        })
-        .eq('id', progressRecord.id);
     }
 
     logger.info("Website ingestion completed", result);
@@ -339,10 +316,21 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     return result;
   } catch (error) {
     const duration = Date.now() - startTime;
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
 
     await logger.error("❌ Task failed", { error: errorMessage });
+
+    // Mark progress as failed
+    if (progressRecord) {
+      await supabase
+        .from('scraping_progress')
+        .update({
+          status: 'failed',
+          updated_at: new Date().toISOString(),
+          error: errorMessage
+        })
+        .eq('id', progressRecord.id);
+    }
 
     const failureResult: IngestWebsiteResult = {
       success: false,

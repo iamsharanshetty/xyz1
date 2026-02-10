@@ -10,6 +10,7 @@ interface ScrapingProgressLoaderProps {
     jobId: string;
     onComplete?: () => void;
     onError?: (error: string) => void;
+    minimal?: boolean;
 }
 
 interface ProgressData {
@@ -27,6 +28,7 @@ export function ScrapingProgressLoader({
     jobId,
     onComplete,
     onError,
+    minimal = false,
 }: ScrapingProgressLoaderProps) {
     const [progress, setProgress] = useState<ProgressData | null>(null);
     const [isComplete, setIsComplete] = useState(false);
@@ -115,6 +117,32 @@ export function ScrapingProgressLoader({
         // Return current visual step for animation
         return steps[visualStepIndex];
     };
+
+    if (minimal) {
+        return (
+            <div className="bg-blue-600/10 border border-blue-600/20 rounded-2xl p-4 mb-6 animate-in fade-in duration-500">
+                <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-blue-600/20 flex items-center justify-center">
+                            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                        </div>
+                        <div>
+                            <p className="text-sm font-semibold text-foreground">Agent Indexing in Progress</p>
+                            <p className="text-xs text-muted-foreground">{getStatusMessage()}</p>
+                        </div>
+                    </div>
+                    <div className="text-right">
+                        <span className="text-sm font-bold text-blue-600">{progress?.percentage || 0}%</span>
+                    </div>
+                </div>
+                <Progress value={progress?.percentage || 0} className="h-1.5" />
+                <div className="mt-2 flex justify-between text-[10px] text-muted-foreground uppercase tracking-widest font-medium">
+                    <span>{progress?.pagesScraped || 0} pages found</span>
+                    <span>{progress?.pagesProcessed || 0} processed</span>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">

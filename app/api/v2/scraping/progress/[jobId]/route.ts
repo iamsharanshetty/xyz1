@@ -26,10 +26,10 @@ interface ScrapingProgressResponse {
 
 export async function GET(
     request: NextRequest,
-    { params }: { params: { jobId: string } }
+    { params }: { params: Promise<{ jobId: string }> }
 ): Promise<NextResponse<ScrapingProgressResponse>> {
     try {
-        const { jobId } = params;
+        const { jobId } = await params;
 
         if (!jobId) {
             throw new ValidationError("Job ID is required");
@@ -82,8 +82,11 @@ export async function GET(
         }
 
         const percentage = data.total_pages > 0
-            ? Math.round((data.pages_scraped / data.total_pages) * 100)
+            ? Math.round(((data.pages_scraped + data.pages_processed) / (data.total_pages * 2)) * 100)
             : 0;
+
+        // Cap at 99% if not completed to avoid confusion
+        const finalPercentage = data.status === 'completed' ? 100 : Math.min(percentage, 99);
 
         logger.debug("Progress fetched successfully", {
             jobId,
@@ -100,7 +103,7 @@ export async function GET(
                 totalPages: data.total_pages,
                 pagesScraped: data.pages_scraped,
                 pagesProcessed: data.pages_processed,
-                percentage,
+                percentage: finalPercentage,
                 status: data.status,
                 error: data.error_message,
                 createdAt: data.created_at,

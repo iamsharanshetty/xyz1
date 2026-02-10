@@ -13,6 +13,7 @@ interface ChatWidgetProps {
   primaryColor?: string;
   title?: string;
   isOpen?: boolean;
+  showWarning?: boolean;
 }
 
 export function ChatWidget({
@@ -21,6 +22,7 @@ export function ChatWidget({
   primaryColor = "#2563eb",
   title = "Alenta AI",
   isOpen: propIsOpen,
+  showWarning = false,
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(propIsOpen || false);
   const [input, setInput] = useState("");
@@ -130,6 +132,16 @@ export function ChatWidget({
               <p className="text-xs opacity-70">
                 Ask me anything about {title}.
               </p>
+            </div>
+          )}
+
+          {showWarning && (
+            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3 text-[11px] text-amber-800 dark:text-amber-200 shadow-sm animate-in fade-in slide-in-from-top-1">
+              <div className="flex items-center gap-2 font-bold mb-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                INDEXING IN PROGRESS
+              </div>
+              The agent doesn't have full context yet as scraping is still ongoing, but you can try it now!
             </div>
           )}
 

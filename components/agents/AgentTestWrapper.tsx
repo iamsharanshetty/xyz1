@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { MessageSquare, Code, Check, Copy } from "lucide-react";
 import { ChatWidget } from "@/components/chat/ChatWidget";
@@ -40,6 +41,9 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
+
+    const searchParams = useSearchParams();
+    const showWarning = !!searchParams.get('jobId');
 
     return (
         <>
@@ -121,6 +125,7 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
                     title={agent.name}
                     primaryColor="#2563eb"
                     isOpen={isInternalChatOpen}
+                    showWarning={showWarning}
                 />
             </div>
         </>
