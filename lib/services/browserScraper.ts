@@ -59,6 +59,7 @@ export class BrowserScraper {
   private minQualityScore: number = config.ingestion.minQualityScore;
   private browser: Browser | null = null;
   private onProgress?: ProgressCallback;
+  private onPageScraped?: (page: any) => void | Promise<void>;
 
   // Regex for junk or bot-related paths that should be ignored
   private readonly junkPathRegex = /\/(captcha|botdetect|\.well-known|wp-login|wp-signup|wp-json|xmlrpc|admin|login|logout|cgi-bin|autodiscover|bin|dev|etc|lib|usr|var|tmp|private|backup|config|settings|secret|protected)\//i;
@@ -69,13 +70,15 @@ export class BrowserScraper {
   constructor(
     baseUrl: string,
     maxPages: number = config.ingestion.maxPages,
-    onProgress?: ProgressCallback
+    onProgress?: ProgressCallback,
+    onPageScraped?: (page: any) => void | Promise<void>
   ) {
     this.baseUrl = this.normalizeUrl(baseUrl);
     this.maxPages = maxPages;
     this.baseHostname = new URL(this.baseUrl).hostname.toLowerCase().replace("www.", "");
     this.contentParser = new ContentParser();
     this.onProgress = onProgress;
+    this.onPageScraped = onPageScraped;
   }
 
   private normalizeUrl(url: string): string {
@@ -543,6 +546,11 @@ export class BrowserScraper {
 
                 // Emit progress
                 await this.emitProgress(pages.length, url, 'scraping');
+
+                // Emit page for real-time processing
+                if (this.onPageScraped) {
+                  await this.onPageScraped(page);
+                }
 
                 for (const link of page.links) {
                   if (!inQueue.has(link) && !this.visited.has(link)) {

@@ -100,6 +100,8 @@ export async function GET(
 
     // Fetch real progress from scraping_progress table
     let progress = 0;
+    let pagesScraped = 0;
+    let pagesProcessed = 0;
     try {
       const { createClient } = await import("@/lib/supabase/server");
       const supabase = await createClient();
@@ -107,13 +109,51 @@ export async function GET(
       // Try to get real progress from database
       const { data: progressData } = await supabase
         .from('scraping_progress')
-        .select('pages_scraped, total_pages')
+        .select('pages_scraped, pages_processed, total_pages')
         .eq('job_id', jobId)
         .single();
 
       if (progressData && progressData.total_pages > 0) {
-        progress = Math.round((progressData.pages_scraped / progressData.total_pages) * 100);
-        logger.debug("Real progress from database", { jobId, progress, pagesScraped: progressData.pages_scraped, totalPages: progressData.total_pages });
+        // ✅ NEW FORMULA: 
+        // Scraping is the first 50%, Processing is the next 50%
+        // If scraping is done, we have 50% base.
+        // Then we add (pages_processed / total_pages) * 50
+
+        const scrapingProgress = Math.min((progressData.pages_scraped / progressData.total_pages) * 50, 50);
+
+        // Processing progress depends on how many pages we actually scraped
+        // If we only scraped 10 pages but total was 100, we normalize total_pages in the job script
+        // But here, we just use pages_processed / pages_scraped (if scraped > 0)
+
+        let processingProgress = 0;
+        const totalToProcess = progressData.pages_scraped || progressData.total_pages;
+
+        if (totalToProcess > 0) {
+          processingProgress = Math.min((progressData.pages_processed / totalToProcess) * 50, 50);
+        }
+
+        // If status is "scraping", we only count scraping progress
+        // If status is "processing", we count scraping (full 50%) + processing
+
+        // Simpler approach:
+        // Progress = (Scraped + Processed) / (Total * 2) * 100
+        // This assumes Total is updated to match actual scraped count, which we did in the job script.
+
+        progress = Math.round(((progressData.pages_scraped + progressData.pages_processed) / (progressData.total_pages * 2)) * 100);
+
+        // Store counts for response
+        pagesScraped = progressData.pages_scraped;
+        pagesProcessed = progressData.pages_processed;
+
+        // Cap at 99% if running, 100% if completed
+        if (status === "completed") progress = 100;
+        else if (progress >= 100) progress = 99;
+
+        logger.debug("Real progress from database", {
+          jobId,
+          progress,
+          stats: progressData
+        });
       } else {
         // Fallback to basic progress estimation
         if (status === "running") {
@@ -138,6 +178,8 @@ export async function GET(
         jobId: run.id,
         status,
         progress,
+        pagesScraped,
+        pagesProcessed,
         createdAt: run.createdAt,
         updatedAt: run.updatedAt,
         ...(run.finishedAt && { completedAt: run.finishedAt }),
@@ -177,6 +219,26 @@ export async function DELETE(
     logger.info("Canceling job", { jobId });
 
     await runs.cancel(jobId);
+
+    // ✅ Manually update status in our DB to ensure immediate feedback
+    // even if the job takes a moment to stop
+    try {
+      const { createClient } = await import("@/lib/supabase/server");
+      const supabase = await createClient();
+
+      await supabase
+        .from('scraping_progress')
+        .update({
+          status: 'canceled',
+          updated_at: new Date().toISOString(),
+          error: 'Job canceled by user'
+        })
+        .eq('job_id', jobId);
+
+      logger.info("Updated job status to canceled in DB", { jobId });
+    } catch (dbError) {
+      logger.warn("Failed to update job status in DB during cancellation", { error: dbError });
+    }
 
     return NextResponse.json({
       success: true,

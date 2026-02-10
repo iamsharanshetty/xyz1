@@ -42,7 +42,7 @@ export default function SiteLayout({
           disableTransitionOnChange
         >
           {children}
-          <Toaster />
+          <Toaster position="bottom-right" richColors theme="system" />
         </ThemeProvider>
       </body>
     </html>

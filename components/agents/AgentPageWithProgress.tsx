@@ -49,6 +49,7 @@ export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgre
                     jobId={jobId}
                     onComplete={handleProgressComplete}
                     onError={handleProgressError}
+                    minimal={true}
                 />
             )}
             {children}

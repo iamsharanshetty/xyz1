@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/Label';
 import { Loader2, RefreshCw, Globe, FileText, CheckCircle, ExternalLink } from 'lucide-react';
 import { updateAgentSettings } from '@/lib/actions/agents';
 import { getAgentKnowledgeBase } from '@/lib/actions/knowledge-base';
+import { createClient } from '@/lib/supabase/client';
 import {
     Table,
     TableBody,
@@ -54,19 +55,65 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         fetchPages();
     }, [fetchPages]);
 
-    // Poll for pages if ingesting
+    // Real-time subscription
     useEffect(() => {
-        let interval: NodeJS.Timeout;
-        if (isIngesting) {
-            interval = setInterval(async () => {
-                const res = await getAgentKnowledgeBase(agent.id);
-                if (res.success && res.data) {
-                    setScrapedPages(res.data);
+        const supabase = createClient();
+        const channelName = `kb_updates_${agent.id}`;
+        const currentTrackingUrl = kbUrl || agent.settings?.url;
+
+        if (!currentTrackingUrl) return;
+
+        const channel = supabase
+            .channel(channelName)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'website_embeddings',
+                    filter: `website_url=eq.${currentTrackingUrl}`
+                },
+                (payload) => {
+                    const newRecord = payload.new as any;
+
+                    // Deduplicate logic similar to getAgentKnowledgeBase
+                    const url = newRecord.page_url;
+
+                    // Helper to check if ignored (simplified from server action)
+                    const ignoredExtensions = [
+                        '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico',
+                        '.woff', '.woff2', '.ttf', '.eot', '.json', '.xml', '.map'
+                    ];
+
+                    if (url.includes('/_next/static/') ||
+                        url.includes('/static/') ||
+                        ignoredExtensions.some(ext => url.toLowerCase().endsWith(ext))) {
+                        return;
+                    }
+
+                    setScrapedPages(prev => {
+                        // Check if page already exists
+                        if (prev.some(p => p.url === newRecord.page_url)) {
+                            return prev;
+                        }
+
+                        // Add new page
+                        const newPage: ScrapedPage = {
+                            url: newRecord.page_url,
+                            title: newRecord.metadata?.title || 'Untitled Page',
+                            scrapedAt: newRecord.created_at
+                        };
+
+                        return [newPage, ...prev];
+                    });
                 }
-            }, 3000);
-        }
-        return () => clearInterval(interval);
-    }, [isIngesting, agent.id]);
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [agent.id, kbUrl, agent.settings?.url]);
 
     const handleIngest = async () => {
         if (!kbUrl) return;
