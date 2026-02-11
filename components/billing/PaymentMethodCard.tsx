@@ -32,7 +32,7 @@ export function PaymentMethodCard({ isPro, cardLast4 }: { isPro?: boolean; cardL
     if (!isPro) {
         return (
             <>
-                <Card className="h-full">
+                <Card className="h-full !border-purple-500/20 shadow-2xl shadow-purple-500/10">
                     <CardContent className="flex flex-col justify-between h-full items-center text-center pt-6">
                         <div className="flex flex-col items-center pt-4">
                             <div className="h-10 w-10 bg-slate-100 rounded-full flex items-center justify-center mb-3 dark:bg-slate-800">
@@ -59,7 +59,7 @@ export function PaymentMethodCard({ isPro, cardLast4 }: { isPro?: boolean; cardL
     }
 
     return (
-        <Card className="h-full">
+        <Card className="h-full !border-purple-500/20 shadow-2xl shadow-purple-500/10">
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-medium">Payment Method</CardTitle>

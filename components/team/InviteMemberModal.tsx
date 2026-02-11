@@ -82,7 +82,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
     // If we have a link, show the "Copy Link" UI but as a secondary helper, not a warning
     if (generatedLink) {
         return (
-            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px]">
+            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px] !bg-zinc-950/80 backdrop-blur-xl !border-purple-500/20 shadow-2xl shadow-purple-500/10 ring-1 ring-purple-500/20">
                 <div className="py-6 space-y-4">
                     {warning ? (
                         <div className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg text-sm text-amber-800 dark:text-amber-400 flex items-start gap-2">
@@ -134,7 +134,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
             isOpen={isOpen}
             onClose={onClose}
             title="Invite Team Member"
-            className="sm:max-w-[425px]"
+            className="sm:max-w-[425px] !bg-zinc-950/80 backdrop-blur-xl !border-purple-500/20 shadow-2xl shadow-purple-500/10 ring-1 ring-purple-500/20"
         >
             <form onSubmit={handleInvite} className="space-y-4 py-4">
                 <div className="space-y-4">

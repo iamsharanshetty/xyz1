@@ -16,63 +16,19 @@ export async function ensurePersonalOrganization() {
 
     if (!user) return null;
 
-    // Check if member of any org
-    // PREFER organizations that actually have agents
-    const { data: existingMemberships } = await supabase
-        .from("organization_members" as any)
-        .select(`
-            organization_id,
-            organization:organizations!organization_members_organization_id_fkey (
-                id,
-                agents:agents(id)
-            )
-        `)
-        .eq("user_id", user.id);
-
-    if (existingMemberships && existingMemberships.length > 0) {
-        // Try to find an org with agents first
-        const orgWithAgents = existingMemberships.find((m: any) => m.organization?.agents?.length > 0);
-        if (orgWithAgents) {
-            return (orgWithAgents as any).organization_id;
-        }
-
-        // Fallback to the first one
-        return (existingMemberships[0] as any).organization_id;
-    }
-
+    // Use the ATOMIC RPC to check-or-create the organization
+    // This prevents race conditions where multiple requests trigger duplicate creations
     const orgName = (user.user_metadata?.full_name || "My Workspace") + "'s Org";
 
-    // Use RPC to safe-create org and add user as owner transactionally
-    const { data: newOrgId, error: createError } = await supabase
-        .rpc('create_organization_v2', { org_name: orgName });
+    const { data: orgId, error: rpcError } = await supabase
+        .rpc('ensure_personal_organization', { org_name: orgName });
 
-    if (createError || !newOrgId) {
-        console.error("Failed to create personal org via RPC.", createError);
-
-        // Fallback to service client if RPC fails (e.g. if migration wasn't run)
-        const serviceClient = createServiceClient();
-        const { data: newOrg, error: serviceError } = await serviceClient
-            .from("organizations")
-            .insert({ name: orgName })
-            .select("id")
-            .single();
-
-        if (serviceError || !newOrg) {
-            console.error("Fallback creation also failed.", serviceError);
-            return null;
-        }
-
-        // Add user as owner
-        await serviceClient.from("organization_members").insert({
-            organization_id: newOrg.id,
-            user_id: user.id,
-            role: "owner" as any,
-        });
-
-        return newOrg.id;
+    if (rpcError) {
+        console.error("Failed to ensure personal org via RPC:", rpcError);
+        return null;
     }
 
-    return newOrgId;
+    return orgId;
 }
 
 /**
@@ -88,9 +44,14 @@ export async function switchOrganization(orgId: string) {
 /**
  * Get ALL organizations the user belongs to
  */
-export async function getUserOrganizations() {
+export async function getUserOrganizations(user?: any) {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+
+    // If user not provided, fetch it
+    if (!user) {
+        const { data } = await supabase.auth.getUser();
+        user = data.user;
+    }
 
     if (!user) return [];
 
@@ -188,9 +149,9 @@ export async function createOrganization(name: string) {
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    // Use RPC for transactionality if available
+    // Use RPC for transactionality and to allow multiple orgs
     const { data: orgId, error: rpcError } = await supabase
-        .rpc('create_organization_v2', { org_name: name });
+        .rpc('create_new_organization', { org_name: name });
 
     if (rpcError) {
         console.error("RPC creation failed:", rpcError);
@@ -202,7 +163,9 @@ export async function createOrganization(name: string) {
     const cookieStore = await cookies();
     cookieStore.set("active_org_id", orgId, { path: "/", maxAge: 60 * 60 * 24 * 30 });
 
-    revalidatePath("/dashboard");
+    // Revalidate the entire layout to ensure the Team Switcher updates
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard", "layout");
     return { success: true, orgId };
 }
 
@@ -228,9 +191,14 @@ export async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
 /**
  * Get the current user's organization and members
  */
-export async function getOrganizationDetails() {
+export async function getOrganizationDetails(user?: any) {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+
+    // If user not provided, fetch it
+    if (!user) {
+        const { data } = await supabase.auth.getUser();
+        user = data.user;
+    }
 
     if (!user) return { error: "Unauthorized" };
 
@@ -539,17 +507,20 @@ export async function acceptInvitation(token: string) {
 /**
  * Update organization name
  */
-export async function updateOrganizationName(newName: string) {
+/**
+ * Update organization name
+ */
+export async function updateOrganizationName(orgId: string, newName: string) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    const orgId = await ensurePersonalOrganization();
-    if (!orgId) return { success: false, error: "No organization found" };
-
-    // Check permissions (Owner/Admin only) - relying on RLS or simple check
-    // Ideally we check if user is owner/admin of orgId
+    // Check permissions (Owner/Admin only)
+    const isAllowed = await checkUserRole(orgId, ['owner', 'admin']);
+    if (!isAllowed) {
+        return { success: false, error: "Permission denied. Only Owners and Admins can update organization settings." };
+    }
 
     // Update
     const { error } = await supabase
@@ -562,7 +533,88 @@ export async function updateOrganizationName(newName: string) {
         return { success: false, error: error.message };
     }
 
-    revalidatePath("/dashboard");
     revalidatePath("/dashboard/settings");
+    revalidatePath("/", "layout"); // Update header
+    return { success: true };
+}
+
+/**
+ * Update organization logo
+ */
+export async function updateOrganizationLogo(orgId: string, logoUrl: string) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return { success: false, error: "Unauthorized" };
+
+    // Check permissions (Owner/Admin only)
+    const isAllowed = await checkUserRole(orgId, ['owner', 'admin']);
+    if (!isAllowed) {
+        return { success: false, error: "Permission denied. Only Owners and Admins can update organization settings." };
+    }
+
+    // Update
+    const { error } = await supabase
+        .from("organizations" as any)
+        .update({ logo_url: logoUrl })
+        .eq("id", orgId);
+
+    if (error) {
+        console.error("Update org logo error:", error);
+        return { success: false, error: error.message };
+    }
+
+    revalidatePath("/dashboard/settings");
+    // Also revalidate layout to update header
+    revalidatePath("/", "layout");
+    return { success: true };
+}
+
+/**
+ * Delete an organization (Owner only)
+ */
+export async function deleteOrganization(orgId: string) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return { success: false, error: "Unauthorized" };
+
+    // 1. Verify Ownership
+    const { data: membership } = await supabase
+        .from("organization_members" as any)
+        .select("role")
+        .eq("organization_id", orgId)
+        .eq("user_id", user.id)
+        .single();
+
+    if (!membership || (membership as any).role !== 'owner') {
+        return { success: false, error: "Permission denied. Only the Owner can delete the organization." };
+    }
+
+    // 2. Delete the Organization
+    // Cascade delete should handle members, invitations, etc. if configured in DB.
+    // If not, we might need to delete related records first. Assuming cascade is set up or RLS allows.
+    const { error } = await supabase
+        .from("organizations" as any)
+        .delete()
+        .eq("id", orgId);
+
+    if (error) {
+        console.error("Delete org error:", error);
+        return { success: false, error: error.message };
+    }
+
+    // 3. Handle Active Org Cookie
+    const cookieStore = await cookies();
+    const activeOrgId = cookieStore.get("active_org_id")?.value;
+
+    if (activeOrgId === orgId) {
+        cookieStore.delete("active_org_id");
+        // We let ensurePersonalOrganization handle picking a new one on next load
+    }
+
+    // 4. Revalidate
+    revalidatePath("/", "layout"); // Update TeamSwitcher everywhere
+    revalidatePath("/dashboard", "layout");
     return { success: true };
 }

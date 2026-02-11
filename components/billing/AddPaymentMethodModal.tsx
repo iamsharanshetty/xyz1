@@ -44,6 +44,7 @@ export function AddPaymentMethodModal({ isOpen, onClose }: AddPaymentMethodModal
             isOpen={isOpen}
             onClose={onClose}
             title="Add Payment Method"
+            className="!border-purple-500/20 shadow-2xl shadow-purple-500/10"
         >
             <div className="mb-4 text-sm text-muted-foreground">
                 Enter your card details to upgrade to the Pro plan.

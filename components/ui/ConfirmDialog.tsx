@@ -53,7 +53,7 @@ export function ConfirmDialog({
             <Button
                 variant={variant === "danger" ? "destructive" : "default"}
                 onClick={onConfirm}
-                loading={isLoading}
+                isLoading={isLoading}
                 className={cn(
                     "min-w-[100px]",
                     variant === "warning" && "bg-amber-600 hover:bg-amber-700 text-white"

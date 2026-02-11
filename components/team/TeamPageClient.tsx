@@ -43,7 +43,7 @@ export default function TeamPageClient({ initialMembers, initialInvitations, org
             </div>
 
             {/* Main Content Card */}
-            <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden dark:bg-black dark:border-zinc-800">
                 <RealtimeTeamTable
                     key={organization?.id}
                     initialMembers={initialMembers}

@@ -133,20 +133,20 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
             )}
 
             <table className="w-full border-collapse">
-                <thead className="bg-[#fafafa] dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800">
+                <thead className="bg-gray-50/50 border-b border-gray-200 dark:bg-zinc-900/50 dark:border-zinc-800">
                     <tr>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[40%]">Member</th>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Role</th>
-                        <th className="text-left py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Joined</th>
-                        {canManage && <th className="text-right py-4 px-6 text-xs font-bold text-slate-900 dark:text-slate-200 w-[20%]">Actions</th>}
+                        <th className="text-left py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider w-[40%] dark:text-zinc-400">Member</th>
+                        <th className="text-left py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider w-[20%] dark:text-zinc-400">Role</th>
+                        <th className="text-left py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider w-[20%] dark:text-zinc-400">Joined</th>
+                        {canManage && <th className="text-right py-4 px-6 text-xs font-bold text-gray-500 uppercase tracking-wider w-[20%] dark:text-zinc-400">Actions</th>}
                     </tr>
                 </thead>
                 <tbody>
                     {members.map((member) => (
-                        <tr key={member.id} className="border-b border-slate-50 last:border-none hover:bg-slate-50/50 transition-colors">
+                        <tr key={member.id} className="border-b border-gray-100 last:border-none hover:bg-gray-50/50 transition-colors dark:border-zinc-800 dark:hover:bg-zinc-900/50">
                             <td className="py-4 px-6">
                                 <div className="flex items-center gap-3">
-                                    <div className="h-10 w-10 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 font-bold shrink-0">
+                                    <div className="h-10 w-10 rounded-full bg-gray-100 overflow-hidden border border-gray-200 flex items-center justify-center text-gray-500 font-bold shrink-0 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-400">
                                         {member.profile?.avatar_url ? (
                                             <img src={member.profile.avatar_url} alt={member.profile.full_name || ""} className="h-full w-full object-cover" />
                                         ) : (
@@ -154,10 +154,10 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
                                         )}
                                     </div>
                                     <div className="flex flex-col">
-                                        <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                        <span className="text-sm font-semibold text-gray-900 dark:text-zinc-100">
                                             {member.profile?.full_name || "Unknown User"}
                                         </span>
-                                        <span className="text-xs text-slate-500">{member.profile?.email}</span>
+                                        <span className="text-xs text-gray-500 dark:text-zinc-500">{member.profile?.email}</span>
                                     </div>
                                 </div>
                             </td>
@@ -165,12 +165,12 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
                                 <span className={cn(
                                     "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
                                     (member.role === 'owner' || member.role === 'admin') ? "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800" :
-                                        "bg-slate-50 text-slate-700 border-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                                        "bg-gray-100 text-gray-700 border-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
                                 )}>
-                                    {member.role === 'owner' ? 'Admin' : member.role}
+                                    {member.role === 'owner' ? 'Owner' : member.role}
                                 </span>
                             </td>
-                            <td className="py-4 px-6 text-sm text-slate-500">
+                            <td className="py-4 px-6 text-sm text-gray-500 dark:text-zinc-400">
                                 {new Date(member.created_at).toLocaleDateString('en-GB')}
                             </td>
                             {canManage && (
@@ -178,10 +178,10 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-8 w-8 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                        className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:text-zinc-500 dark:hover:text-red-400 dark:hover:bg-red-900/20"
                                         onClick={() => handleRemoveMember(member)}
                                         disabled={member.role === 'owner'}
-                                        title={member.role === 'owner' ? "Cannot remove owner" : "Remove member"}
+                                        title={member.role === 'owner' ? "Owners cannot be removed. Delete the organization instead." : "Remove member"}
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </Button>

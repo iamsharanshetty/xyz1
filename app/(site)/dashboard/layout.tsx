@@ -50,9 +50,15 @@ export default async function DashboardLayout({
 
     // Fetch Organization Details for TeamSwitcher
     const { getOrganizationDetails, getUserOrganizations } = await import("@/lib/actions/organization")
-    const orgDetails = await getOrganizationDetails()
+
+    // Parallelize detailed fetches, passing the user object to avoid re-fetching auth
+    // This removes the "Waterfall" effect where it waited for orgDetails before userOrgs
+    const [orgDetails, userOrganizations] = await Promise.all([
+        getOrganizationDetails(supabaseUser),
+        getUserOrganizations(supabaseUser)
+    ]);
+
     const initialOrganization = 'error' in orgDetails ? null : orgDetails.organization
-    const userOrganizations = await getUserOrganizations();
 
     return (
         <div className="flex min-h-screen bg-background">

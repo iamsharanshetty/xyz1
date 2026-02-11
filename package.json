@@ -47,6 +47,7 @@
     "payload": "^3.74.0",
     "pdf-parse": "^1.1.1",
     "pg": "^8.18.0",
+    "postgres": "^3.4.8",
     "puppeteer": "^23.8.0",
     "puppeteer-core": "^23.8.0",
     "react": "19.0.1",

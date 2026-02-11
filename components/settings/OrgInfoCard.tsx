@@ -37,14 +37,30 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
     const handleSave = async () => {
         setSaving(true);
 
+        if (!organization?.id) {
+            toast.error("Organization ID missing");
+            setSaving(false);
+            return;
+        }
+
         // Update Org Name
         if (orgName !== initialName) {
             const { updateOrganizationName } = await import("@/lib/actions/organization");
-            const res = await updateOrganizationName(orgName);
+            const res = await updateOrganizationName(organization.id, orgName);
             if (!res.success) {
-                toast.error("Failed to update organization name");
+                toast.error("Failed to update organization name: " + (res.error || "Unknown error"));
                 setSaving(false);
                 return;
+            }
+        }
+
+        // Update Logo properly on the organization record
+        if (logoUrl !== initialLogo) {
+            const { updateOrganizationLogo } = await import("@/lib/actions/organization");
+            // @ts-ignore
+            const res = await updateOrganizationLogo(organization.id, logoUrl!);
+            if (!res.success) {
+                toast.error("Failed to update organization logo: " + (res.error || "Unknown error"));
             }
         }
 
@@ -56,7 +72,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         const res = await updateSettings({
             org_name: orgName, // Keep syncing to profile for fallback
             org_website: website,
-            org_logo: logoUrl
+            // org_logo: logoUrl // No longer needed here as we save to org table
         });
 
         if (res.success) {
@@ -107,7 +123,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
     };
 
     return (
-        <Card className="glass-card rounded-3xl border-none shadow-lg overflow-hidden transition-all duration-300">
+        <Card className="bg-black rounded-3xl border border-white/5 shadow-2xl shadow-black overflow-hidden transition-all duration-300">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
                 <CardTitle className="text-lg font-bold">Organization Info</CardTitle>
                 <Button onClick={handleSave} disabled={saving} size="sm">
@@ -125,7 +141,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
                             <Input
                                 value={orgName}
                                 onChange={(e) => setOrgName(e.target.value)}
-                                className="bg-slate-50 border-transparent focus:bg-white focus:border-blue-600 transition-colors h-10 text-sm font-medium text-slate-700 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-100 dark:focus:border-blue-500"
+                                className="bg-zinc-950 border-zinc-900 focus:bg-black focus:border-zinc-800 transition-colors h-10 text-sm font-medium text-zinc-400 dark:bg-zinc-950 dark:border-zinc-900 dark:text-zinc-300 dark:focus:border-zinc-700"
                             />
                         </div>
                         <div className="space-y-2">
@@ -134,13 +150,13 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
                                 <Input
                                     value={organization?.id || "N/A"}
                                     readOnly
-                                    className="bg-slate-100 text-slate-500 font-mono text-xs dark:bg-slate-900"
+                                    className="bg-zinc-950 border-zinc-900 text-zinc-600 font-mono text-xs dark:bg-zinc-950 dark:border-zinc-900"
                                 />
                             </div>
                         </div>
                         <div className="space-y-2">
                             <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Member Since</label>
-                            <div className="text-sm text-muted-foreground p-2 bg-slate-50 rounded dark:bg-slate-900">
+                            <div className="text-sm text-muted-foreground p-2 bg-zinc-950 border border-zinc-900 rounded dark:bg-zinc-950 dark:border-zinc-900">
                                 {organization?.created_at ? new Date(organization.created_at).toLocaleDateString('en-US') : "Unknown"}
                             </div>
                         </div>
@@ -148,8 +164,8 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
 
                     {/* Right Side: Upload */}
                     <div className="w-full lg:w-[320px] flex-shrink-0">
-                        <div className="bg-white border-2 border-slate-50 rounded-lg overflow-hidden flex flex-col items-center dark:bg-slate-950 dark:border-slate-800 relative group">
-                            <div className="h-[120px] w-full flex items-center justify-center bg-white dark:bg-slate-900 overflow-hidden relative">
+                        <div className="bg-zinc-950 border-2 border-zinc-900 rounded-lg overflow-hidden flex flex-col items-center dark:bg-zinc-950 dark:border-zinc-900 relative group">
+                            <div className="h-[120px] w-full flex items-center justify-center bg-zinc-950 dark:bg-zinc-950 overflow-hidden relative">
                                 {logoUrl ? (
                                     <img
                                         src={logoUrl}
@@ -173,7 +189,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
                                 variant="ghost"
                                 onClick={handleUploadClick}
                                 disabled={uploading}
-                                className="w-full bg-slate-50 hover:bg-slate-100 text-blue-600 font-bold h-10 rounded-none transition-colors dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-blue-400"
+                                className="w-full bg-zinc-950 hover:bg-zinc-900 text-zinc-400 font-bold h-10 rounded-none transition-colors border-t border-zinc-900 dark:bg-zinc-950 dark:hover:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-900"
                             >
                                 {uploading ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />

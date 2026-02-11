@@ -7,6 +7,7 @@ export interface Organization {
     created_at: string;
     updated_at: string;
     agent_count?: number;
+    logo_url?: string;
 }
 
 export interface OrganizationMember {

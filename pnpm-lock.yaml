@@ -25,7 +25,7 @@ importers:
         version: 1.2.3(@langchain/core@1.1.17(@opentelemetry/api@1.9.0)(@opentelemetry/sdk-trace-base@2.0.1(@opentelemetry/api@1.9.0))(openai@4.104.0(encoding@0.1.13)(ws@8.19.0)(zod@3.25.76)))(ws@8.19.0)
       '@payloadcms/db-postgres':
         specifier: ^3.74.0
-        version: 3.74.0(@opentelemetry/api@1.9.0)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))
+        version: 3.74.0(@opentelemetry/api@1.9.0)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(postgres@3.4.8)
       '@payloadcms/next':
         specifier: ^3.74.0
         version: 3.74.0(@types/react@19.0.1)(graphql@16.12.0)(monaco-editor@0.55.1)(next@15.4.10(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.0)(react-dom@19.0.1(react@19.0.1))(react@19.0.1)(sass@1.77.4))(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(react-dom@19.0.1(react@19.0.1))(react@19.0.1)(typescript@5.9.3)
@@ -149,6 +149,9 @@ importers:
       pg:
         specifier: ^8.18.0
         version: 8.18.0
+      postgres:
+        specifier: ^3.4.8
+        version: 3.4.8
       puppeteer:
         specifier: ^23.8.0
         version: 23.11.1(typescript@5.9.3)
@@ -7765,6 +7768,10 @@ packages:
   postgres-range@1.1.4:
     resolution: {integrity: sha512-i/hbxIE9803Alj/6ytL7UHQxRvZkI9O4Sy+J3HGc4F4oo/2eQAjTSNJ0bfxyse3bH0nuVesCk+3IRLaMtG3H6w==}
 
+  postgres@3.4.8:
+    resolution: {integrity: sha512-d+JFcLM17njZaOLkv6SCev7uoLaBtfK86vMUXhW1Z4glPWh4jozno9APvW/XKFJ3CCxVoC7OL38BqRydtu5nGg==}
+    engines: {node: '>=12'}
+
   prelude-ls@1.2.1:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
@@ -12075,13 +12082,13 @@ snapshots:
 
   '@oxc-project/types@0.107.0': {}
 
-  '@payloadcms/db-postgres@3.74.0(@opentelemetry/api@1.9.0)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))':
+  '@payloadcms/db-postgres@3.74.0(@opentelemetry/api@1.9.0)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(postgres@3.4.8)':
     dependencies:
-      '@payloadcms/drizzle': 3.74.0(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(pg@8.16.3)
+      '@payloadcms/drizzle': 3.74.0(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(pg@8.16.3)(postgres@3.4.8)
       '@types/pg': 8.10.2
       console-table-printer: 2.12.1
       drizzle-kit: 0.31.7
-      drizzle-orm: 0.44.7(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(pg@8.16.3)
+      drizzle-orm: 0.44.7(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(pg@8.16.3)(postgres@3.4.8)
       payload: 3.74.0(graphql@16.12.0)(typescript@5.9.3)
       pg: 8.16.3
       prompts: 2.4.2
@@ -12118,11 +12125,11 @@ snapshots:
       - sqlite3
       - supports-color
 
-  '@payloadcms/drizzle@3.74.0(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(pg@8.16.3)':
+  '@payloadcms/drizzle@3.74.0(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(payload@3.74.0(graphql@16.12.0)(typescript@5.9.3))(pg@8.16.3)(postgres@3.4.8)':
     dependencies:
       console-table-printer: 2.12.1
       dequal: 2.0.3
-      drizzle-orm: 0.44.7(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(pg@8.16.3)
+      drizzle-orm: 0.44.7(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(pg@8.16.3)(postgres@3.4.8)
       payload: 3.74.0(graphql@16.12.0)(typescript@5.9.3)
       prompts: 2.4.2
       to-snake-case: 1.0.0
@@ -15144,12 +15151,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  drizzle-orm@0.44.7(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(pg@8.16.3):
+  drizzle-orm@0.44.7(@opentelemetry/api@1.9.0)(@types/pg@8.10.2)(mysql2@3.15.3)(pg@8.16.3)(postgres@3.4.8):
     optionalDependencies:
       '@opentelemetry/api': 1.9.0
       '@types/pg': 8.10.2
       mysql2: 3.15.3
       pg: 8.16.3
+      postgres: 3.4.8
 
   dunder-proto@1.0.1:
     dependencies:
@@ -18057,6 +18065,8 @@ snapshots:
   postgres-interval@3.0.0: {}
 
   postgres-range@1.1.4: {}
+
+  postgres@3.4.8: {}
 
   prelude-ls@1.2.1: {}
 

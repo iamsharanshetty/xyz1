@@ -164,8 +164,12 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                         className="w-[200px] justify-between bg-card border-border/50 text-xs font-bold text-foreground hover:bg-secondary hover:text-foreground transition-all h-9"
                     >
                         <div className="flex items-center gap-2 truncate">
-                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                                <Building2 className="h-3 w-3 text-white" />
+                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground overflow-hidden">
+                                {organization?.logo_url ? (
+                                    <img src={organization.logo_url} alt={organization.name} className="w-full h-full object-cover" />
+                                ) : (
+                                    <Building2 className="h-3 w-3 text-white" />
+                                )}
                             </div>
                             <span className="truncate">{displayName}</span>
                         </div>
@@ -178,8 +182,12 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     <div className="max-h-[300px] overflow-y-auto scrollbar-hide">
                         {userOrgs.map((org) => (
                             <DropdownMenuItem key={org.id} className="gap-2 cursor-pointer" onClick={() => handleSwitch(org)}>
-                                <div className="flex h-5 w-5 items-center justify-center rounded-md border bg-background shrink-0">
-                                    <Rocket className="h-3 w-3" />
+                                <div className="flex h-5 w-5 items-center justify-center rounded-md border bg-background shrink-0 overflow-hidden">
+                                    {org.logo_url ? (
+                                        <img src={org.logo_url} alt={org.name} className="w-full h-full object-cover" />
+                                    ) : (
+                                        <Rocket className="h-3 w-3" />
+                                    )}
                                 </div>
                                 <div className="flex flex-col flex-1 min-w-0">
                                     <span className="truncate text-sm font-medium">{org.name}</span>
