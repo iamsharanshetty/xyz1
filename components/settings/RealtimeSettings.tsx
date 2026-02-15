@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { OrgInfoCard } from "@/components/settings/OrgInfoCard";
-import { AllowedDomainsCard } from "@/components/settings/AllowedDomainsCard";
-import { DefaultAgentSettingsCard } from "@/components/settings/DefaultAgentSettingsCard";
 import { SecurityAccessCard } from "@/components/settings/SecurityAccessCard";
 
 import { Organization } from "@/types/organization";
@@ -44,14 +42,6 @@ export default function RealtimeSettings({
                 initialWebsite={(organization as any)?.website_url || orgSettings.org_website || profile.website_url || ""}
                 initialLogo={(organization as any)?.logo_url || orgSettings.org_logo || ""}
                 organization={organization}
-            />
-
-            <AllowedDomainsCard
-                initialDomains={orgSettings.allowed_domains || []}
-            />
-
-            <DefaultAgentSettingsCard
-                initialSettings={orgSettings.default_agent_settings || {}}
             />
 
             <SecurityAccessCard email={profile.email || ""} />

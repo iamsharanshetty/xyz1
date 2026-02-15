@@ -1262,13 +1262,13 @@ Answer:`;
       const negativeCount =
         data?.filter((f) => f.feedback_rating === -1).length || 0;
       const satisfactionRate =
-        totalFeedback > 0 ? (positiveCount / totalFeedback) * 100 : 0;
+        totalFeedback > 0 ? (positiveCount / totalFeedback) : 0;
 
       const stats = {
         totalFeedback,
         positiveCount,
         negativeCount,
-        satisfactionRate: Math.round(satisfactionRate * 100) / 100,
+        satisfactionRate: totalFeedback > 0 ? positiveCount / totalFeedback : 0,
       };
 
       logger.info("Feedback stats retrieved", { agentId, stats });

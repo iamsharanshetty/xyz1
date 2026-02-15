@@ -55,7 +55,7 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
     }, [supabase]);
 
     return (
-        <Card className="rounded-3xl border-none shadow-lg bg-white/50 dark:bg-slate-900/50 backdrop-blur-md overflow-hidden h-full">
+        <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden h-full">
             <div className="p-6 border-b border-border/10">
                 <h3 className="font-bold text-lg text-foreground tracking-tight">Recent Activity</h3>
                 <p className="text-sm text-muted-foreground font-medium">Live updates from your workspace</p>

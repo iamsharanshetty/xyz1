@@ -44,7 +44,7 @@ export function FilterBar({
                     value={statusFilter || "all"}
                     onValueChange={(val) => onStatusChange?.(val === "all" ? "" : val)}
                 >
-                    <SelectTrigger className="h-10 w-[140px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors">
+                    <SelectTrigger className="h-10 w-[180px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors whitespace-nowrap">
                         <div className="flex items-center gap-2">
                             <Filter className="h-3.5 w-3.5" />
                             <SelectValue placeholder="STATUS" />
@@ -63,7 +63,7 @@ export function FilterBar({
                     value={typeFilter || "all"}
                     onValueChange={(val) => onTypeChange?.(val === "all" ? "" : val)}
                 >
-                    <SelectTrigger className="h-10 w-[140px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors">
+                    <SelectTrigger className="h-10 w-[180px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors whitespace-nowrap">
                         <div className="flex items-center gap-2">
                             <Filter className="h-3.5 w-3.5" />
                             <SelectValue placeholder="TYPE" />

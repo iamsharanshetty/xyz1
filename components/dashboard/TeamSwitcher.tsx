@@ -4,8 +4,6 @@ import * as React from "react"
 import { createClient } from "@/lib/supabase/client"
 import {
     ChevronsUpDown,
-    Plus,
-    Rocket,
     Users,
     Building2,
     Check
@@ -161,11 +159,15 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     <Button
                         variant="outline"
                         role="combobox"
-                        className="w-[200px] justify-between bg-card border-border/50 text-xs font-bold text-foreground hover:bg-secondary hover:text-foreground transition-all h-9"
+                        className="w-[200px] justify-between bg-card border-border/50 text-sm font-medium text-foreground hover:bg-secondary hover:text-foreground transition-all h-9"
                     >
                         <div className="flex items-center gap-2 truncate">
-                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                                <Building2 className="h-3 w-3 text-white" />
+                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground overflow-hidden">
+                                {organization?.logo_url ? (
+                                    <img src={organization.logo_url} alt={organization.name} className="w-full h-full object-cover" />
+                                ) : (
+                                    <Building2 className="h-3 w-3 text-white" />
+                                )}
                             </div>
                             <span className="truncate">{displayName}</span>
                         </div>
@@ -178,34 +180,32 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     <div className="max-h-[300px] overflow-y-auto scrollbar-hide">
                         {userOrgs.map((org) => (
                             <DropdownMenuItem key={org.id} className="gap-2 cursor-pointer" onClick={() => handleSwitch(org)}>
-                                <div className="flex h-5 w-5 items-center justify-center rounded-md border bg-background shrink-0">
-                                    <Rocket className="h-3 w-3" />
+                                <div className="flex h-5 w-5 items-center justify-center rounded-md border bg-background shrink-0 overflow-hidden">
+                                    {org.logo_url ? (
+                                        <img src={org.logo_url} alt={org.name} className="w-full h-full object-cover" />
+                                    ) : (
+                                        <Building2 className="h-3 w-3 text-muted-foreground" />
+                                    )}
                                 </div>
-                                <div className="flex flex-col flex-1 min-w-0">
-                                    <span className="truncate text-sm font-medium">{org.name}</span>
+                                <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+                                    <span className="truncate text-sm font-medium text-foreground">{org.name}</span>
                                     <span className="text-[10px] text-muted-foreground">
                                         {org.agent_count || 0} {(org.agent_count === 1) ? 'Agent' : 'Agents'}
                                     </span>
                                 </div>
-                                {organization?.id === org.id && <Check className="h-4 w-4 shrink-0" />}
+                                {organization?.id === org.id && <Check className="h-4 w-4 shrink-0 opacity-50" />}
                             </DropdownMenuItem>
                         ))}
                     </div>
 
                     <DropdownMenuSeparator />
 
-                    <DropdownMenuItem onClick={() => router.push("/dashboard/settings")} className="cursor-pointer">
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                            <Rocket className="h-3 w-3" />
-                            Team Settings
-                        </div>
+                    <DropdownMenuItem onClick={() => router.push("/dashboard/settings")} className="cursor-pointer text-sm font-medium">
+                        Team Settings
                     </DropdownMenuItem>
 
-                    <DropdownMenuItem onClick={() => setShowCreateModal(true)} className="cursor-pointer">
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                            <Plus className="h-3 w-3" />
-                            Create New Team
-                        </div>
+                    <DropdownMenuItem onClick={() => setShowCreateModal(true)} className="cursor-pointer text-sm font-medium">
+                        Create New Team
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

@@ -66,7 +66,7 @@ export default function RealtimeAgentList({ initialAgents }: { initialAgents: Ag
     const hasAgents = agents.length > 0;
 
     return (
-        <Card className="rounded-3xl border-none shadow-lg bg-white/50 dark:bg-slate-900/50 backdrop-blur-md overflow-hidden">
+        <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden">
             <div className="p-6 border-b border-border/10 flex items-center justify-between">
                 <div>
                     <h3 className="font-bold text-lg text-foreground tracking-tight">Deployed Agents</h3>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createClient } from "@/lib/supabase/client";
 import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowRight, Bot, Check, LayoutDashboard, Loader2, Sparkles, X, AlertCircle } from "lucide-react";
@@ -63,7 +64,74 @@ function CreateAgentPageContent() {
     }
   }, [urlFromParam]);
 
-  // Cleanup polling interval on unmount
+  // ✅ Supabase Realtime Subscription
+  React.useEffect(() => {
+    if (!currentJobId) return;
+
+    console.log("🔌 Setting up Supabase Realtime for job:", currentJobId);
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`job-${currentJobId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'scraping_progress',
+          filter: `job_id=eq.${currentJobId}`,
+        },
+        (payload) => {
+          const newData = payload.new as any;
+          console.log("⚡ Realtime Update:", newData);
+
+          if (newData.total_pages > 0) {
+            // Calculate progress based on scraping + processing
+            // Logic: 50% for scraping, 50% for processing
+            const scrapingProgress = Math.min((newData.pages_scraped / newData.total_pages) * 50, 50);
+
+            let processingProgress = 0;
+            // Processing denominator is pages_scraped (if available) or total_pages
+            const totalToProcess = newData.pages_scraped || newData.total_pages;
+            if (totalToProcess > 0) {
+              processingProgress = Math.min((newData.pages_processed / totalToProcess) * 50, 50);
+            }
+
+            const totalProgress = Math.round(scrapingProgress + processingProgress);
+
+            setRealProgress(totalProgress);
+            setPagesScraped(newData.pages_scraped);
+            setPagesProcessed(newData.pages_processed);
+
+            // Map progress to steps
+            const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
+            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+
+            if (newData.status === 'completed') {
+              setRealProgress(100);
+              setProgressIndex(PROGRESS_STEPS.length - 1);
+              setIsLoading(false);
+              setStep("settings");
+              setAnalysisResult({
+                success: true,
+                pages: newData.pages_processed
+              }); // Basic result, details fetched by component if needed
+            } else if (newData.status === 'failed') {
+              setError(newData.error_message || "Job failed");
+              setIsLoading(false);
+              setStep("input");
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentJobId]);
+
+  // Cleanup polling interval on unmount (keeping polling as fallback/initial check)
   React.useEffect(() => {
     return () => {
       if (pollingIntervalRef.current) {
@@ -346,7 +414,7 @@ function CreateAgentPageContent() {
             </p>
           </div>
 
-          <Card className="border-border/50 shadow-2xl shadow-blue-500/10 bg-card/80 backdrop-blur-sm overflow-hidden p-2">
+          <Card className="border-purple-500/20 shadow-2xl shadow-purple-500/20 bg-card/80 backdrop-blur-sm overflow-hidden p-2">
             <CardContent className="p-8 space-y-8">
               <div className="space-y-4">
                 <div className="space-y-2 text-left">
@@ -391,8 +459,8 @@ function CreateAgentPageContent() {
                         key={role.id}
                         htmlFor={role.id}
                         className={cn(
-                          "relative flex items-center space-x-3 rounded-xl border border-border p-4 cursor-pointer transition-all duration-200 hover:border-blue-500/30 hover:bg-blue-500/5",
-                          selectedRole === role.id ? "border-blue-500 bg-blue-500/5 ring-1 ring-blue-500" : "bg-card"
+                          "relative flex items-center space-x-3 rounded-xl border border-purple-500/20 p-4 cursor-pointer transition-all duration-200 hover:border-purple-500/40 hover:bg-purple-500/5",
+                          selectedRole === role.id ? "border-purple-500 bg-purple-500/10 ring-1 ring-purple-500" : "bg-card"
                         )}
                       >
                         <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
@@ -434,7 +502,7 @@ function CreateAgentPageContent() {
       {/* Step 2: Generating */}
       {step === "generating" && (
         <div className="w-full max-w-lg space-y-8">
-          <Card className="border-0 shadow-2xl">
+          <Card className="border border-purple-500/20 shadow-2xl shadow-purple-500/10">
             <CardHeader className="text-center pb-6">
               <CardTitle className="text-2xl mb-2">
                 Building Your AI Agent
@@ -461,7 +529,6 @@ function CreateAgentPageContent() {
                 </p>
               </div>
 
-              {/* Simple Line Progress Bar */}
               <div className="space-y-2">
                 <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden shadow-inner">
                   <div
@@ -472,6 +539,16 @@ function CreateAgentPageContent() {
                       <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-r from-transparent to-white/30 animate-shimmer" />
                     )}
                   </div>
+                </div>
+
+                {/* ✅ Live Counters */}
+                <div className="flex justify-between text-xs text-muted-foreground px-1">
+                  <span>
+                    {pagesScraped > 0 ? `Scraped: ${pagesScraped} pages` : 'Initializing scraper...'}
+                  </span>
+                  <span>
+                    {pagesProcessed > 0 ? `Processed: ${pagesProcessed} pages` : 'Waiting for content...'}
+                  </span>
                 </div>
               </div>
 
@@ -569,7 +646,7 @@ function CreateAgentPageContent() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-              <Card className="border-border/50 bg-card/30 backdrop-blur-sm shadow-xl flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
+              <Card className="border-purple-500/20 bg-card/30 backdrop-blur-sm shadow-xl shadow-purple-500/10 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
                 <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-emerald-500/5 opacity-50" />
                 <CardContent className="relative flex flex-col items-center justify-center space-y-6 py-8">
                   <motion.div
@@ -611,7 +688,7 @@ function CreateAgentPageContent() {
                 </CardContent>
               </Card>
 
-              <Card className="border-border/50 bg-card shadow-sm h-full flex flex-col justify-center">
+              <Card className="border-purple-500/20 bg-card shadow-sm shadow-purple-500/5 h-full flex flex-col justify-center">
                 <CardContent className="p-8 space-y-6">
                   <div className="space-y-2">
                     <h3 className="font-semibold text-lg">What's Next?</h3>

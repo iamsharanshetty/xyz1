@@ -15,7 +15,7 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
     if (!usage) {
         // Skeleton state
         return (
-            <Card className="glass-card rounded-3xl border-none shadow-lg overflow-hidden h-full">
+            <Card className="glass-card rounded-3xl !border-purple-500/20 shadow-2xl shadow-purple-500/10 overflow-hidden h-full">
                 <CardHeader>
                     <div className="h-4 w-32 bg-slate-100 rounded animate-pulse" />
                 </CardHeader>
@@ -36,7 +36,7 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
     const conversationsPercent = isPro ? 5 : Math.min(100, (conversationsCount / planLimit.conversations) * 100);
 
     return (
-        <Card className="glass-card rounded-3xl border-none shadow-lg overflow-hidden h-full transition-all duration-300">
+        <Card className="glass-card rounded-3xl !border-purple-500/20 shadow-2xl shadow-purple-500/10 overflow-hidden h-full transition-all duration-300">
             <CardHeader>
                 <CardTitle className="text-sm font-medium">Usage Summary</CardTitle>
             </CardHeader>

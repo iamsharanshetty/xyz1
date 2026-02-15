@@ -80,7 +80,7 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
 
     return (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            <Card className="rounded-3xl border-none shadow-lg bg-gradient-to-br from-white/80 to-white/50 dark:from-slate-900/80 dark:to-slate-900/50 backdrop-blur-md overflow-hidden relative group hover:shadow-xl transition-all duration-300">
+            <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden relative group hover:shadow-md dark:hover:bg-black/40 transition-all duration-300">
                 <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
                     <div className="p-2 bg-blue-500/10 rounded-xl">
                         <Bot className="w-5 h-5 text-blue-500" />
@@ -90,14 +90,13 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
                     <p className="text-sm font-medium text-muted-foreground mb-1">Total Agents</p>
                     <h3 className="text-3xl font-bold text-foreground tracking-tight">{stats.total}</h3>
                     <div className="mt-4 flex items-center text-xs text-muted-foreground">
-                        <span className="inline-block w-2 H-2 rounded-full bg-blue-500 mr-2"></span>
+                        <span className="inline-block w-2 h-2 rounded-full bg-blue-500 mr-2"></span>
                         Deployed across sites
                     </div>
                 </div>
-                <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </Card>
 
-            <Card className="rounded-3xl border-none shadow-lg bg-gradient-to-br from-white/80 to-white/50 dark:from-slate-900/80 dark:to-slate-900/50 backdrop-blur-md overflow-hidden relative group hover:shadow-xl transition-all duration-300">
+            <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden relative group hover:shadow-md dark:hover:bg-black/40 transition-all duration-300">
                 <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
                     <div className="p-2 bg-emerald-500/10 rounded-xl">
                         <Activity className="w-5 h-5 text-emerald-500" />
@@ -111,10 +110,9 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
                         Currently live
                     </div>
                 </div>
-                <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </Card>
 
-            <Card className="rounded-3xl border-none shadow-lg bg-gradient-to-br from-white/80 to-white/50 dark:from-slate-900/80 dark:to-slate-900/50 backdrop-blur-md overflow-hidden relative group hover:shadow-xl transition-all duration-300">
+            <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden relative group hover:shadow-md dark:hover:bg-black/40 transition-all duration-300">
                 <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
                     <div className="p-2 bg-violet-500/10 rounded-xl">
                         <MessageSquare className="w-5 h-5 text-violet-500" />
@@ -127,10 +125,9 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
                         Total interactions
                     </div>
                 </div>
-                <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-violet-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </Card>
 
-            <Card className="rounded-3xl border-none shadow-lg bg-gradient-to-br from-white/80 to-white/50 dark:from-slate-900/80 dark:to-slate-900/50 backdrop-blur-md overflow-hidden relative group hover:shadow-xl transition-all duration-300">
+            <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden relative group hover:shadow-md dark:hover:bg-black/40 transition-all duration-300">
                 <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
                     <div className="p-2 bg-amber-500/10 rounded-xl">
                         <ThumbsUp className="w-5 h-5 text-amber-500" />
@@ -154,7 +151,6 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
                         <span className="text-muted-foreground ml-2 font-normal">vs last week</span>
                     </div>
                 </div>
-                <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </Card>
         </div>
     );

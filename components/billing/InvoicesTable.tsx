@@ -31,7 +31,7 @@ export function InvoicesTable() {
                 )}
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+            <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden dark:!bg-zinc-950/80 dark:backdrop-blur-xl dark:!border-purple-500/20 dark:shadow-purple-500/10">
                 {INVOICES.length === 0 ? (
                     <div className="p-12 flex flex-col items-center justify-center text-center">
                         <div className="h-12 w-12 bg-slate-50 rounded-full flex items-center justify-center mb-4 dark:bg-slate-800">

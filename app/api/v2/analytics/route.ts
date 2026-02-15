@@ -6,11 +6,11 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
+import { AIAgentService } from "@/lib/services/aiAgent";
 import {
   withRateLimit,
   analyticsRateLimiter,
 } from "@/lib/middleware/rateLimiter";
-import { cookies } from "next/headers";
 
 /**
  * GET /api/v2/analytics - Get agent analytics
@@ -36,8 +36,14 @@ async function analyticsGetHandler(request: NextRequest) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new ValidationError("Authentication required");
 
+      const { cookies } = await import("next/headers");
       const cookieStore = await cookies();
       let orgId = cookieStore.get("active_org_id")?.value;
+
+      if (!orgId) {
+        const { ensurePersonalOrganization } = await import("@/lib/actions/organization");
+        orgId = (await ensurePersonalOrganization()) || undefined;
+      }
 
       if (!orgId) throw new ValidationError("Organization context required");
 
@@ -105,25 +111,27 @@ async function analyticsGetHandler(request: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(10);
 
-    // Simplified Feedback Stats (Decoupled from AIAgentService)
-    let feedbackStats = { satisfactionRate: 0.95, totalFeedback: 0, positiveCount: 0, negativeCount: 0 };
-    if (agentId !== "all") {
-      const { data: feedbackData } = await supabase
-        .from("conversations")
-        .select("feedback_rating")
-        .eq("agent_id", agentId)
-        .not("feedback_rating", "is", null);
+    // Feedback Stats
+    let feedbackStats = { satisfactionRate: 0, totalFeedback: 0, positiveCount: 0, negativeCount: 0 };
 
-      if (feedbackData && feedbackData.length > 0) {
-        const total = feedbackData.length;
-        const positive = feedbackData.filter(d => d.feedback_rating > 3).length; // Assuming 4-5 is positive
-        feedbackStats = {
-          totalFeedback: total,
-          positiveCount: positive,
-          negativeCount: total - positive,
-          satisfactionRate: Math.round((positive / total) * 100) / 100
-        };
-      }
+    // Fetch feedback data for all relevant agents
+    const { data: feedbackData } = await supabase
+      .from("conversations")
+      .select("feedback_rating")
+      .in("agent_id", agentIds)
+      .not("feedback_rating", "is", null);
+
+    if (feedbackData && feedbackData.length > 0) {
+      const total = feedbackData.length;
+      const positive = feedbackData.filter(f => f.feedback_rating === 1).length;
+      const negative = feedbackData.filter(f => f.feedback_rating === -1).length;
+
+      feedbackStats = {
+        totalFeedback: total,
+        positiveCount: positive,
+        negativeCount: negative,
+        satisfactionRate: total > 0 ? positive / total : 0
+      };
     }
 
     // Topic Insights (Lite)
