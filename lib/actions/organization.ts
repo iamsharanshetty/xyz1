@@ -88,19 +88,21 @@ export async function switchOrganization(orgId: string) {
 /**
  * Get ALL organizations the user belongs to
  */
-export async function getUserOrganizations() {
+export async function getUserOrganizations(userId?: string) {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) return [];
-
-    console.log(`[getUserOrganizations] Fetching for user: ${user.id}`);
+    let resolvedUserId = userId;
+    if (!resolvedUserId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return [];
+        resolvedUserId = user.id;
+    }
 
     // 1. Get memberships
     const { data: memberships, error: memError } = await supabase
         .from("organization_members")
         .select("organization_id, role")
-        .eq("user_id", user.id);
+        .eq("user_id", resolvedUserId);
 
     if (memError) {
         console.error("[getUserOrganizations] Membership fetch error:", {
@@ -228,9 +230,14 @@ export async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
 /**
  * Get the current user's organization and members
  */
-export async function getOrganizationDetails() {
+export async function getOrganizationDetails(userArg?: any) {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+
+    let user = userArg;
+    if (!user) {
+        const { data: { user: authUser } } = await supabase.auth.getUser();
+        user = authUser;
+    }
 
     if (!user) return { error: "Unauthorized" };
 
@@ -245,7 +252,7 @@ export async function getOrganizationDetails() {
             .select("organization_id")
             .eq("user_id", user.id)
             .eq("organization_id", orgId)
-            .single();
+            .maybeSingle();
 
         if (!membership) {
             orgId = undefined; // Invalid cookie or lost access

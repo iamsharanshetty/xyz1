@@ -11,6 +11,7 @@ import { AgentRealtimeStats } from "@/components/agents/AgentRealtimeStats";
 import { AgentRecentConversations } from "@/components/agents/AgentRecentConversations";
 import { AgentPageWithProgress } from "@/components/agents/AgentPageWithProgress";
 import { AgentKnowledgeBase } from "@/components/agents/AgentKnowledgeBase";
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 
 interface PageProps {
@@ -30,8 +31,11 @@ export default async function AgentDetailsPage({ params }: PageProps) {
   // Safely access settings
   const settings = agent.settings || {};
 
+
+
   return (
     <AgentPageWithProgress agentId={id}>
+
       <div className="space-y-6 animate-in fade-in duration-500">
         {/* Header / Nav */}
         <div className="flex items-center gap-4">

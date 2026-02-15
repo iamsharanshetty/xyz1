@@ -31,18 +31,20 @@ interface RedisClient {
  * ✅ NEW: Redis adapter factory
  * Create this based on your Redis client choice
  */
+let hasLoggedRedisWarning = false;
+
 export function createRedisAdapter(): RedisClient | null {
   // Check if Redis is configured
   const redisUrl = process.env.REDIS_URL;
   if (!redisUrl) {
-    // logger.info("Redis not configured, using in-memory rate limiting");
     return null;
   }
 
   // NOTE: Synchronous require() is causing ReferenceError in Next.js 15 ESM scope.
-  // Redis support should be implemented with dynamic import() in an async initialization step 
-  // if distributed rate limiting is required.
-  logger.warn("Redis support is currently disabled to prevent ESM/CommonJS compatibility issues. Using in-memory fallback.");
+  if (!hasLoggedRedisWarning) {
+    logger.warn("Redis support is currently disabled to prevent ESM/CommonJS compatibility issues. Using in-memory fallback.");
+    hasLoggedRedisWarning = true;
+  }
   return null;
 }
 
@@ -84,6 +86,8 @@ class APIRateLimiter {
   private readonly redis: RedisClient | null;
   private readonly keyPrefix: string;
 
+  private static hasloggedInit = false;
+
   constructor(
     maxRequests: number = 10,
     windowMs: number = 60000,
@@ -96,12 +100,18 @@ class APIRateLimiter {
 
     // Only setup cleanup for in-memory mode
     if (!this.redis) {
-      logger.info(
-        "Rate limiter initialized in IN-MEMORY mode (not recommended for production)"
-      );
+      if (!APIRateLimiter.hasloggedInit) {
+        logger.info(
+          "Rate limiter initialized in IN-MEMORY mode (not recommended for production)"
+        );
+        APIRateLimiter.hasloggedInit = true;
+      }
       setInterval(() => this.cleanup(), 60000);
     } else {
-      logger.info("Rate limiter initialized in REDIS mode (production-ready)");
+      if (!APIRateLimiter.hasloggedInit) {
+        logger.info("Rate limiter initialized in REDIS mode (production-ready)");
+        APIRateLimiter.hasloggedInit = true;
+      }
     }
   }
 

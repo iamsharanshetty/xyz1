@@ -26,6 +26,23 @@ export const Posts: CollectionConfig = {
             admin: {
                 position: 'sidebar',
             },
+            hooks: {
+                beforeValidate: [
+                    ({ value, data }) => {
+                        const val = value || data?.title;
+                        if (val && typeof val === 'string') {
+                            return val
+                                .toLowerCase()
+                                .replace(/ /g, '-')
+                                .replace(/[^\w-]+/g, '')
+                                .replace(/--+/g, '-')
+                                .replace(/^-+/, '')
+                                .replace(/-+$/, '');
+                        }
+                        return value;
+                    },
+                ],
+            },
         },
         {
             name: 'publishedAt',

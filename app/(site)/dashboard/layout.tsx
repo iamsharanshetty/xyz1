@@ -1,13 +1,26 @@
-import { Sidebar } from "@/components/Sidebar"
-import { MobileNav } from "@/components/MobileNav"
 import { ChevronDown } from "lucide-react"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { DynamicPageTitle } from "@/components/DynamicPageTitle"
-import { UserNav } from "@/components/dashboard/UserNav"
 import { createClient } from "@/lib/supabase/server"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { TeamSwitcher } from "@/components/dashboard/TeamSwitcher"
+import { Suspense } from "react"
+import { Skeleton } from "@/components/ui/Skeleton"
+import dynamic from "next/dynamic"
+
+const Sidebar = dynamic(() => import("@/components/Sidebar").then(mod => mod.Sidebar), {
+    loading: () => <div className="h-full w-full bg-muted/20 animate-pulse" />
+})
+
+const TeamSwitcher = dynamic(() => import("@/components/dashboard/TeamSwitcher").then(mod => mod.TeamSwitcher), {
+    loading: () => <div className="h-9 w-[200px] bg-muted rounded animate-pulse" />
+})
+
+const UserNav = dynamic(() => import("@/components/dashboard/UserNav").then(mod => mod.UserNav), {
+    loading: () => <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
+})
+
+const MobileNav = dynamic(() => import("@/components/MobileNav").then(mod => mod.MobileNav))
 
 export default async function DashboardLayout({
     children,
@@ -21,38 +34,31 @@ export default async function DashboardLayout({
     const isDev = cookieStore.get('dev-auth')?.value === 'true'
 
     const user = supabaseUser || (isDev ? {
+        id: 'dev-user-id',
         email: 'arjun@gmail.com',
         user_metadata: {
             full_name: 'Arjun',
             avatar_url: null
         }
-    } : null)
+    } as any : null)
 
-    // Check onboarding status for real users
-    // Check onboarding status for real users (DISABLED to fix loop)
-    /*
-    if (supabaseUser) {
-        const { data: profile } = await supabase
-            .from('profiles')
-            .select('domain_occupation')
-            .eq('id', supabaseUser.id)
-            .single() as { data: { domain_occupation: string | null } | null, error: any }
-
-        console.log(`[Dashboard Layout] User: ${supabaseUser.id}`)
-        console.log(`[Dashboard Layout] Profile Domain/Occupation:`, profile?.domain_occupation)
-
-        if (!profile || !profile.domain_occupation) {
-            console.log(`[Dashboard Layout] Profile incomplete, redirecting to /onboarding`)
-            redirect('/onboarding')
-        }
-    }
-    */
-
-    // Fetch Organization Details for TeamSwitcher
+    // Fetch Organization data in parallel
     const { getOrganizationDetails, getUserOrganizations } = await import("@/lib/actions/organization")
-    const orgDetails = await getOrganizationDetails()
+
+    // Move logic to parallel if user exists
+    let orgDetails: any = { error: "Unauthorized" };
+    let userOrganizations: any[] = [];
+
+    if (user) {
+        const [details, orgs] = await Promise.all([
+            getOrganizationDetails(user),
+            getUserOrganizations(user.id)
+        ]);
+        orgDetails = details;
+        userOrganizations = orgs;
+    }
+
     const initialOrganization = 'error' in orgDetails ? null : orgDetails.organization
-    const userOrganizations = await getUserOrganizations();
 
     return (
         <div className="flex min-h-screen bg-background">
@@ -95,7 +101,22 @@ export default async function DashboardLayout({
                 </header>
 
                 <main className="flex-1 p-8">
-                    {children}
+                    <Suspense fallback={
+                        <div className="space-y-8 animate-pulse">
+                            <div className="space-y-2">
+                                <div className="h-8 w-64 bg-muted rounded"></div>
+                                <div className="h-4 w-96 bg-muted rounded"></div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="h-32 bg-muted rounded-xl"></div>
+                                <div className="h-32 bg-muted rounded-xl"></div>
+                                <div className="h-32 bg-muted rounded-xl"></div>
+                            </div>
+                            <div className="h-96 bg-muted rounded-xl"></div>
+                        </div>
+                    }>
+                        {children}
+                    </Suspense>
                 </main>
             </div>
         </div>

@@ -113,29 +113,30 @@ async function getActiveOrganizationId(supabase: any, userId: string) {
 /**
  * Get all agents for the current user's ACTIVE organization
  */
-export async function getAgents(): Promise<Agent[]> {
+export async function getAgents(userId?: string, orgId?: string): Promise<Agent[]> {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      logger.warn("User not authenticated in getAgents");
-      return [];
+    let resolvedUserId = userId;
+    if (!resolvedUserId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      resolvedUserId = user.id;
     }
 
-    // 1. Get Active Org with Validation
-    const orgId = await getActiveOrganizationId(supabase, user.id);
-    if (!orgId) return [];
+    // 1. Get Active Org with Validation if not provided
+    let resolvedOrgId = orgId;
+    if (!resolvedOrgId) {
+      resolvedOrgId = await getActiveOrganizationId(supabase, resolvedUserId);
+    }
+
+    if (!resolvedOrgId) return [];
 
     // 2. Fetch Agents for this Org
     const { data, error } = await supabase
       .from("agents")
       .select("*")
-      .eq("organization_id", orgId)
+      .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
 
@@ -154,27 +155,36 @@ export async function getAgents(): Promise<Agent[]> {
 /**
  * Get all agents for the current user's ACTIVE organization with conversation stats
  */
-export async function getAgentsWithStats(): Promise<AgentWithStats[]> {
+export async function getAgentsWithStats(userId?: string, orgId?: string): Promise<AgentWithStats[]> {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    let resolvedUserId = userId;
+    let resolvedOrgId = orgId;
 
-    if (authError || !user) {
-      return [];
+    if (!resolvedUserId) {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        return [];
+      }
+      resolvedUserId = user.id;
     }
 
-    const orgId = await getActiveOrganizationId(supabase, user.id);
-    if (!orgId) return [];
+    if (!resolvedOrgId) {
+      resolvedOrgId = (await getActiveOrganizationId(supabase, resolvedUserId)) || undefined;
+    }
+
+    if (!resolvedOrgId) return [];
 
     // 1. Fetch Agents
     const { data: agentsData, error: agentsError } = await supabase
       .from("agents")
       .select("*")
-      .eq("organization_id", orgId)
+      .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
 
@@ -276,27 +286,28 @@ export async function getAgent(agentId: string): Promise<Agent | null> {
 /**
  * Get agent statistics for the dashboard
  */
-export async function getAgentStats() {
+export async function getAgentStats(userId?: string, orgId?: string) {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      logger.warn("User not authenticated in getAgentStats");
-      return { total: 0, active: 0, inactive: 0, training: 0, messages: 0, successRate: 98.2, successTrend: 2.1 };
+    let resolvedUserId = userId;
+    if (!resolvedUserId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { total: 0, active: 0, inactive: 0, training: 0, messages: 0, successRate: 98.2, successTrend: 2.1 };
+      resolvedUserId = user.id;
     }
 
-    const orgId = await getActiveOrganizationId(supabase, user.id);
-    if (!orgId) return { total: 0, active: 0, inactive: 0, training: 0, messages: 0, successRate: 98.2, successTrend: 2.1 };
+    let resolvedOrgId = orgId;
+    if (!resolvedOrgId) {
+      resolvedOrgId = await getActiveOrganizationId(supabase, resolvedUserId);
+    }
+
+    if (!resolvedOrgId) return { total: 0, active: 0, inactive: 0, training: 0, messages: 0, successRate: 98.2, successTrend: 2.1 };
 
     const { data: agents, error } = await supabase
       .from("agents")
       .select("id, status")
-      .eq("organization_id", orgId)
+      .eq("organization_id", resolvedOrgId)
       .returns<{ id: string, status: AgentRow["status"] }[]>();
 
     if (error) {
@@ -925,41 +936,47 @@ export async function getAgentConversations(agentId: string) {
 /**
  * Get recent activity for the dashboard
  */
-export async function getRecentActivity() {
+export async function getRecentActivity(userId?: string, orgId?: string) {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
 
-    if (!user) {
-      // Return mock data for unauthenticated users
-      return [
-        {
-          id: "1",
-          type: "agent_created",
-          agentName: "Support Bot",
-          timestamp: new Date().toISOString(),
-          description: "New agent created",
-        },
-        {
-          id: "2",
-          type: "message_sent",
-          agentName: "Sales Assistant",
-          timestamp: new Date(Date.now() - 3600000).toISOString(),
-          description: "Conversation started",
-        },
-      ];
+    let resolvedUserId = userId;
+    if (!resolvedUserId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        // Return mock data for unauthenticated users
+        return [
+          {
+            id: "1",
+            type: "agent_created",
+            agentName: "Support Bot",
+            timestamp: new Date().toISOString(),
+            description: "New agent created",
+          },
+          {
+            id: "2",
+            type: "message_sent",
+            agentName: "Sales Assistant",
+            timestamp: new Date(Date.now() - 3600000).toISOString(),
+            description: "Conversation started",
+          },
+        ];
+      }
+      resolvedUserId = user.id;
     }
 
-    const orgId = await getActiveOrganizationId(supabase, user.id);
-    if (!orgId) return [];
+    let resolvedOrgId = orgId;
+    if (!resolvedOrgId) {
+      resolvedOrgId = await getActiveOrganizationId(supabase, resolvedUserId);
+    }
+
+    if (!resolvedOrgId) return [];
 
     // Get agents for this org to filter events
     const { data: orgAgents } = await supabase
       .from("agents")
       .select("id")
-      .eq("organization_id", orgId);
+      .eq("organization_id", resolvedOrgId);
 
     const orgAgentIds = orgAgents?.map(a => a.id) || [];
 
@@ -1051,8 +1068,8 @@ function getActivityDescription(eventType: string, metadata: any): string {
  * Get user profile
  * Alias for getUserProfile for consistency with other pages
  */
-export async function getProfile() {
-  return getUserProfile();
+export async function getProfile(userId?: string) {
+  return getUserProfile(userId);
 }
 
 /**

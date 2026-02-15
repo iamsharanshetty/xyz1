@@ -1,13 +1,22 @@
 
 import { getProfile } from "@/lib/actions/agents";
 import RealtimeSettings from "@/components/settings/RealtimeSettings";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
-    const profile = await getProfile();
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
     const { getOrganizationDetails } = await import("@/lib/actions/organization");
-    const orgDetails = await getOrganizationDetails();
+
+    // Parallel fetch
+    const [profile, orgDetails] = await Promise.all([
+        getProfile(user?.id),
+        getOrganizationDetails(user)
+    ]);
+
     const organization = 'error' in orgDetails ? null : orgDetails.organization;
     const userRole = 'error' in orgDetails ? null : orgDetails.userRole;
 

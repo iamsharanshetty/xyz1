@@ -3,7 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { MetricCard } from "@/components/analytics/MetricCard";
-import { AnalyticsChart } from "@/components/analytics/AnalyticsChart";
+import dynamic from "next/dynamic";
+const AnalyticsChart = dynamic(() => import("@/components/analytics/AnalyticsChart").then(mod => mod.AnalyticsChart), {
+    ssr: false,
+    loading: () => <div className="h-[350px] w-full bg-muted/50 animate-pulse rounded-lg flex items-center justify-center text-muted-foreground">Loading Graphics...</div>
+});
 import { PremiumActivityFeed } from "@/components/analytics/PremiumActivityFeed";
 import { Calendar, Users, MessageSquare, Zap, UserPlus, SlidersHorizontal } from "lucide-react";
 import {

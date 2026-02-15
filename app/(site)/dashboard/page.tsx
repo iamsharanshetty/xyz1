@@ -12,9 +12,21 @@ import RealtimeActivity from "@/components/dashboard/RealtimeActivity";
 export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
-    const stats = await getAgentStats();
-    const agents = await getAgents();
-    const activity = await getRecentActivity();
+    const { createClient } = await import("@/lib/supabase/server");
+    const { cookies } = await import("next/headers");
+
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    const cookieStore = await cookies();
+    const orgId = cookieStore.get("active_org_id")?.value;
+
+    // Fetch all dashboard data in parallel
+    const [stats, agents, activity] = await Promise.all([
+        getAgentStats(user?.id, orgId),
+        getAgents(user?.id, orgId),
+        getRecentActivity(user?.id, orgId)
+    ]);
 
     return (
         <div className="space-y-8 animate-in fade-in duration-700">

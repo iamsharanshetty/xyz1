@@ -59,9 +59,19 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
     useEffect(() => {
         const supabase = createClient();
         const channelName = `kb_updates_${agent.id}`;
-        const currentTrackingUrl = kbUrl || agent.settings?.url;
 
-        if (!currentTrackingUrl) return;
+        let trackingUrl = kbUrl || agent.settings?.url;
+
+        if (!trackingUrl) return;
+
+        // Normalize URL to match backend storage (e.g., adding trailing slash)
+        try {
+            // This matches the validateAndSanitizeUrl logic used in the API
+            trackingUrl = new URL(trackingUrl).href;
+        } catch (e) {
+            // If URL is invalid (e.g. user still typing), don't subscribe yet
+            return;
+        }
 
         const channel = supabase
             .channel(channelName)
@@ -71,7 +81,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'website_embeddings',
-                    filter: `website_url=eq.${currentTrackingUrl}`
+                    filter: `website_url=eq.${trackingUrl}`
                 },
                 (payload) => {
                     const newRecord = payload.new as any;

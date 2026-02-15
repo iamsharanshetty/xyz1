@@ -5,11 +5,16 @@ import RealtimeAgentGrid from "@/components/agents/RealtimeAgentGrid";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = 'force-dynamic';
 
 export default async function PreviousAgentsPage() {
-    const agents = await getAgentsWithStats();
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    // Fetch agents using pre-fetched user ID
+    const agents = await getAgentsWithStats(user?.id);
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500">

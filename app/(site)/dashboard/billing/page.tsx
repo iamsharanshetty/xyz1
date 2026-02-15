@@ -1,11 +1,16 @@
 
 import { getProfile } from "@/lib/actions/agents";
 import RealtimeBilling from "@/components/billing/RealtimeBilling";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = 'force-dynamic';
 
 export default async function BillingPage() {
-    const profile = await getProfile();
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    // Fetch profile using pre-fetched user ID
+    const profile = await getProfile(user?.id);
 
     return (
         <div className="space-y-8 pt-2 pb-10 animate-in fade-in duration-500">

@@ -1,5 +1,10 @@
 import { getAnalyticsEvents, getAgents } from "@/lib/actions/agents";
-import RealtimeAnalyticsBoard from "@/components/analytics/RealtimeAnalyticsBoard";
+import dynamic from "next/dynamic";
+
+const RealtimeAnalyticsBoard = dynamic(() => import("@/components/analytics/RealtimeAnalyticsBoard"), {
+    ssr: true, // Keep SSR true for SEO/Initial data but load it as a separate chunk
+    loading: () => <div className="p-20 text-center animate-pulse text-muted-foreground bg-muted/20 rounded-xl border border-dashed">Loading Analytics Engine...</div>
+});
 
 export default async function AnalyticsPage() {
     const agents = await getAgents();

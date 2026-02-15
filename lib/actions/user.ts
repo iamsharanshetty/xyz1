@@ -98,23 +98,27 @@ export async function saveOnboardingData(data: {
 /**
  * Get user profile
  */
-export async function getUserProfile() {
+export async function getUserProfile(userId?: string) {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    let resolvedUserId = userId;
+    if (!resolvedUserId) {
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-    if (authError || !user) {
-      return null;
+      if (authError || !user) {
+        return null;
+      }
+      resolvedUserId = user.id;
     }
 
     const { data, error } = await supabase
       .from("profiles")
       .select("*")
-      .eq("id", user.id)
+      .eq("id", resolvedUserId)
       .single();
 
     if (error) {
