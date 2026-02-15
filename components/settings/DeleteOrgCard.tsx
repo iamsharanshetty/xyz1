@@ -48,9 +48,9 @@ export function DeleteOrgCard({ ownedOrganizations }: DeleteOrgCardProps) {
 
     return (
         <>
-            <Card className="border-red-200 dark:border-red-900/50 shadow-sm bg-red-50/10 dark:bg-red-900/5">
+            <Card className="border-destructive/20 bg-destructive/5 shadow-sm rounded-2xl transition-all duration-300">
                 <CardHeader>
-                    <CardTitle className="text-red-600 dark:text-red-400 flex items-center gap-2">
+                    <CardTitle className="text-lg font-bold text-destructive flex items-center gap-2">
                         <AlertTriangle className="h-5 w-5" />
                         Danger Zone
                     </CardTitle>
@@ -61,9 +61,9 @@ export function DeleteOrgCard({ ownedOrganizations }: DeleteOrgCardProps) {
                 <CardContent>
                     <div className="flex flex-col sm:flex-row gap-4 items-end">
                         <div className="w-full sm:w-[300px] space-y-2">
-                            <label className="text-sm font-medium text-muted-foreground">Select Organization to Delete</label>
+                            <label className="text-sm font-medium leading-none text-foreground">Select Organization to Delete</label>
                             <Select value={selectedOrgId} onValueChange={setSelectedOrgId}>
-                                <SelectTrigger className="bg-white dark:bg-background border-red-200 dark:border-red-900/50">
+                                <SelectTrigger className="bg-background border-input focus:ring-offset-0 focus:border-destructive/50">
                                     <SelectValue placeholder="Select an organization..." />
                                 </SelectTrigger>
                                 <SelectContent>
