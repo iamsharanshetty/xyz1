@@ -43,42 +43,42 @@ export function SecurityAccessCard({ email }: SecurityAccessCardProps) {
     };
 
     return (
-        <Card className="bg-black rounded-3xl border border-white/5 shadow-2xl shadow-black overflow-hidden">
+        <Card className="bg-card rounded-2xl border border-border/50 shadow-sm transition-all duration-300">
             <CardHeader>
-                <CardTitle>Security & Access</CardTitle>
+                <CardTitle className="text-lg font-bold">Security & Access</CardTitle>
             </CardHeader>
             <CardContent>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                     <div className="space-y-2">
-                        <label className="text-xs font-bold text-zinc-400 dark:text-zinc-500">Email Address</label>
+                        <label className="text-sm font-medium leading-none text-foreground">Email Address</label>
                         <Input
                             value={email}
                             disabled
-                            className="bg-zinc-950 border-zinc-900 transition-colors h-10 text-sm font-medium text-zinc-600 cursor-not-allowed dark:bg-zinc-950 dark:border-zinc-900"
+                            className="bg-muted border-input text-muted-foreground opacity-100 font-medium"
                         />
                     </div>
                 </div>
 
-                <div className="border-t border-zinc-900 pt-8 dark:border-zinc-900">
-                    <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-4">Change Password</h4>
+                <div className="border-t border-border pt-8">
+                    <h4 className="text-sm font-bold text-foreground mb-4">Change Password</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-zinc-400 dark:text-zinc-400">New Password</label>
+                            <label className="text-sm font-medium leading-none text-foreground">New Password</label>
                             <Input
                                 type="password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                className="bg-zinc-950 border-zinc-900 focus:bg-black focus:border-zinc-800 transition-colors h-10 text-sm font-medium text-zinc-300 dark:bg-zinc-950 dark:border-zinc-900 dark:text-zinc-300 dark:focus:border-zinc-700"
+                                className="bg-background border-input focus:ring-offset-0 focus:border-primary/50 transition-colors h-10 text-sm font-medium"
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-zinc-400 dark:text-zinc-400">Confirm Password</label>
+                            <label className="text-sm font-medium leading-none text-foreground">Confirm Password</label>
                             <Input
                                 type="password"
                                 value={confirm}
                                 onChange={(e) => setConfirm(e.target.value)}
-                                className="bg-zinc-950 border-zinc-900 focus:bg-black focus:border-zinc-800 transition-colors h-10 text-sm font-medium text-zinc-300 dark:bg-zinc-950 dark:border-zinc-900 dark:text-zinc-300 dark:focus:border-zinc-700"
+                                className="bg-background border-input focus:ring-offset-0 focus:border-primary/50 transition-colors h-10 text-sm font-medium"
                             />
                         </div>
                     </div>
@@ -87,7 +87,8 @@ export function SecurityAccessCard({ email }: SecurityAccessCardProps) {
                         <Button
                             onClick={handleUpdatePassword}
                             disabled={loading || !password}
-                            className="bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                            variant="outline"
+                            className="border-border/50 hover:bg-secondary/50"
                         >
                             {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                             Update Password
