@@ -5,6 +5,13 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { UserPlus, Mail, AlertCircle, Check } from "lucide-react";
 import { inviteMember } from "@/lib/actions/organization";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/Select";
 
 interface InviteMemberModalProps {
     isOpen: boolean;
@@ -82,7 +89,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
     // If we have a link, show the "Copy Link" UI but as a secondary helper, not a warning
     if (generatedLink) {
         return (
-            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px] !bg-zinc-950/80 backdrop-blur-xl !border-purple-500/20 shadow-2xl shadow-purple-500/10 ring-1 ring-purple-500/20">
+            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px] bg-white dark:bg-zinc-950/80 backdrop-blur-xl border border-zinc-200/50 dark:border-white/10 shadow-xl dark:shadow-purple-500/5 rounded-2xl">
                 <div className="py-6 space-y-4">
                     {warning ? (
                         <div className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg text-sm text-amber-800 dark:text-amber-400 flex items-start gap-2">
@@ -134,7 +141,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
             isOpen={isOpen}
             onClose={onClose}
             title="Invite Team Member"
-            className="sm:max-w-[425px] !bg-zinc-950/80 backdrop-blur-xl !border-purple-500/20 shadow-2xl shadow-purple-500/10 ring-1 ring-purple-500/20"
+            className="sm:max-w-[425px] bg-white dark:bg-zinc-950/80 backdrop-blur-xl border border-zinc-200/50 dark:border-white/10 shadow-xl dark:shadow-purple-500/5 rounded-2xl"
         >
             <form onSubmit={handleInvite} className="space-y-4 py-4">
                 <div className="space-y-4">
@@ -160,15 +167,15 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
                         <label htmlFor="role" className="text-sm font-medium leading-none">
                             Role
                         </label>
-                        <select
-                            id="role"
-                            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            value={role}
-                            onChange={(e) => setRole(e.target.value)}
-                        >
-                            <option value="member">Member</option>
-                            <option value="admin">Admin</option>
-                        </select>
+                        <Select value={role} onValueChange={setRole}>
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Select a role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="member">Member</SelectItem>
+                                <SelectItem value="admin">Admin</SelectItem>
+                            </SelectContent>
+                        </Select>
                         <p className="text-[0.8rem] text-muted-foreground">
                             Members can view and chat. Admins have full access.
                         </p>
