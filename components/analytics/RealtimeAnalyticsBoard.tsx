@@ -115,19 +115,49 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
         ? Math.round(analyticsData.summary.satisfactionRate * 100)
         : 0;
 
-    // Chart Data
-    let dailyData = [];
-    if (analyticsData?.conversationsByDay) {
-        dailyData = analyticsData.conversationsByDay;
-    } else {
-        // Fix: Remove random data generation, show empty/flat state
-        dailyData = Array.from({ length: 7 }, (_, i) => {
+    // Chart Data Generation (Merged API data + Zero-fill)
+    const generateChartData = () => {
+        const daysToCheck = timeRange === "7d" ? 7 : timeRange === "30d" ? 30 : 90;
+        const dataMap = new Map<string, number>();
+        const now = new Date();
+
+        // 1. Initialize all days with 0
+        for (let i = 0; i < daysToCheck; i++) {
             const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
-            const dateStr = d.toLocaleDateString('en-US', { weekday: 'short' });
-            return { date: dateStr, value: 0 };
+            d.setDate(now.getDate() - (daysToCheck - 1 - i));
+            const dateKey = d.toISOString().split('T')[0];
+            dataMap.set(dateKey, 0);
+        }
+
+        // 2. Merge API Data (if available)
+        if (analyticsData?.conversationsByDay) {
+            analyticsData.conversationsByDay.forEach((item: any) => {
+                // item is { date: "YYYY-MM-DD", count: number }
+                if (dataMap.has(item.date)) {
+                    dataMap.set(item.date, item.count);
+                }
+            });
+        }
+        // 3. Fallback: If no API data yet (loading) but we have partial events, we could overlay them, 
+        // but it's better to wait for API or show 0s to avoid flickering. 
+        // Logic: analyticsData is null initially.
+
+        // Convert to array expected by Recharts
+        return Array.from(dataMap.entries()).map(([dateStr, value]) => {
+            const dateObj = new Date(dateStr);
+            const formattedDate = timeRange === "7d"
+                ? dateObj.toLocaleDateString('en-US', { weekday: 'short' })
+                : dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+            return {
+                date: formattedDate,
+                value: value,
+                originalDate: dateStr
+            };
         });
-    }
+    };
+
+    const dailyData = generateChartData();
 
     const [mounted, setMounted] = useState(false);
     useEffect(() => { setMounted(true); }, []);
