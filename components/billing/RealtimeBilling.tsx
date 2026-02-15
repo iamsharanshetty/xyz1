@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/Card";
-import { UsageSummaryCard } from "@/components/billing/UsageSummaryCard";
 import { PaymentMethodCard } from "@/components/billing/PaymentMethodCard";
 import { InvoicesTable } from "@/components/billing/InvoicesTable";
 import { getBillingUsage } from "@/lib/actions/agents";
@@ -85,12 +84,11 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
                 </CardFooter>
             </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <UsageSummaryCard usage={usage} />
+            <div className="grid grid-cols-1 gap-6">
                 <PaymentMethodCard isPro={isPro} />
             </div>
 
             <InvoicesTable />
-        </div>
+        </div >
     );
 }
