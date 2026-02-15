@@ -69,10 +69,12 @@ export default async function DashboardPage() {
                             </Link>
                         </div>
                     </Card>
-
-                    {/* Realtime Activity Feed */}
-                    <RealtimeActivity initialActivity={activity} />
                 </div>
+            </div>
+
+            {/* Realtime Activity Feed - Full Width */}
+            <div className="w-full">
+                <RealtimeActivity initialActivity={activity} />
             </div>
         </div>
     )
