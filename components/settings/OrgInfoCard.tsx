@@ -123,7 +123,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
     };
 
     return (
-        <Card className="bg-black rounded-3xl border border-white/5 shadow-2xl shadow-black overflow-hidden transition-all duration-300">
+        <Card className="bg-card rounded-2xl border border-border/50 shadow-sm transition-all duration-300">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-6">
                 <CardTitle className="text-lg font-bold">Organization Info</CardTitle>
                 <Button onClick={handleSave} disabled={saving} size="sm">
@@ -137,26 +137,26 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
                     {/* Left Side: Inputs */}
                     <div className="flex-1 space-y-6">
                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Organization Name</label>
+                            <label className="text-sm font-medium leading-none text-foreground">Organization Name</label>
                             <Input
                                 value={orgName}
                                 onChange={(e) => setOrgName(e.target.value)}
-                                className="bg-zinc-950 border-zinc-900 focus:bg-black focus:border-zinc-800 transition-colors h-10 text-sm font-medium text-zinc-400 dark:bg-zinc-950 dark:border-zinc-900 dark:text-zinc-300 dark:focus:border-zinc-700"
+                                className="bg-background border-input focus:ring-offset-0 focus:border-primary/50 transition-colors h-10 text-sm font-medium"
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Organization ID (Read Only)</label>
+                            <label className="text-sm font-medium leading-none text-foreground">Organization ID (Read Only)</label>
                             <div className="flex items-center gap-2">
                                 <Input
                                     value={organization?.id || "N/A"}
                                     readOnly
-                                    className="bg-zinc-950 border-zinc-900 text-zinc-600 font-mono text-xs dark:bg-zinc-950 dark:border-zinc-900"
+                                    className="bg-muted/50 border-input text-muted-foreground font-mono text-xs"
                                 />
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Member Since</label>
-                            <div className="text-sm text-muted-foreground p-2 bg-zinc-950 border border-zinc-900 rounded dark:bg-zinc-950 dark:border-zinc-900">
+                            <label className="text-sm font-medium leading-none text-foreground">Member Since</label>
+                            <div className="text-sm text-muted-foreground p-2 bg-muted/50 border border-input rounded mb-2">
                                 {organization?.created_at ? new Date(organization.created_at).toLocaleDateString('en-US') : "Unknown"}
                             </div>
                         </div>
@@ -164,8 +164,8 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
 
                     {/* Right Side: Upload */}
                     <div className="w-full lg:w-[320px] flex-shrink-0">
-                        <div className="bg-zinc-950 border-2 border-zinc-900 rounded-lg overflow-hidden flex flex-col items-center dark:bg-zinc-950 dark:border-zinc-900 relative group">
-                            <div className="h-[120px] w-full flex items-center justify-center bg-zinc-950 dark:bg-zinc-950 overflow-hidden relative">
+                        <div className="bg-background border border-input rounded-lg overflow-hidden flex flex-col items-center relative group">
+                            <div className="h-[120px] w-full flex items-center justify-center bg-muted/20 overflow-hidden relative">
                                 {logoUrl ? (
                                     <img
                                         src={logoUrl}
@@ -173,7 +173,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
                                         className="w-full h-full object-contain p-2"
                                     />
                                 ) : (
-                                    <span className="text-slate-400 text-sm font-medium">320 × 120</span>
+                                    <span className="text-muted-foreground text-sm font-medium">320 × 120</span>
                                 )}
                             </div>
 
@@ -189,7 +189,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
                                 variant="ghost"
                                 onClick={handleUploadClick}
                                 disabled={uploading}
-                                className="w-full bg-zinc-950 hover:bg-zinc-900 text-zinc-400 font-bold h-10 rounded-none transition-colors border-t border-zinc-900 dark:bg-zinc-950 dark:hover:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-900"
+                                className="w-full bg-background hover:bg-muted text-muted-foreground hover:text-foreground font-medium h-10 rounded-none transition-colors border-t border-input"
                             >
                                 {uploading ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />
