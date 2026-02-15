@@ -49,7 +49,7 @@ export function CreateOrgModal({ isOpen, onClose }: CreateOrgModalProps) {
             isOpen={isOpen}
             onClose={onClose}
             title="Create New Team"
-            className="sm:max-w-[425px]"
+            className="sm:max-w-[425px] !border-purple-500/20 shadow-2xl shadow-purple-500/10"
         >
             <form onSubmit={handleCreate} className="space-y-4 py-4">
                 <div className="space-y-4">

@@ -56,7 +56,7 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
         <div className="space-y-8 animate-in fade-in duration-500">
             {/* Current Plan Card */}
             {/* Current Plan Card */}
-            <Card>
+            <Card className="!border-purple-500/20 shadow-2xl shadow-purple-500/10">
                 <CardHeader>
                     <div className="flex justify-between items-start">
                         <div>

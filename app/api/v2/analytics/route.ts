@@ -111,10 +111,28 @@ async function analyticsGetHandler(request: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(10);
 
-    const aiService = new AIAgentService();
-    const feedbackStats = agentId === "all"
-      ? { satisfactionRate: 0.95, totalFeedback: 0, positiveCount: 0, negativeCount: 0 } // Aggregated feedback TBD
-      : await aiService.getFeedbackStats(agentId);
+    // Feedback Stats
+    let feedbackStats = { satisfactionRate: 0, totalFeedback: 0, positiveCount: 0, negativeCount: 0 };
+
+    // Fetch feedback data for all relevant agents
+    const { data: feedbackData } = await supabase
+      .from("conversations")
+      .select("feedback_rating")
+      .in("agent_id", agentIds)
+      .not("feedback_rating", "is", null);
+
+    if (feedbackData && feedbackData.length > 0) {
+      const total = feedbackData.length;
+      const positive = feedbackData.filter(f => f.feedback_rating === 1).length;
+      const negative = feedbackData.filter(f => f.feedback_rating === -1).length;
+
+      feedbackStats = {
+        totalFeedback: total,
+        positiveCount: positive,
+        negativeCount: negative,
+        satisfactionRate: total > 0 ? positive / total : 0
+      };
+    }
 
     // Topic Insights (Lite)
     const { data: topicConversations } = await supabase

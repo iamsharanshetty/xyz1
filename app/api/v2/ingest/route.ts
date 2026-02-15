@@ -45,6 +45,29 @@ export async function POST(request: NextRequest) {
       throw new ValidationError("Missing NEXT_PUBLIC_SUPABASE_URL in environment variables");
     }
 
+    if (!user) {
+      throw new ValidationError("User not authenticated");
+    }
+
+    // ✅ GLOBAL PLAN LIMIT CHECK
+    // Fetch user profile to check plan limits
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('plan_tier, subscription_status')
+      .eq('id', user.id)
+      .single();
+
+    // Enforce Plan Limits
+    const isPaid = profile?.plan_tier && profile.plan_tier !== 'free' && profile.subscription_status === 'active';
+    const effectiveMaxPages = isPaid ? (maxPages || 100) : 10; // Cap Free users at 10 pages
+
+    if (!isPaid && maxPages && maxPages > 10) {
+      logger.warn(`User ${user.id} requested ${maxPages} pages but is on Free plan. Capping at 10.`);
+    }
+
+    logger.info(`Starting ingestion for user ${user.id} (${profile?.plan_tier || 'free'}). Max Pages: ${effectiveMaxPages}`);
+
+
     // Trigger the background job
     let handle;
     try {
@@ -72,7 +95,7 @@ export async function POST(request: NextRequest) {
               job_id: mockId,
               website_url: url,
               user_id: user?.id,
-              total_pages: maxPages || 50,
+              total_pages: effectiveMaxPages, // Use strict limit
               pages_scraped: 0,
               pages_processed: 0,
               status: 'pending',
@@ -88,7 +111,7 @@ export async function POST(request: NextRequest) {
             logger.info("Starting direct execution...");
             const result = await ingestWebsiteHandler({
               url,
-              maxPages,
+              maxPages: effectiveMaxPages, // Pass strictly enforced limit
               useBrowser,
               forceRefresh,
               userId: user?.id,
@@ -129,7 +152,7 @@ export async function POST(request: NextRequest) {
           "ingest-website",
           {
             url,
-            maxPages,
+            maxPages: effectiveMaxPages, // usage of strict limit
             useBrowser,
             forceRefresh,
             userId: user?.id,

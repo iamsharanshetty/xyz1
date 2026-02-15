@@ -105,20 +105,23 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
 
     // Metrics
     const totalEvents = analyticsData?.summary?.totalConversations ?? filteredEvents.length;
+
+    // Fix: Remove fake satisfaction calculation
     const engagementRate = analyticsData?.summary?.satisfactionRate
         ? Math.round(analyticsData.summary.satisfactionRate * 100)
-        : Math.min(100, 45 + Math.floor(Math.log(totalEvents + 1) * 5));
+        : 0;
 
     // Chart Data
     let dailyData = [];
     if (analyticsData?.conversationsByDay) {
         dailyData = analyticsData.conversationsByDay;
     } else {
+        // Fix: Remove random data generation, show empty/flat state
         dailyData = Array.from({ length: 7 }, (_, i) => {
             const d = new Date();
             d.setDate(d.getDate() - (6 - i));
             const dateStr = d.toLocaleDateString('en-US', { weekday: 'short' });
-            return { date: dateStr, value: Math.floor(Math.random() * 50) + 10 };
+            return { date: dateStr, value: 0 };
         });
     }
 
@@ -158,7 +161,7 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
                 <div className="flex items-center gap-3">
                     {/* Time Range Filter */}
                     <Select value={timeRange} onValueChange={(val: "7d" | "30d" | "90d") => setTimeRange(val)}>
-                        <SelectTrigger className="h-9 w-[160px]">
+                        <SelectTrigger className="h-9 w-[160px] !border-white/10">
                             <div className="flex items-center gap-2">
                                 <Calendar className="h-4 w-4 opacity-50" />
                                 <SelectValue />
@@ -174,68 +177,62 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
             </div>
 
             {/* Dashboard Grid Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            {/* Dashboard Grid Layout */}
+            <div className="space-y-6">
 
-                {/* Top Row: Metrics */}
-                <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '0ms' }}>
-                    <MetricCard
-                        title="Total Conversations"
-                        value={totalEvents.toLocaleString()}
-                        trend="+12%"
-                        subLabel="Vol."
-                        trendDirection="up"
-                        isPulsing={isPulsing}
-                    />
-                </div>
-                <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '100ms' }}>
-                    <MetricCard
-                        title="Leads Captured"
-                        value={(analyticsData?.summary?.totalLeads || 0).toLocaleString()}
-                        trend="+5"
-                        subLabel="New"
-                        trendDirection="up"
-                        isPulsing={isPulsing}
-                    />
-                </div>
-                <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '200ms' }}>
-                    <MetricCard
-                        title="Satisfaction"
-                        value={`${engagementRate}%`}
-                        trend="+2%"
-                        subLabel="CSAT"
-                        trendDirection="up"
-                        isPulsing={isPulsing}
-                    />
-                </div>
-                <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '300ms' }}>
-                    <MetricCard
-                        title="Avg Response"
-                        value="1.2s"
-                        trend="-0.1s"
-                        subLabel="Latency"
-                        trendDirection="up"
-                        isPulsing={isPulsing}
-                    />
+                {/* Top Row: Metrics (3 Cols) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '0ms' }}>
+                        <MetricCard
+                            title="Total Conversations"
+                            value={totalEvents.toLocaleString()}
+                            trend={totalEvents > 0 ? "+0%" : "0%"}
+                            subLabel="Vol."
+                            trendDirection="neutral"
+                            isPulsing={isPulsing}
+                        />
+                    </div>
+                    <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '100ms' }}>
+                        <MetricCard
+                            title="Leads Captured"
+                            value={(analyticsData?.summary?.totalLeads || 0).toLocaleString()}
+                            trend={analyticsData?.summary?.totalLeads > 0 ? "+0" : "0"}
+                            subLabel="New"
+                            trendDirection="neutral"
+                            isPulsing={isPulsing}
+                        />
+                    </div>
+                    <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '200ms' }}>
+                        <MetricCard
+                            title="Satisfaction"
+                            value={`${engagementRate}%`}
+                            trend="0%"
+                            subLabel="CSAT"
+                            trendDirection="neutral"
+                            isPulsing={isPulsing}
+                        />
+                    </div>
                 </div>
 
-                {/* Middle Row: Main Chart (3/4 width) & Feed (1/4 width sidebar) */}
-                <div className="lg:col-span-3 space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-1000" style={{ animationDelay: '400ms' }}>
-                    <AnalyticsChart
-                        title={`Traffic Volume (${timeRange})`}
-                        data={dailyData}
-                        color="#7c3aed" // Professional Purple
-                        className="h-[350px]"
-                    />
+                {/* Bottom Row: Main Chart & Feed (4 Cols) */}
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                    {/* Middle Row: Main Chart (3/4 width) & Feed (1/4 width sidebar) */}
+                    <div className="lg:col-span-3 space-y-6 animate-in fade-in slide-in-from-bottom-8 duration-1000" style={{ animationDelay: '400ms' }}>
+                        <AnalyticsChart
+                            title={`Traffic Volume (${timeRange})`}
+                            data={dailyData}
+                            color="#7c3aed" // Professional Purple
+                            className="h-[350px]"
+                        />
+                    </div>
+                    {/* Right Sidebar: Activity Feed */}
+                    <div className="lg:col-span-1 animate-in fade-in slide-in-from-bottom-8 duration-1000" style={{ animationDelay: '500ms' }}>
+                        <PremiumActivityFeed
+                            activities={recentActivities}
+                            className="h-full min-h-[500px] lg:max-h-[674px]"
+                        />
+                    </div>
                 </div>
-
-                {/* Right Sidebar: Activity Feed */}
-                <div className="lg:col-span-1 animate-in fade-in slide-in-from-bottom-8 duration-1000" style={{ animationDelay: '500ms' }}>
-                    <PremiumActivityFeed
-                        activities={recentActivities}
-                        className="h-full min-h-[500px] lg:max-h-[674px]"
-                    />
-                </div>
-
             </div>
         </div>
     );

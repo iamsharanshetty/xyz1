@@ -111,11 +111,11 @@ body {
 
 /* Glassmorphism Utilities */
 .glass {
-  @apply bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border border-white/20 dark:border-white/5;
+  @apply bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border border-border/50;
 }
 
 .glass-card {
-  @apply bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-white/20 dark:border-white/5 shadow-xl;
+  @apply bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-border/50 shadow-xl;
 }
 
 /* Hide Scrollbar */
