@@ -132,10 +132,10 @@ export async function getAgents(userId?: string, orgId?: string): Promise<Agent[
 
     if (!resolvedOrgId) return [];
 
-    // 2. Fetch Agents for this Org
+    // 2. Fetch Agents for this Org (optimized SELECT)
     const { data, error } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, user_id, name, role, status, settings, created_at, organization_id")
       .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
@@ -180,10 +180,10 @@ export async function getAgentsWithStats(userId?: string, orgId?: string): Promi
 
     if (!resolvedOrgId) return [];
 
-    // 1. Fetch Agents
+    // 1. Fetch Agents (optimized SELECT)
     const { data: agentsData, error: agentsError } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, user_id, name, role, status, settings, created_at")
       .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
@@ -304,6 +304,7 @@ export async function getAgentStats(userId?: string, orgId?: string) {
 
     if (!resolvedOrgId) return { total: 0, active: 0, inactive: 0, training: 0, messages: 0, successRate: 98.2, successTrend: 2.1 };
 
+    // Optimized: Only fetch id and status (already optimal)
     const { data: agents, error } = await supabase
       .from("agents")
       .select("id, status")
