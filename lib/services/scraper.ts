@@ -263,39 +263,31 @@ export class WebScraper {
     const startUrl = this.originalUrl || this.baseUrl;
 
     // Add seed URLs first if available
+    let seeded = false;
     if (seedUrls.length > 0) {
       logger.info(`Seeding scraper with ${seedUrls.length} URLs from sitemap`);
       for (const url of seedUrls) {
         if (this.isValidUrl(url)) {
           queue.enqueue(url, this.getUrlPriority(url));
+          seeded = true;
         }
       }
     }
 
     // Always add startUrl if not already in queue (or if queue empty)
-    if (queue.isEmpty() || !seedUrls.includes(startUrl)) {
+    if (!seeded || !seedUrls.includes(startUrl)) {
       queue.enqueue(startUrl, this.getUrlPriority(startUrl));
     }
 
-    const inQueue = new Set<string>(seedUrls.length > 0 ? seedUrls : [startUrl]);
+    const inQueue = new Set<string>(seeded ? seedUrls : [startUrl]);
     let skippedLowQuality = 0;
 
-    const CONCURRENCY = 5;
+    const CONCURRENCY = 10; // Optimized for high throughput
+    const activeTasks = new Set<Promise<void>>();
 
-    while (!queue.isEmpty() && pages.length < this.maxPages) {
-      const batchUrls: string[] = [];
-
-      // Fill batch
-      while (batchUrls.length < CONCURRENCY && !queue.isEmpty() && (pages.length + batchUrls.length) < this.maxPages) {
-        const url = queue.dequeue();
-        if (url) batchUrls.push(url);
-      }
-
-      if (batchUrls.length === 0) break;
-
-      await Promise.all(batchUrls.map(async (url) => {
-        if (!url) return;
-
+    // Create a worker function that processes a single URL
+    const processUrl = async (url: string) => {
+      try {
         const page = await this.scrapePage(url);
         if (page) {
           if (page.qualityScore >= this.minQualityScore) {
@@ -310,19 +302,56 @@ export class WebScraper {
               await this.onPageScraped(page);
             }
 
-            // Add new links to queue
-            for (const link of page.links) {
-              if (!inQueue.has(link) && !this.visited.has(link)) {
-                const priority = this.getUrlPriority(link);
-                queue.enqueue(link, priority);
-                inQueue.add(link);
+            // check capacity again before adding links to be safe
+            if (pages.length < this.maxPages) {
+              for (const link of page.links) {
+                if (!inQueue.has(link) && !this.visited.has(link)) {
+                  const priority = this.getUrlPriority(link);
+                  queue.enqueue(link, priority);
+                  inQueue.add(link);
+                }
               }
             }
           } else {
             skippedLowQuality++;
           }
         }
-      }));
+      } catch (e) {
+        logger.error(`Failed to process ${url}`, { error: e });
+      }
+    };
+
+    while (pages.length < this.maxPages && (!queue.isEmpty() || activeTasks.size > 0)) {
+      // Fill the pool up to CONCURRENCY limit
+      while (
+        activeTasks.size < CONCURRENCY &&
+        !queue.isEmpty() &&
+        pages.length < this.maxPages
+      ) {
+        const url = queue.dequeue();
+        if (!url) break;
+
+        // Start processing immediately
+        const task = processUrl(url);
+
+        // Add to active set
+        activeTasks.add(task);
+
+        // Remove from active set when done
+        // We catch errors inside processUrl, so this finally always runs
+        task.finally(() => {
+          activeTasks.delete(task);
+        });
+      }
+
+      // If we have any active tasks, wait for at least one to complete
+      // This allows the loop to check queue and refill immediately
+      if (activeTasks.size > 0) {
+        await Promise.race(activeTasks);
+      } else if (queue.isEmpty()) {
+        // No active tasks and no queue -> we are done
+        break;
+      }
     }
 
     return pages;

@@ -251,10 +251,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
     }
 
     const suggestions = [
-        { text: "What is Alenta AI?", icon: Sparkles },
-        { text: "How to capture more leads?", icon: MessageCircle },
-        { text: "Is it easy to deploy?", icon: Zap },
-        { text: "Analyze my website", icon: Globe },
+        { text: "An AI Sales Rep that never misses a lead", icon: Sparkles },
+        { text: "Captivate visitors with instant answers", icon: MessageCircle },
+        { text: "Stop making users search—let them engage", icon: Zap },
+        { text: "Turn your dead website into a live agent", icon: Globe },
     ]
 
     return (
@@ -431,10 +431,11 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         <div className="absolute left-2 pointer-events-none text-slate-400 dark:text-zinc-500 text-sm">
                                             <TextLoop interval={3}>
                                                 {[
-                                                    "An AI Sales Rep that never misses a lead...",
-                                                    "Captivate visitors with instant answers...",
-                                                    "Stop making users search—let them engage...",
-                                                    "Turn your dead website into a live agent..."
+                                                    "Ask Alenta AI anything..",
+                                                    "What is Alenta AI?",
+                                                    "How to capture more leads?",
+                                                    "Is it easy to deploy?",
+                                                    "Analyze my website"
                                                 ].map((text) => (
                                                     <span key={text}>{text}</span>
                                                 ))}
@@ -489,24 +490,13 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         >
                                             {/* Render suggestions 4 times for seamless infinite loop */}
                                             {[...suggestions, ...suggestions, ...suggestions, ...suggestions].map((s, i) => (
-                                                <motion.div
+                                                <div
                                                     key={i}
-                                                    initial={{ opacity: 0, scale: 0.8 }}
-                                                    animate={{ opacity: 1, scale: 1 }}
-                                                    transition={{ delay: i * 0.05 }}
-                                                    whileHover={{ scale: 1.08, y: -3 }}
-                                                    whileTap={{ scale: 0.95 }}
+                                                    className="flex items-center gap-2 px-5 py-2.5 bg-white/60 dark:bg-zinc-900/50 backdrop-blur-sm whitespace-nowrap shadow-sm transition-all border border-slate-200/50 dark:border-zinc-700/50 rounded-full"
                                                 >
-                                                    <NeonButton
-                                                        onClick={() => append({ role: 'user', content: s.text })}
-                                                        variant="default"
-                                                        size="sm"
-                                                        className="flex items-center gap-2 px-5 py-2.5 bg-white/60 dark:bg-zinc-900/50 backdrop-blur-sm whitespace-nowrap shadow-sm hover:shadow-lg transition-all border border-slate-200/50 dark:border-zinc-700/50"
-                                                    >
-                                                        <s.icon className="size-4" />
-                                                        <span className="text-sm font-medium">{s.text}</span>
-                                                    </NeonButton>
-                                                </motion.div>
+                                                    <s.icon className="size-4" />
+                                                    <span className="text-sm font-medium">{s.text}</span>
+                                                </div>
                                             ))}
                                         </motion.div>
                                     </motion.div>

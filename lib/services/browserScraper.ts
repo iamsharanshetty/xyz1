@@ -264,7 +264,7 @@ export class BrowserScraper {
    * Scrape a single page using Puppeteer with improved error handling
    */
   async scrapePage(url: string): Promise<BrowserScrapedPage | null> {
-    if (this.visited.has(url) || this.visited.size >= this.maxPages) {
+    if (this.visited.has(url)) {
       return null;
     }
 
@@ -279,38 +279,37 @@ export class BrowserScraper {
 
       await this.configurePage(page);
 
+      let navigationSucceeded = false;
+
       try {
         const response = await page.goto(url, {
-          waitUntil: "networkidle2",
+          waitUntil: "domcontentloaded",
           timeout: config.scraping.browserTimeout,
         });
+
+        navigationSucceeded = true;
 
         // Check for SiteGround or similar protection pages
         const title = await page.title();
         const content = await page.content();
 
         if (content.includes('sgcaptcha') || content.includes('verify you are a human') || title.includes('Robot')) {
-          logger.info("Detected protection page, waiting for challenge to resolve...", { url });
-          // Wait up to 15 seconds for a potential automatic refresh or challenge completion
-          await new Promise(resolve => setTimeout(resolve, 15000));
+          logger.info("Detected protection page, attempting quick reload...", { url });
+          await new Promise(resolve => setTimeout(resolve, 2000));
 
-          // 🔄 AUTO-RELOAD STRATEGY
-          // Some challenges require a manual reload to clear the "checking" state
-          logger.info("Reloading page to clear potential challenge...", { url });
           try {
-            await page.reload({ waitUntil: "networkidle2", timeout: 15000 });
+            await page.reload({ waitUntil: "domcontentloaded", timeout: 10000 });
           } catch (reloadError) {
             logger.warn("Reload failed or timed out", { url });
           }
 
-          // Re-check after waiting
           const newTitle = await page.title();
           if (newTitle.includes('Robot')) {
-            logger.warn("Still blocked after wait and reload", { url });
+            logger.warn("Still blocked after reload", { url });
           }
         }
 
-        // ✅ IMPROVED: Only skip if explicitly non-HTML.
+        // Only skip if explicitly non-HTML.
         const contentType = response?.headers()?.["content-type"] || "";
         if (contentType && !contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
           logger.warn("Skipping non-HTML content", { url, contentType });
@@ -321,53 +320,53 @@ export class BrowserScraper {
           url,
           error: navError instanceof Error ? navError.message : String(navError)
         });
+        // navigationSucceeded stays false — we'll try to extract whatever loaded
       }
 
+      // Only wait for content selectors if navigation succeeded (page context is valid)
+      if (navigationSucceeded) {
+        await Promise.race([
+          page.waitForSelector("#root > *", { timeout: 5000 }).catch(() => null),
+          page.waitForSelector("main", { timeout: 5000 }).catch(() => null),
+          page.waitForFunction("document.body.innerText.length > 200", {
+            timeout: 5000,
+          }).catch(() => null),
+          new Promise((resolve) => setTimeout(resolve, 3000)),
+        ]);
+
+        // Short wait for any lazy-loaded content
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+
+      // Safely get HTML — page might be in a partial/destroyed state
+      let html = "";
       try {
-        await page.evaluate(async () => {
-          await new Promise<void>((resolve) => {
-            let totalHeight = 0;
-            const distance = 100;
-            const timer = setInterval(() => {
-              const scrollHeight = document.body.scrollHeight;
-              window.scrollBy(0, distance);
-              totalHeight += distance;
-
-              if (totalHeight >= scrollHeight) {
-                clearInterval(timer);
-                resolve();
-              }
-            }, 100);
-          });
-        });
-      } catch (evalError) {
-        logger.warn("Scroll evaluation interrupted, likely due to navigation or context destruction", {
-          url,
-          error: evalError instanceof Error ? evalError.message : String(evalError)
-        });
-        // Continue anyway as the page might still have usable content or the new context might be valid
+        html = await page.content();
+      } catch (contentError) {
+        logger.warn("Could not get page content, skipping", { url });
+        return null;
       }
 
-      await Promise.race([
-        page.waitForSelector("#root > *", { timeout: 30000 }).catch(() => null),
-        page.waitForSelector("main", { timeout: 30000 }).catch(() => null),
-        page.waitForFunction("document.body.innerText.length > 200", {
-          timeout: 30000,
-        }).catch(() => null),
-        new Promise((resolve) => setTimeout(resolve, 20000)),
-      ]);
+      if (!html || html.length < 200) {
+        logger.warn("Page returned empty or near-empty HTML, skipping", { url });
+        return null;
+      }
 
-      // Additional wait for dynamic content
-      await new Promise((resolve) => setTimeout(resolve, 10000));
-
-      const html = await page.content();
       logger.debug("Browser fetch complete", { url, htmlLength: html.length });
-      const visibleText = await page.evaluate(
-        () => document.body.innerText || document.body.textContent || ""
-      );
 
-      // ✅ CONTENT-BASED BOT DETECTION
-      if (this.botContentRegex.test(visibleText)) {
+      // Safely get visible text — may fail if page context was destroyed
+      let visibleText = "";
+      try {
+        visibleText = await page.evaluate(
+          () => document.body?.innerText || document.body?.textContent || ""
+        ) ?? "";
+      } catch (evalError) {
+        logger.warn("Could not evaluate visible text, using HTML parser only", { url });
+        // visibleText stays "" — we'll rely on HTML parsing below
+      }
+
+      // Content-based bot detection
+      if (visibleText && this.botContentRegex.test(visibleText)) {
         logger.warn("Bot detection content detected on page", { url });
         return null;
       }
@@ -376,32 +375,39 @@ export class BrowserScraper {
         logger.warn("Very little visible text", { url });
       }
 
-      const links = await page.evaluate((baseHostname, junkRegexStr) => {
-        const anchors = Array.from(document.querySelectorAll("a[href]"));
-        const assetExtensions = /\.(png|jpg|jpeg|gif|svg|ico|css|js|pdf|zip|gz|mp4|mp3|wav|woff|woff2|ttf|eot)$/i;
-        const junkRegex = new RegExp(junkRegexStr, 'i');
+      // Safely extract links
+      let links: string[] = [];
+      try {
+        links = await page.evaluate((baseHostname, junkRegexStr) => {
+          const anchors = Array.from(document.querySelectorAll("a[href]"));
+          const assetExtensions = /\.(png|jpg|jpeg|gif|svg|ico|css|js|pdf|zip|gz|mp4|mp3|wav|woff|woff2|ttf|eot)$/i;
+          const junkRegex = new RegExp(junkRegexStr, 'i');
 
-        return anchors
-          .map((a) => (a as HTMLAnchorElement).href)
-          .filter((href) => {
-            try {
-              const url = new URL(href);
-              const hostname = url.hostname.toLowerCase().replace("www.", "");
-              const pathname = url.pathname;
-              const currentUrl = new URL(window.location.href);
-              const isSamePageAnchor = url.origin === currentUrl.origin &&
-                url.pathname === currentUrl.pathname &&
-                url.hash.length > 0;
+          return anchors
+            .map((a) => (a as HTMLAnchorElement).href)
+            .filter((href) => {
+              try {
+                const url = new URL(href);
+                const hostname = url.hostname.toLowerCase().replace("www.", "");
+                const pathname = url.pathname;
+                const currentUrl = new URL(window.location.href);
+                const isSamePageAnchor = url.origin === currentUrl.origin &&
+                  url.pathname === currentUrl.pathname &&
+                  url.hash.length > 0;
 
-              return hostname === baseHostname &&
-                !assetExtensions.test(pathname) &&
-                !junkRegex.test(pathname) &&
-                !isSamePageAnchor;
-            } catch {
-              return false;
-            }
-          });
-      }, this.baseHostname, this.junkPathRegex.source);
+                return hostname === baseHostname &&
+                  !assetExtensions.test(pathname) &&
+                  !junkRegex.test(pathname) &&
+                  !isSamePageAnchor;
+              } catch {
+                return false;
+              }
+            });
+        }, this.baseHostname, this.junkPathRegex.source);
+      } catch (linkError) {
+        logger.warn("Could not extract links from page", { url });
+        links = [];
+      }
 
       // Close page immediately after extracting links and html
       await page.close();
@@ -411,7 +417,7 @@ export class BrowserScraper {
 
       const parsedContent = this.contentParser.parse(html, url);
 
-      // ✅ ENHANCEMENT: Prepend Title and Meta-Description
+      // Prepend Title and Meta-Description
       const metaContext = `Title: ${parsedContent.title}${parsedContent.description ? `\nDescription: ${parsedContent.description}` : ""}\n\n`;
 
       const parsedLength = parsedContent.mainContent.length;
@@ -493,56 +499,59 @@ export class BrowserScraper {
     const queue = new PriorityQueue();
 
     // Add seed URLs first if available
+    let seeded = false;
     if (seedUrls.length > 0) {
       logger.info(`Seeding browser scraper with ${seedUrls.length} URLs from sitemap`);
       for (const url of seedUrls) {
         if (this.isValidUrl(url)) {
           queue.enqueue(url, this.getUrlPriority(url));
+          seeded = true;
         }
       }
     }
 
     // Always ensure base URL is in queue
-    if (queue.isEmpty()) {
+    if (!seeded || !seedUrls.includes(this.baseUrl)) {
       queue.enqueue(this.baseUrl, this.getUrlPriority(this.baseUrl));
     }
 
-    const inQueue = new Set<string>(seedUrls.length > 0 ? seedUrls : [this.baseUrl]);
+    const inQueue = new Set<string>(seeded ? seedUrls : [this.baseUrl]);
     let skippedLowQuality = 0;
 
     try {
       await this.initBrowser();
 
-      const CONCURRENCY = 2; // Be conservative with browser resources
+      const CONCURRENCY = 4; // Conservative concurrency to avoid overwhelming slow servers
+      const activeTasks = new Set<Promise<void>>();
+      let aborted = false; // Signal in-flight tasks to stop when we have enough pages
 
-      while (!queue.isEmpty() && pages.length < this.maxPages) {
-        const batch: string[] = [];
+      const processUrl = async (url: string) => {
+        try {
+          // Small fixed delay to avoid hammering the server
+          await new Promise(resolve => setTimeout(resolve, 300));
 
-        // Fill batch
-        while (batch.length < CONCURRENCY && !queue.isEmpty() && (pages.length + batch.length) < this.maxPages) {
-          const url = queue.dequeue();
-          if (url) batch.push(url);
-        }
-
-        if (batch.length === 0) break;
-
-        // Scrape concurrent pages in the batch
-        await Promise.all(batch.map(async (url) => {
-          // Add random delay to avoid hitting the server too hard/regularly (500ms - 2500ms)
-          const delay = Math.floor(Math.random() * 2000) + 500;
-          await new Promise(resolve => setTimeout(resolve, delay));
-
-          if (!url) return;
+          // Bail out early if we already have enough pages (set by another concurrent task)
+          if (aborted || pages.length >= this.maxPages) {
+            return;
+          }
 
           logger.info(`Processing page ${pages.length + 1}/${this.maxPages}`, { url });
-          // No need to add to visited here, scrapePage will handle it safely
 
           try {
             const page = await this.scrapePage(url);
+
+            // Check again after scraping (another task may have finished first)
+            if (aborted) return;
+
             if (page) {
               if (page.qualityScore >= this.minQualityScore) {
                 pages.push(page);
                 logger.debug("Added page", { url, quality: page.qualityScore });
+
+                // Signal other in-flight tasks to stop if we've hit the limit
+                if (pages.length >= this.maxPages) {
+                  aborted = true;
+                }
 
                 // Emit progress
                 await this.emitProgress(pages.length, url, 'scraping');
@@ -552,11 +561,13 @@ export class BrowserScraper {
                   await this.onPageScraped(page);
                 }
 
-                for (const link of page.links) {
-                  if (!inQueue.has(link) && !this.visited.has(link)) {
-                    const priority = this.getUrlPriority(link);
-                    queue.enqueue(link, priority);
-                    inQueue.add(link);
+                if (pages.length < this.maxPages) {
+                  for (const link of page.links) {
+                    if (!inQueue.has(link) && !this.visited.has(link)) {
+                      const priority = this.getUrlPriority(link);
+                      queue.enqueue(link, priority);
+                      inQueue.add(link);
+                    }
                   }
                 }
               } else {
@@ -564,14 +575,42 @@ export class BrowserScraper {
               }
             }
           } catch (e) {
-            logger.error("Failed to scrape page in batch", { url, error: e });
+            logger.error("Failed to scrape page", { url, error: e });
           }
-        }));
+        } catch (error) {
+          logger.error("Error in processUrl wrapper", { url, error });
+        }
+      };
+
+      while (pages.length < this.maxPages && (!queue.isEmpty() || activeTasks.size > 0)) {
+        // Fill up to CONCURRENCY slots, but only if we still need more pages
+        while (
+          activeTasks.size < CONCURRENCY &&
+          !queue.isEmpty() &&
+          pages.length < this.maxPages &&
+          !aborted
+        ) {
+          const url = queue.dequeue();
+          if (!url) break;
+
+          const task = processUrl(url);
+          activeTasks.add(task);
+          task.finally(() => activeTasks.delete(task));
+        }
+
+        if (activeTasks.size > 0) {
+          await Promise.race(activeTasks);
+        } else if (queue.isEmpty()) {
+          break;
+        }
       }
 
-      await new Promise((resolve) =>
-        setTimeout(resolve, config.scraping.pageWaitTime)
-      );
+      // Wait for any still-running tasks to finish cleanly
+      if (activeTasks.size > 0) {
+        await Promise.allSettled(activeTasks);
+      }
+
+      // No extra wait needed after all pages are processed
 
       logger.info("Browser scraping complete", {
         pagesCollected: pages.length,

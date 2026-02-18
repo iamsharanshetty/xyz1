@@ -58,8 +58,9 @@ export async function GET(
 
         if (error) {
             if (error.code === 'PGRST116') {
-                // Not found - return default progress state
-                logger.debug("Progress record not found yet, returning default state", { jobId });
+                // Record not found — job either already completed (and was cleaned up)
+                // or the jobId is stale. Either way, treat as completed so the banner hides.
+                logger.debug("Progress record not found, treating as completed", { jobId });
                 return NextResponse.json({
                     success: true,
                     data: {
@@ -69,12 +70,12 @@ export async function GET(
                         totalPages: 0,
                         pagesScraped: 0,
                         pagesProcessed: 0,
-                        percentage: 0,
-                        status: 'pending' as const,
+                        percentage: 100,
+                        status: 'completed' as const,
                         error: null,
                         createdAt: new Date().toISOString(),
                         updatedAt: new Date().toISOString(),
-                        completedAt: null,
+                        completedAt: new Date().toISOString(),
                     },
                 });
             }
