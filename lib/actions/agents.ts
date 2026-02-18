@@ -587,6 +587,80 @@ export async function updateAgentSettings(
 }
 
 /**
+ * Update agent name, role, and settings together
+ */
+export async function updateAgent(
+  agentId: string,
+  data: {
+    name?: string;
+    role?: "sales" | "support" | "training" | "custom";
+    settings?: Partial<AgentSettings>;
+  }
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return { success: false, error: "Authentication required" };
+    }
+
+    // Get existing agent settings
+    const { data: existingAgent, error: fetchError } = await supabase
+      .from("agents")
+      .select("settings, name, role")
+      .eq("id", agentId)
+      .single<Pick<AgentRow, "settings" | "name" | "role">>();
+
+    if (fetchError || !existingAgent) {
+      return { success: false, error: "Agent not found" };
+    }
+
+    const currentSettings = parseAgentSettings(existingAgent.settings);
+    const updatedSettings: AgentSettings = {
+      ...currentSettings,
+      ...(data.settings || {}),
+      // Keep name in settings in sync
+      ...(data.name ? { name: data.name } : {}),
+      ...(data.role ? { role: data.role } : {}),
+    };
+
+    const updateData: AgentUpdate = {
+      ...(data.name ? { name: data.name } : {}),
+      ...(data.role ? { role: data.role } : {}),
+      settings: updatedSettings as unknown as Json,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from("agents")
+      .update(updateData)
+      .eq("id", agentId);
+
+    if (error) {
+      logger.error("Error updating agent", { error: error.message, agentId });
+      return { success: false, error: error.message };
+    }
+
+    logger.info("Agent updated", { agentId });
+    revalidatePath("/dashboard");
+    revalidatePath(`/dashboard/agent/${agentId}`);
+
+    return { success: true };
+  } catch (error) {
+    logger.error("Exception in updateAgent", { error });
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to update agent",
+    };
+  }
+}
+
+/**
  * ✅ FIXED: Update agent status (removed duplicate)
  */
 export async function updateAgentStatus(

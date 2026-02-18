@@ -288,9 +288,16 @@ export async function GET() {
             const created = await payload.create({
                 collection: 'posts',
                 data: {
-                    ...post,
-                    coverImage: mediaId,
-                    featuredImage: mediaId,
+                    title: post.title,
+                    slug: post.slug,
+                    excerpt: post.excerpt,
+                    content: post.content as any,
+                    image: mediaId as any,
+                    publishedAt: new Date().toISOString(),
+                    meta: {
+                        title: post.seoTitle,
+                        description: post.seoDescription,
+                    },
                 },
             })
             seeded.push(created.title)
