@@ -164,7 +164,7 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
                             <td className="py-4 px-6">
                                 <span className={cn(
                                     "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
-                                    (member.role === 'owner' || member.role === 'admin') ? "bg-blue-50 text-blue-700 border-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800" :
+                                    (member.role === 'owner' || member.role === 'admin') ? "bg-primary/10 text-primary border-primary/20 dark:bg-primary/20 dark:text-primary dark:border-primary/30" :
                                         "bg-gray-100 text-gray-700 border-gray-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
                                 )}>
                                     {member.role === 'owner' ? 'Owner' : member.role}

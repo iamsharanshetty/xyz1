@@ -5,7 +5,7 @@ import Link from 'next/link'
 
 export default function PricingPage() {
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col transition-colors selection:bg-blue-500/30">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col transition-colors selection:bg-purple-500/30">
             <Navbar />
             <main className="flex-1">
                 <Pricing />
@@ -23,7 +23,7 @@ export default function PricingPage() {
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                             <Link
                                 href="/onboarding"
-                                className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-lg transition-all shadow-lg shadow-blue-500/25"
+                                className="px-8 py-4 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold text-lg transition-all shadow-lg shadow-purple-500/25"
                             >
                                 Start Free Trial
                             </Link>

@@ -80,7 +80,7 @@ export function AddPaymentMethodModal({ isOpen, onClose }: AddPaymentMethodModal
                     <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={isLoading} className="bg-blue-600 hover:bg-blue-700 text-white">
+                    <Button type="submit" disabled={isLoading} className="bg-primary hover:bg-primary/90 text-white">
                         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {isLoading ? "Adding..." : "Add Card & Upgrade"}
                     </Button>

@@ -29,7 +29,7 @@ interface PremiumActivityFeedProps {
 const getIcon = (type: string) => {
     switch (type) {
         case "message":
-            return <MessageSquare className="h-4 w-4 text-blue-500" />;
+            return <MessageSquare className="h-4 w-4 text-primary" />;
         case "click":
             return <MousePointerClick className="h-4 w-4 text-orange-500" />;
         case "signup":

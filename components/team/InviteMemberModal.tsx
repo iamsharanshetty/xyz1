@@ -115,7 +115,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
 
                     <div className="p-3 bg-secondary/50 rounded-lg border border-border/50">
                         <p className="text-[10px] text-muted-foreground mb-1 font-bold uppercase tracking-wider">Share manually</p>
-                        <div className="font-mono text-xs break-all select-all text-blue-600 dark:text-blue-400 font-medium">
+                        <div className="font-mono text-xs break-all select-all text-primary dark:text-primary font-medium">
                             {generatedLink}
                         </div>
                     </div>

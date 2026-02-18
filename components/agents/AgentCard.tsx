@@ -85,12 +85,12 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
 
   return (
     <>
-      <Card className="rounded-xl border border-border/50 shadow-sm hover:shadow-lg hover:shadow-blue-500/5 transition-all duration-300 bg-card group">
+      <Card className="rounded-xl border border-border/50 shadow-sm hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 bg-card group">
         <CardContent className="p-6">
           {/* Header */}
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-600/10 to-violet-600/10 flex items-center justify-center text-blue-600 font-bold text-lg shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-violet-600/10 flex items-center justify-center text-primary font-bold text-lg shrink-0">
                 {agent.name.substring(0, 1)}
               </div>
               <div className="space-y-1 min-w-0">
@@ -146,7 +146,7 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
                 className={cn(
                   "px-2.5 py-1 rounded-md text-xs font-medium border",
                   tag === agent.type
-                    ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-100 dark:border-blue-900/30"
+                    ? "bg-primary/10 dark:bg-primary/20 text-primary dark:text-primary border-primary/20 dark:border-primary/30"
                     : "bg-secondary/50 text-muted-foreground border-border"
                 )}
               >
@@ -181,7 +181,7 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
                 "flex-1 font-semibold text-xs transition-all",
                 isRunning
                   ? "bg-secondary text-foreground hover:bg-secondary/80 border border-border"
-                  : "bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-500/20"
+                  : "bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20"
               )}
             >
               {isRunning ? (

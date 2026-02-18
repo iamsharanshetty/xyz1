@@ -79,8 +79,8 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
                                 iconBg = "bg-violet-500/10";
                             } else if (activity.description.includes("agent")) {
                                 Icon = Bot;
-                                iconColor = "text-blue-500";
-                                iconBg = "bg-blue-500/10";
+                                iconColor = "text-primary";
+                                iconBg = "bg-primary/10";
                             } else if (activity.description.includes("lead")) {
                                 Icon = User;
                                 iconColor = "text-emerald-500";
@@ -121,12 +121,21 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
 }
 
 function formatTimeAgo(dateString: string) {
-    // Simple mock time-ago for now
     const date = new Date(dateString);
     const now = new Date();
     const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
     if (diffInSeconds < 60) return "Just now";
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} mins ago`;
-    return "Today";
+
+    const diffInMinutes = Math.floor(diffInSeconds / 60);
+    if (diffInMinutes < 60) return `${diffInMinutes} min${diffInMinutes > 1 ? 's' : ''} ago`;
+
+    const diffInHours = Math.floor(diffInMinutes / 60);
+    if (diffInHours < 24) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+
+    const diffInDays = Math.floor(diffInHours / 24);
+    if (diffInDays === 1) return "Yesterday";
+    if (diffInDays < 7) return `${diffInDays} days ago`;
+
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }

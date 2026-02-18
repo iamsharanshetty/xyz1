@@ -113,6 +113,12 @@ const ONBOARDING_QUESTIONS: Question[] = [
     }
 ];
 
+// ... (imports remain the same)
+
+// ... (QuestionType and Question interface remain the same)
+
+// ... (ONBOARDING_QUESTIONS array remains the same)
+
 export default function OnboardingFlowPage() {
     const router = useRouter();
     const [currentStep, setCurrentStep] = useState(0);
@@ -275,9 +281,9 @@ export default function OnboardingFlowPage() {
     return (
         <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 overflow-hidden relative">
             {/* Background Effects */}
-            <div className="absolute top-0 left-0 right-0 h-[500px] bg-gradient-to-b from-blue-500/5 to-transparent pointer-events-none" />
-            <div className="absolute bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-blue-600/5 rounded-full blur-[120px] pointer-events-none" />
-            <div className="absolute top-[20%] left-[-10%] w-[400px] h-[400px] bg-violet-600/5 rounded-full blur-[100px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[500px] bg-gradient-to-b from-primary/5 to-transparent pointer-events-none" />
+            <div className="absolute bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
+            <div className="absolute top-[20%] left-[-10%] w-[400px] h-[400px] bg-purple-600/5 rounded-full blur-[100px] pointer-events-none" />
 
             {/* Header / Logo */}
             <div className="mb-12 flex flex-col items-center z-10 space-y-4">
@@ -287,7 +293,7 @@ export default function OnboardingFlowPage() {
                 </div>
                 <div className="flex items-center gap-3 text-sm font-medium">
                     <div className="h-1 w-24 bg-secondary rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${((currentStep) / totalSteps) * 100}%` }} />
+                        <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((currentStep) / totalSteps) * 100}%` }} />
                     </div>
                     <span className="text-muted-foreground">Step {currentStep + 1} of {totalSteps}</span>
                 </div>
@@ -325,21 +331,21 @@ export default function OnboardingFlowPage() {
                                             transition={{ delay: idx * 0.05 }}
                                             onClick={() => !loading && handleAnswer(option)}
                                             disabled={loading}
-                                            whileHover={{ scale: 1.01, backgroundColor: "rgba(59, 130, 246, 0.05)" }}
+                                            whileHover={{ scale: 1.01, backgroundColor: "rgba(140, 54, 209, 0.05)" }}
                                             whileTap={{ scale: 0.99 }}
                                             className={cn(
                                                 "w-full p-5 rounded-xl text-left text-base font-medium transition-all duration-200 flex items-center justify-between group border",
                                                 isSelected
-                                                    ? "border-blue-600 bg-blue-50/50 dark:bg-blue-900/10 text-blue-700 dark:text-blue-300 ring-1 ring-blue-600 shadow-sm"
-                                                    : "border-border bg-card text-foreground hover:border-blue-300 dark:hover:border-blue-700 shadow-sm hover:shadow-md"
+                                                    ? "border-primary bg-primary/5 dark:bg-primary/10 text-primary ring-1 ring-primary shadow-sm"
+                                                    : "border-border bg-card text-foreground hover:border-primary/50 dark:hover:border-primary/50 shadow-sm hover:shadow-md"
                                             )}
                                         >
                                             <span>{option}</span>
                                             <div className={cn(
                                                 "w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
                                                 isSelected
-                                                    ? "border-blue-600 bg-blue-600"
-                                                    : "border-muted-foreground/30 group-hover:border-blue-400"
+                                                    ? "border-primary bg-primary"
+                                                    : "border-muted-foreground/30 group-hover:border-primary/50"
                                             )}>
                                                 {isSelected && <div className="w-2 h-2 bg-white rounded-full" />}
                                             </div>
@@ -403,7 +409,7 @@ export default function OnboardingFlowPage() {
 
             {loading && (
                 <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
-                    <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
+                    <Loader2 className="w-12 h-12 text-primary animate-spin mb-4" />
                     <p className="text-lg font-medium text-foreground animate-pulse">Setting up your profile...</p>
                 </div>
             )}

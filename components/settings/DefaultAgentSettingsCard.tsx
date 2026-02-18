@@ -73,7 +73,7 @@ export function DefaultAgentSettingsCard({ initialSettings }: DefaultAgentSettin
                                         className={cn(
                                             "px-4 py-1.5 rounded-full border text-xs font-bold transition-all",
                                             isSelected
-                                                ? "border-blue-200 text-blue-600 bg-blue-50/50 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-900"
+                                                ? "border-primary/30 text-primary bg-primary/5 dark:bg-primary/10 dark:text-primary dark:border-primary/30"
                                                 : "border-zinc-200 text-zinc-600 bg-white hover:bg-zinc-50 dark:bg-black/50 dark:text-zinc-300 dark:border-zinc-800 dark:hover:bg-zinc-900"
                                         )}
                                     >

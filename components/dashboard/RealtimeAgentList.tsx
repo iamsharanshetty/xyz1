@@ -82,7 +82,7 @@ export default function RealtimeAgentList({ initialAgents }: { initialAgents: Ag
                             Create your first AI agent to start engaging with your visitors automatically 24/7.
                         </p>
                         <Link href="/dashboard/create">
-                            <Button className="h-10 rounded-xl px-6 font-semibold shadow-lg shadow-blue-500/20 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white border-none transition-all transform hover:-translate-y-0.5">
+                            <Button className="h-10 rounded-xl px-6 font-semibold shadow-lg shadow-primary/20 bg-gradient-to-r from-primary to-violet-600 hover:from-primary/90 hover:to-violet-700 text-white border-none transition-all transform hover:-translate-y-0.5">
                                 <Plus className="w-4 h-4 mr-2" />
                                 Create Your First Agent
                             </Button>
@@ -105,7 +105,7 @@ export default function RealtimeAgentList({ initialAgents }: { initialAgents: Ag
                                         <TableCell className="pl-6 py-4">
                                             <div className="flex items-center gap-4">
                                                 <Avatar className="h-10 w-10 rounded-xl border border-border/20 shadow-sm">
-                                                    <AvatarFallback className="rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold text-xs">
+                                                    <AvatarFallback className="rounded-xl bg-gradient-to-br from-primary to-violet-600 text-white font-bold text-xs">
                                                         {agent.name.substring(0, 2).toUpperCase()}
                                                     </AvatarFallback>
                                                 </Avatar>

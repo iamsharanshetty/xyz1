@@ -83,7 +83,7 @@ export default async function BlogPost({ params }: PageProps) {
     const readTime = "5 min read" // Placeholder or implement a util
 
     return (
-        <div className="relative min-h-screen bg-background text-foreground font-sans selection:bg-blue-500/30">
+        <div className="relative min-h-screen bg-background text-foreground font-sans selection:bg-purple-500/30">
             {/* Background Effects */}
             {/* Background Effects */}
             <AnimatedGridPattern
@@ -173,9 +173,9 @@ export default async function BlogPost({ params }: PageProps) {
                         {/* Content Body */}
                         <div className="prose prose-lg prose-neutral dark:prose-invert mx-auto max-w-3xl
                             prose-headings:font-bold prose-headings:tracking-tight prose-h1:text-4xl prose-h2:text-3xl prose-h3:text-2xl
-                            prose-a:text-blue-400 prose-a:no-underline hover:prose-a:text-blue-300 hover:prose-a:underline
+                            prose-a:text-primary prose-a:no-underline hover:prose-a:text-primary/80 hover:prose-a:underline
                             prose-img:rounded-xl prose-img:shadow-lg
-                            prose-blockquote:border-l-blue-500 prose-blockquote:bg-secondary/30 prose-blockquote:py-1 prose-blockquote:px-6 prose-blockquote:rounded-r-lg
+                            prose-blockquote:border-l-primary prose-blockquote:bg-secondary/30 prose-blockquote:py-1 prose-blockquote:px-6 prose-blockquote:rounded-r-lg
                         ">
                             <RichText content={post.content} />
                         </div>
@@ -240,7 +240,7 @@ function RichText({ content }: { content: any }) {
         if (node.type === 'list') {
             const ListTag = node.tag === 'ol' ? 'ol' : 'ul';
             return (
-                <ListTag key={i} className={cn("my-6 pl-6 space-y-2 marker:text-blue-500", node.tag === 'ol' ? 'list-decimal' : 'list-disc')}>
+                <ListTag key={i} className={cn("my-6 pl-6 space-y-2 marker:text-primary", node.tag === 'ol' ? 'list-decimal' : 'list-disc')}>
                     {node.children.map((li: any, j: number) => (
                         <li key={j} className="text-zinc-800 dark:text-zinc-200 md:text-lg pl-2">
                             {li.children.map((child: any) => child.text).join('')}
@@ -251,7 +251,7 @@ function RichText({ content }: { content: any }) {
         }
         if (node.type === 'quote') {
             return (
-                <blockquote key={i} className="my-8 border-l-4 border-blue-500 pl-6 py-2 italic text-xl text-foreground/80 bg-blue-500/5 rounded-r-lg">
+                <blockquote key={i} className="my-8 border-l-4 border-primary pl-6 py-2 italic text-xl text-foreground/80 bg-primary/5 rounded-r-lg">
                     "{node.children.map((child: any) => child.text).join('')}"
                 </blockquote>
             )

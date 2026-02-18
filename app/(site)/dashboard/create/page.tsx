@@ -406,7 +406,7 @@ function CreateAgentPageContent() {
       {step === "input" && (
         <div className="w-full max-w-2xl space-y-8 text-center">
           <div className="space-y-4">
-            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-violet-600 dark:from-blue-400 dark:to-violet-400">
+            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400">
               Create New Agent
             </h1>
             <p className="text-lg text-muted-foreground max-w-md mx-auto">
@@ -422,7 +422,7 @@ function CreateAgentPageContent() {
                     Website URL
                   </label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-blue-500 transition-colors">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors">
                       <ArrowRight className="h-5 w-5 rotate-[-45deg]" />
                     </div>
                     <Input
@@ -433,7 +433,7 @@ function CreateAgentPageContent() {
                         setUrl(e.target.value);
                         if (error) setError("");
                       }}
-                      className="h-14 pl-12 text-lg bg-white/5 border-white/10 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none !ring-0 !ring-offset-0 focus:border-blue-500 rounded-xl transition-all text-foreground placeholder:text-muted-foreground shadow-none"
+                      className="h-14 pl-12 text-lg bg-white/5 border-white/10 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none !ring-0 !ring-offset-0 focus:border-primary rounded-xl transition-all text-foreground placeholder:text-muted-foreground shadow-none"
                       disabled={isLoading}
                       autoFocus
                     />
@@ -465,7 +465,7 @@ function CreateAgentPageContent() {
                       >
                         <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
                         <div className={cn("flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-colors",
-                          selectedRole === role.id ? "bg-blue-600 text-white" : "bg-secondary text-muted-foreground"
+                          selectedRole === role.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
                         )}>
                           <Bot className="w-5 h-5" />
                         </div>
@@ -480,7 +480,7 @@ function CreateAgentPageContent() {
               </div>
 
               <Button
-                className="w-full h-14 text-lg font-bold shadow-lg shadow-blue-600/25 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700 text-white transition-all duration-300 hover:scale-[1.01]"
+                className="w-full h-14 text-lg font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01]"
                 onClick={handleStart}
                 disabled={isLoading}
               >
@@ -516,7 +516,7 @@ function CreateAgentPageContent() {
               {/* Large Percentage Display */}
               <div className="text-center">
                 <div className={cn(
-                  "text-6xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2",
+                  "text-6xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent mb-2",
                   realProgress < 100 && "animate-pulse"
                 )}>
                   {realProgress}%

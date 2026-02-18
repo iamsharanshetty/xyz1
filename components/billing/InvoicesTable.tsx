@@ -15,9 +15,15 @@ interface Invoice {
 
 const INVOICES: Invoice[] = []; // No real invoices yet
 
-export function InvoicesTable() {
+import { cn } from "@/lib/utils";
+
+interface InvoicesTableProps {
+    className?: string;
+}
+
+export function InvoicesTable({ className }: InvoicesTableProps) {
     return (
-        <div className="space-y-6">
+        <div className={cn("space-y-6", className)}>
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">Invoices</h3>
@@ -31,7 +37,7 @@ export function InvoicesTable() {
                 )}
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden dark:!bg-zinc-950/80 dark:backdrop-blur-xl dark:!border-purple-500/20 dark:shadow-purple-500/10">
+            <div className={cn("bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden dark:!bg-zinc-950/80 dark:backdrop-blur-xl dark:!border-purple-500/20 dark:shadow-purple-500/10", className)}>
                 {INVOICES.length === 0 ? (
                     <div className="p-12 flex flex-col items-center justify-center text-center">
                         <div className="h-12 w-12 bg-slate-50 rounded-full flex items-center justify-center mb-4 dark:bg-slate-800">
@@ -74,7 +80,7 @@ export function InvoicesTable() {
                                     <td className="py-4 px-6 text-xs font-bold text-slate-500">{invoice.amount}</td>
                                     <td className="py-4 px-6 text-xs font-bold text-slate-500">{invoice.plan}</td>
                                     <td className="py-4 px-6 text-right">
-                                        <Link href="#" className="text-xs font-bold text-blue-600 hover:underline dark:text-blue-400">
+                                        <Link href="#" className="text-xs font-bold text-primary hover:underline dark:text-primary">
                                             Download
                                         </Link>
                                     </td>

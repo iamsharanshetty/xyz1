@@ -59,13 +59,13 @@ export default async function InvitePage({ params }: InvitePageProps) {
         <div className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-slate-950 p-4">
             <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
                 {/* Header Pattern */}
-                <div className="h-32 bg-gradient-to-br from-blue-600 to-indigo-600 relative overflow-hidden">
+                <div className="h-32 bg-gradient-to-br from-primary to-purple-600 relative overflow-hidden">
                     <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 brightness-100 contrast-150"></div>
                 </div>
 
                 <div className="p-8 relative">
                     <div className="absolute -top-10 left-1/2 -translate-x-1/2 h-20 w-20 bg-white dark:bg-slate-900 rounded-2xl shadow-lg flex items-center justify-center border-4 border-white dark:border-slate-800">
-                        <span className="text-3xl font-bold text-blue-600">
+                        <span className="text-3xl font-bold text-primary">
                             {invitation.organization.name.charAt(0).toUpperCase()}
                         </span>
                     </div>
@@ -84,11 +84,11 @@ export default async function InvitePage({ params }: InvitePageProps) {
                                     <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-100 dark:border-slate-700 text-sm text-center">
                                         You are logged in as <span className="font-semibold text-slate-900 dark:text-white">{user.email}</span>
                                     </div>
-                                    <Button className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/20" type="submit">
+                                    <Button className="w-full h-11 bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20" type="submit">
                                         Accept Invitation
                                     </Button>
                                     <p className="text-xs text-center text-slate-500">
-                                        Not you? <Link href="/sign-out" className="text-blue-600 hover:underline">Sign out</Link>
+                                        Not you? <Link href="/sign-out" className="text-primary hover:underline">Sign out</Link>
                                     </p>
                                 </div>
                             </form>

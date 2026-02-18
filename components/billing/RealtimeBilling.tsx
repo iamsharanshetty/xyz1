@@ -84,11 +84,10 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
                 </CardFooter>
             </Card>
 
-            <div className="grid grid-cols-1 gap-6">
-                <PaymentMethodCard isPro={isPro} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <PaymentMethodCard isPro={isPro} className="h-full" />
+                <InvoicesTable className="h-full" />
             </div>
-
-            <InvoicesTable />
         </div >
     );
 }

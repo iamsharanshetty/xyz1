@@ -258,7 +258,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
     ]
 
     return (
-        <div className="relative h-screen bg-background flex flex-col transition-colors selection:bg-blue-500/30 overflow-hidden">
+        <div className="relative h-screen bg-background flex flex-col transition-colors selection:bg-primary/30 overflow-hidden">
             <Navbar forceScrolled={messages.length > 0} />
 
             <AnimatedGridPattern
@@ -302,11 +302,11 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                             >
                                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-primary/20 blur-[100px] rounded-full -z-10 pointer-events-none" />
                                 <BlurIn
-                                    word="How can I help you today?"
+                                    word="Type in Your Website's URL"
                                     className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground drop-shadow-sm"
                                 />
                                 <div className="mt-4 text-lg text-muted-foreground font-medium max-w-2xl mx-auto px-4">
-                                    <BlurredStagger text="Turn Your Website Into an AI Sales Representative That Never Misses a Lead" />
+                                    <BlurredStagger text="And watch how Alenta turns your dead website into a LIVE AGENT" />
                                 </div>
                             </motion.div>
                         )}
@@ -367,10 +367,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                             transition={{ duration: 0.3 }}
                                             className="w-full flex justify-start"
                                         >
-                                            <div className="max-w-md w-full p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-2xl shadow-lg">
+                                            <div className="max-w-md w-full p-4 bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-purple-950/30 dark:to-indigo-950/30 rounded-2xl shadow-lg">
                                                 <form onSubmit={handleUrlSubmit} className="space-y-3">
                                                     <div className="flex items-center gap-2 mb-2">
-                                                        <Globe className="size-5 text-blue-600 dark:text-blue-400" />
+                                                        <Globe className="size-5 text-primary dark:text-purple-400" />
                                                         <label className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                                                             Enter your website URL
                                                         </label>
@@ -381,7 +381,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                                             value={websiteUrl}
                                                             onChange={(e) => setWebsiteUrl(e.target.value)}
                                                             placeholder="https://example.com"
-                                                            className="flex-1 px-4 py-2.5 rounded-lg bg-white dark:bg-zinc-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
+                                                            className="flex-1 px-4 py-2.5 rounded-lg bg-white dark:bg-zinc-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                                                             required
                                                             autoFocus
                                                         />
@@ -431,10 +431,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         <div className="absolute left-2 pointer-events-none text-slate-400 dark:text-zinc-500 text-sm">
                                             <TextLoop interval={3}>
                                                 {[
-                                                    "Ask Alenta AI anything...",
-                                                    "How to capture more leads?",
-                                                    "Is it easy to deploy?",
-                                                    "Analyze my website"
+                                                    "An AI Sales Rep that never misses a lead...",
+                                                    "Captivate visitors with instant answers...",
+                                                    "Stop making users search—let them engage...",
+                                                    "Turn your dead website into a live agent..."
                                                 ].map((text) => (
                                                     <span key={text}>{text}</span>
                                                 ))}
@@ -449,7 +449,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         <NeonButton
                                             size="icon"
                                             variant="solid"
-                                            className="h-8 w-8 rounded-lg bg-blue-600 hover:bg-blue-700 transition-all shadow-md hover:scale-105 active:scale-95 border-none"
+                                            className="h-8 w-8 rounded-lg bg-primary hover:bg-primary/90 transition-all shadow-md hover:scale-105 active:scale-95 border-none"
                                             onClick={handleSubmit}
                                             disabled={!input.trim() && !isLoading}
                                         >

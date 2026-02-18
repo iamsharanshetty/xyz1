@@ -31,13 +31,13 @@ export function ConfirmDialog({
     const icons = {
         danger: <Trash2 className="h-6 w-6 text-red-600 dark:text-red-400" />,
         warning: <AlertCircle className="h-6 w-6 text-amber-600 dark:text-amber-400" />,
-        info: <HelpCircle className="h-6 w-6 text-blue-600 dark:text-blue-400" />,
+        info: <HelpCircle className="h-6 w-6 text-primary dark:text-primary" />,
     };
 
     const colors = {
         danger: "bg-red-50 dark:bg-red-900/20",
         warning: "bg-amber-50 dark:bg-amber-900/20",
-        info: "bg-blue-50 dark:bg-blue-900/20",
+        info: "bg-primary/10 dark:bg-primary/20",
     };
 
     const footer = (

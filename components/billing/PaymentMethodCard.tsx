@@ -7,7 +7,9 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { removePaymentMethod } from "@/lib/actions/agents";
 import { toast } from "sonner"; // Or however we handle toasts, but I will stick to console/local state feedback if sonner not available globally
 
-export function PaymentMethodCard({ isPro, cardLast4 }: { isPro?: boolean; cardLast4?: string }) {
+import { cn } from "@/lib/utils";
+
+export function PaymentMethodCard({ isPro, cardLast4, className }: { isPro?: boolean; cardLast4?: string; className?: string }) {
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isRemoving, setIsRemoving] = useState(false);
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -32,7 +34,7 @@ export function PaymentMethodCard({ isPro, cardLast4 }: { isPro?: boolean; cardL
     if (!isPro) {
         return (
             <>
-                <Card className="h-full !border-purple-500/20 shadow-2xl shadow-purple-500/10">
+                <Card className={cn("h-full !border-purple-500/20 shadow-2xl shadow-purple-500/10", className)}>
                     <CardContent className="flex flex-col justify-between h-full items-center text-center pt-6">
                         <div className="flex flex-col items-center pt-4">
                             <div className="h-10 w-10 bg-slate-100 rounded-full flex items-center justify-center mb-3 dark:bg-slate-800">
@@ -59,7 +61,7 @@ export function PaymentMethodCard({ isPro, cardLast4 }: { isPro?: boolean; cardL
     }
 
     return (
-        <Card className="h-full !border-purple-500/20 shadow-2xl shadow-purple-500/10">
+        <Card className={cn("h-full !border-purple-500/20 shadow-2xl shadow-purple-500/10", className)}>
             <CardHeader>
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-medium">Payment Method</CardTitle>
@@ -70,7 +72,7 @@ export function PaymentMethodCard({ isPro, cardLast4 }: { isPro?: boolean; cardL
                 <div>
                     <div className="border border-slate-200 rounded-md w-14 h-9 flex items-center justify-center mb-4 bg-white">
                         {/* Mock Visa Logo Style */}
-                        <span className="text-blue-800 font-extrabold italic text-sm">VISA</span>
+                        <span className="text-primary font-extrabold italic text-sm">VISA</span>
                     </div>
 
                     <div className="text-sm font-bold text-foreground mb-1">

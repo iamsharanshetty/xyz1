@@ -149,24 +149,24 @@ export function Pricing() {
     if (loading) return null; // Or a spinner
 
     return (
-        <section className="py-24 bg-slate-50 dark:bg-slate-950">
+        <section className="py-24 bg-zinc-50 dark:bg-black">
             <div className="container mx-auto px-4">
                 <div className="text-center max-w-3xl mx-auto mb-12">
-                    <h2 className="text-3xl md:text-5xl font-bold text-slate-900 dark:text-white mb-6">
+                    <h2 className="text-3xl md:text-5xl font-bold text-zinc-900 dark:text-white mb-6">
                         Turn Your Website Into an AI Sales Representative with Simple, Predictable Pricing
                     </h2>
 
                     {/* Billing Toggle */}
                     <div className="flex items-center justify-center gap-4 mt-8">
-                        <span className={`text-sm font-medium ${!isAnnual ? 'text-slate-900 dark:text-white' : 'text-slate-500'}`}>Monthly</span>
+                        <span className={`text-sm font-medium ${!isAnnual ? 'text-zinc-900 dark:text-white' : 'text-zinc-500'}`}>Monthly</span>
                         <button
                             onClick={() => setIsAnnual(!isAnnual)}
-                            className="relative w-14 h-8 bg-blue-600 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                            className="relative w-14 h-8 bg-primary rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
                         >
                             <span className={`absolute top-1 left-1 bg-white w-6 h-6 rounded-full transition-transform transform ${isAnnual ? 'translate-x-6' : ''}`} />
                         </button>
-                        <span className={`text-sm font-medium ${isAnnual ? 'text-slate-900 dark:text-white' : 'text-slate-500'}`}>
-                            Annual <span className="text-blue-600 font-bold ml-1">(Save 20%)</span>
+                        <span className={`text-sm font-medium ${isAnnual ? 'text-zinc-900 dark:text-white' : 'text-zinc-500'}`}>
+                            Annual <span className="text-primary font-bold ml-1">(Save 20%)</span>
                         </span>
                     </div>
                 </div>
@@ -179,32 +179,32 @@ export function Pricing() {
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ duration: 0.4, delay: idx * 0.1 }}
-                            className={`relative p-8 rounded-2xl bg-white dark:bg-slate-900 border ${plan.popular ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-slate-200 dark:border-slate-800'} flex flex-col`}
+                            className={`relative p-8 rounded-2xl bg-white dark:bg-zinc-900/50 border ${plan.popular ? 'border-primary ring-2 ring-primary/20' : 'border-zinc-200 dark:border-zinc-800'} flex flex-col`}
                         >
                             {plan.popular && (
-                                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
+                                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
                                     Most Popular
                                 </div>
                             )}
 
                             <div className="mb-6">
-                                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{plan.name}</h3>
-                                <p className="text-sm text-slate-500 dark:text-slate-400 min-h-[40px]">{plan.description}</p>
+                                <h3 className="text-xl font-bold text-zinc-900 dark:text-white mb-2">{plan.name}</h3>
+                                <p className="text-sm text-zinc-500 dark:text-zinc-400 min-h-[40px]">{plan.description}</p>
                             </div>
 
                             <div className="mb-6">
                                 <div className="flex items-baseline gap-1">
-                                    <span className="text-4xl font-bold text-slate-900 dark:text-white">${plan.price}</span>
-                                    <span className="text-slate-500 dark:text-slate-400">{plan.period}</span>
+                                    <span className="text-4xl font-bold text-zinc-900 dark:text-white">${plan.price}</span>
+                                    <span className="text-zinc-500 dark:text-zinc-400">{plan.period}</span>
                                 </div>
-                                <div className="text-xs text-slate-400 mt-1">{plan.billingNote}</div>
+                                <div className="text-xs text-zinc-400 mt-1">{plan.billingNote}</div>
                             </div>
 
                             <div className="flex-1 mb-8">
                                 <ul className="space-y-3">
                                     {plan.features.map((feature, i) => (
-                                        <li key={i} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
-                                            <Check className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                                        <li key={i} className="flex items-start gap-2 text-sm text-zinc-600 dark:text-zinc-300">
+                                            <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                             <span>{feature}</span>
                                         </li>
                                     ))}
@@ -213,7 +213,7 @@ export function Pricing() {
 
                             <Button
                                 variant={plan.popular ? "default" : "outline"}
-                                className={`w-full ${plan.popular ? 'bg-blue-600 hover:bg-blue-700' : ''}`}
+                                className={`w-full ${plan.popular ? 'bg-primary hover:bg-primary/90' : ''}`}
                                 onClick={() => handleCheckout(plan.priceId || '')}
                             >
                                 {plan.cta}
@@ -224,13 +224,13 @@ export function Pricing() {
 
                 {/* Performance Assurance */}
                 <div className="mt-20 text-center max-w-3xl mx-auto">
-                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Alenta AI Performance Assurance</h3>
-                    <p className="text-slate-600 dark:text-slate-300 mb-8 leading-relaxed">
+                    <h3 className="text-2xl font-bold text-zinc-900 dark:text-white mb-6">Alenta AI Performance Assurance</h3>
+                    <p className="text-zinc-600 dark:text-zinc-300 mb-8 leading-relaxed">
                         All plans include unlimited AI-powered website conversations, real-time visitor guidance, lead capture, booking flows, and on-site actions. <br />
                         No seat limits. No per-agent pricing. No setup or maintenance fees. <br />
                         Scale conversations and conversions as your traffic grows. Pay only for the plan that fits your website.
                     </p>
-                    <div className="flex items-center justify-center gap-8 text-blue-600 dark:text-blue-400 font-semibold cursor-pointer">
+                    <div className="flex items-center justify-center gap-8 text-primary dark:text-primary font-semibold cursor-pointer">
                         <span className="hover:underline">View all features</span>
                         <span className="hover:underline">View pricing details</span>
                     </div>

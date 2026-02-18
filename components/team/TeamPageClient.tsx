@@ -34,7 +34,7 @@ export default function TeamPageClient({ initialMembers, initialInvitations, org
                 {canManage && (
                     <Button
                         onClick={() => setIsInviteOpen(true)}
-                        className="bg-blue-600 hover:bg-blue-700 text-white font-semibold h-10 px-6 rounded-lg shadow-lg shadow-blue-500/20 transition-all hover:scale-[1.02]"
+                        className="bg-primary hover:bg-primary/90 text-white font-semibold h-10 px-6 rounded-lg shadow-lg shadow-primary/20 transition-all hover:scale-[1.02]"
                     >
                         <UserPlus className="w-4 h-4 mr-2" />
                         Invite Member

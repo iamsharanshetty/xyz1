@@ -82,15 +82,15 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden relative group hover:shadow-md dark:hover:bg-black/40 transition-all duration-300">
                 <div className="absolute top-0 right-0 p-4 opacity-50 group-hover:opacity-100 transition-opacity">
-                    <div className="p-2 bg-blue-500/10 rounded-xl">
-                        <Bot className="w-5 h-5 text-blue-500" />
+                    <div className="p-2 bg-primary/10 rounded-xl">
+                        <Bot className="w-5 h-5 text-primary" />
                     </div>
                 </div>
                 <div className="p-6">
                     <p className="text-sm font-medium text-muted-foreground mb-1">Total Agents</p>
                     <h3 className="text-3xl font-bold text-foreground tracking-tight">{stats.total}</h3>
                     <div className="mt-4 flex items-center text-xs text-muted-foreground">
-                        <span className="inline-block w-2 h-2 rounded-full bg-blue-500 mr-2"></span>
+                        <span className="inline-block w-2 h-2 rounded-full bg-primary mr-2"></span>
                         Deployed across sites
                     </div>
                 </div>
@@ -161,7 +161,7 @@ function StatCard({ title, value, description, icon, trend, trendUp }: any) {
     return (
         <Card className="rounded-2xl border-border/50 bg-card shadow-sm p-6 flex flex-col justify-between hover:shadow-md transition-all duration-300 group">
             <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-secondary/50 rounded-lg group-hover:bg-blue-500/10 transition-colors">
+                <div className="p-2 bg-secondary/50 rounded-lg group-hover:bg-primary/10 transition-colors">
                     {icon}
                 </div>
                 {trend && (

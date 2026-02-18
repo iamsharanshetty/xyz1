@@ -146,9 +146,16 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
             const data = await response.json();
 
             if (response.ok) {
-                // 2. Sync Agent Settings with this URL
+                // 2. Sync Agent Settings with this URL (use the normalized URL from backend)
+                const normalizedUrl = data.data?.websiteUrl || kbUrl;
+
+                // Update local state if it changed slightly (e.g. trailing slash)
+                if (normalizedUrl !== kbUrl) {
+                    setKbUrl(normalizedUrl);
+                }
+
                 const syncResult = await updateAgentSettings(agent.id, {
-                    url: kbUrl
+                    url: normalizedUrl
                 });
 
                 if (!syncResult.success) {
@@ -260,25 +267,25 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                             <ScrollArea className="h-[400px]">
                                 <Table>
                                     <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Page Title</TableHead>
-                                            <TableHead>URL</TableHead>
-                                            <TableHead className="text-right">Scraped At</TableHead>
+                                        <TableRow className="border-white/5 hover:bg-transparent">
+                                            <TableHead className="text-muted-foreground/70">Page Title</TableHead>
+                                            <TableHead className="text-muted-foreground/70">URL</TableHead>
+                                            <TableHead className="text-right text-muted-foreground/70">Scraped At</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {scrapedPages.map((page, i) => (
-                                            <TableRow key={i}>
+                                            <TableRow key={i} className="border-white/5 hover:bg-white/5 transition-colors">
                                                 <TableCell className="font-medium max-w-[200px] truncate" title={page.title}>
                                                     {page.title || 'Untitled Page'}
                                                 </TableCell>
                                                 <TableCell className="max-w-[300px] truncate">
-                                                    <a href={page.url} target="_blank" rel="noopener noreferrer" className="flex items-center hover:underline text-blue-600 dark:text-blue-400">
+                                                    <a href={page.url} target="_blank" rel="noopener noreferrer" className="flex items-center hover:underline text-blue-500/80 hover:text-blue-400">
                                                         {page.url}
                                                         <ExternalLink className="w-3 h-3 ml-1 opacity-50" />
                                                     </a>
                                                 </TableCell>
-                                                <TableCell className="text-right text-muted-foreground text-xs">
+                                                <TableCell className="text-right text-muted-foreground/60 text-xs">
                                                     {new Date(page.scrapedAt).toLocaleDateString()} {new Date(page.scrapedAt).toLocaleTimeString()}
                                                 </TableCell>
                                             </TableRow>

@@ -18,8 +18,8 @@ export function Hero() {
     return (
         <section ref={targetRef} className="relative min-h-[120vh] flex flex-col items-center pt-32 md:pt-48 overflow-hidden bg-background">
             {/* Ambient Background Glow */}
-            <div className="absolute top-[-10%] left-[50%] -translate-x-[50%] w-[1000px] h-[500px] bg-blue-600/20 blur-[120px] rounded-full opacity-50 dark:opacity-20 pointer-events-none" />
-            <div className="absolute top-[20%] left-[20%] w-[600px] h-[600px] bg-violet-600/10 blur-[100px] rounded-full opacity-30 dark:opacity-10 pointer-events-none" />
+            <div className="absolute top-[-10%] left-[50%] -translate-x-[50%] w-[1000px] h-[500px] bg-primary/20 blur-[120px] rounded-full opacity-50 dark:opacity-20 pointer-events-none" />
+            <div className="absolute top-[20%] left-[20%] w-[600px] h-[600px] bg-primary/10 blur-[100px] rounded-full opacity-30 dark:opacity-10 pointer-events-none" />
 
             <motion.div
                 style={{ opacity, scale, y }}
@@ -32,7 +32,7 @@ export function Hero() {
                     transition={{ delay: 0.1 }}
                 >
                     <Link href="/new-features" className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/50 border border-border backdrop-blur-sm text-xs font-medium text-secondary-foreground hover:bg-secondary/80 transition-colors mb-8">
-                        <span className="flex h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
+                        <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse" />
                         New: Voice Agents for Enterprise
                         <ChevronRight className="w-3 h-3 text-muted-foreground" />
                     </Link>
@@ -45,9 +45,9 @@ export function Hero() {
                     transition={{ delay: 0.2 }}
                     className="text-5xl md:text-7xl lg:text-8xl font-semibold tracking-tighter text-foreground mb-6 max-w-5xl mx-auto leading-[1.1]"
                 >
-                    Your Website, Now an <br className="hidden md:block" />
-                    <span className="text-transparent bg-clip-text bg-gradient-to-br from-blue-600 to-violet-600 pb-2">
-                        Intelligent Agent.
+                    Type in Your <br className="hidden md:block" />
+                    <span className="text-transparent bg-clip-text bg-gradient-to-br from-primary to-purple-400 pb-2">
+                        Website's URL
                     </span>
                 </motion.h1>
 
@@ -58,8 +58,7 @@ export function Hero() {
                     transition={{ delay: 0.3 }}
                     className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed"
                 >
-                    Alenta AI transforms your static content into an active sales representative.
-                    Capture leads, answer questions, and drive revenue 24/7 with human-like AI.
+                    And watch how Alenta turns your dead website into a <span className="font-bold text-foreground">LIVE AGENT</span>.
                 </motion.p>
 
                 {/* Buttons */}
@@ -71,7 +70,7 @@ export function Hero() {
                 >
                     <Link
                         href="/login"
-                        className="h-12 px-8 rounded-full bg-foreground text-background font-medium flex items-center gap-2 hover:bg-foreground/90 hover:scale-105 transition-all shadow-xl shadow-blue-500/10"
+                        className="h-12 px-8 rounded-full bg-foreground text-background font-medium flex items-center gap-2 hover:bg-foreground/90 hover:scale-105 transition-all shadow-xl shadow-primary/10"
                     >
                         Start Free Trial
                         <ArrowRight className="w-4 h-4" />
@@ -93,7 +92,7 @@ export function Hero() {
                     className="w-full max-w-6xl relative perspective-1000 group"
                 >
                     {/* Glass Overlay/Glow behind image */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-blue-500/10 to-transparent blur-3xl -z-10 opacity-50" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-primary/10 to-transparent blur-3xl -z-10 opacity-50" />
 
                     <div className="relative rounded-2xl border border-white/10 bg-slate-900/50 backdrop-blur-xl shadow-2xl overflow-hidden aspect-[16/9] group-hover:scale-[1.01] transition-transform duration-700 ease-out">
                         {/* Mock UI Structure */}
@@ -118,7 +117,7 @@ export function Hero() {
                             </div>
                             {/* Main Content Mock */}
                             <div className="flex-1 p-8 grid grid-cols-3 gap-6">
-                                <div className="col-span-2 h-64 bg-gradient-to-br from-blue-500/10 to-purple-500/10 rounded-xl border border-white/5 flex items-center justify-center">
+                                <div className="col-span-2 h-64 bg-gradient-to-br from-primary/10 to-violet-500/10 rounded-xl border border-white/5 flex items-center justify-center">
                                     <div className="text-center">
                                         <div className="text-4xl font-bold text-white/20 mb-2">84%</div>
                                         <div className="text-sm text-white/30">Conversion Rate</div>
@@ -132,7 +131,7 @@ export function Hero() {
                         {/* AI Chat Interaction Overlay */}
                         <div className="absolute bottom-8 right-8 w-80 bg-slate-900/90 border border-white/10 rounded-2xl p-4 shadow-2xl backdrop-blur-md">
                             <div className="flex items-center gap-3 mb-4">
-                                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white">AI</div>
+                                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-white">AI</div>
                                 <div className="text-xs text-slate-300">
                                     <div className="font-bold text-white">Alenta AI Agent</div>
                                     <div>Online</div>
@@ -142,7 +141,7 @@ export function Hero() {
                                 <div className="bg-white/5 p-2 rounded-lg rounded-tl-none text-slate-300">
                                     How can I help increase your sales today?
                                 </div>
-                                <div className="bg-blue-600/20 text-blue-200 p-2 rounded-lg rounded-tr-none ml-auto max-w-[80%]">
+                                <div className="bg-primary/20 text-primary-foreground p-2 rounded-lg rounded-tr-none ml-auto max-w-[80%]">
                                     Show me the latest leads.
                                 </div>
                             </div>

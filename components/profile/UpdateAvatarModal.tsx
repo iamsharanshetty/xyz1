@@ -28,7 +28,7 @@ export function UpdateAvatarModal({ isOpen, onClose }: UpdateAvatarModalProps) {
                     <button onClick={onClose} className="text-sm font-bold text-slate-900 hover:underline">
                         Remove
                     </button>
-                    <button onClick={onClose} className="text-sm font-bold text-blue-600 hover:underline">
+                    <button onClick={onClose} className="text-sm font-bold text-primary hover:underline">
                         Cancel
                     </button>
                 </div>
