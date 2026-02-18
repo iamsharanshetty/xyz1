@@ -49,22 +49,22 @@ export function PreferencesSection() {
                     <label className="text-xs font-bold text-slate-900 dark:text-slate-200">Theme</label>
                     <div className="flex items-center gap-6 h-10">
                         <label className="flex items-center gap-2 cursor-pointer" onClick={() => setTheme("light")}>
-                            <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center transition-colors dark:bg-slate-950", theme === "light" ? "border-blue-600" : "border-slate-300 dark:border-slate-600")}>
-                                {theme === "light" && <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
+                            <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center transition-colors dark:bg-slate-950", theme === "light" ? "border-primary" : "border-slate-300 dark:border-slate-600")}>
+                                {theme === "light" && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
                             </div>
                             <span className={cn("text-sm font-medium transition-colors", theme === "light" ? "text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-400")}>Light</span>
                         </label>
 
                         <label className="flex items-center gap-2 cursor-pointer" onClick={() => setTheme("dark")}>
-                            <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center transition-colors dark:bg-slate-950", theme === "dark" ? "border-blue-600" : "border-slate-300 dark:border-slate-600")}>
-                                {theme === "dark" && <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
+                            <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center transition-colors dark:bg-slate-950", theme === "dark" ? "border-primary" : "border-slate-300 dark:border-slate-600")}>
+                                {theme === "dark" && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
                             </div>
                             <span className={cn("text-sm font-medium transition-colors", theme === "dark" ? "text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-400")}>Dark</span>
                         </label>
 
                         <label className="flex items-center gap-2 cursor-pointer" onClick={() => setTheme("system")}>
-                            <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center transition-colors dark:bg-slate-950", theme === "system" ? "border-blue-600" : "border-slate-300 dark:border-slate-600")}>
-                                {theme === "system" && <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />}
+                            <div className={cn("w-4 h-4 rounded-full border flex items-center justify-center transition-colors dark:bg-slate-950", theme === "system" ? "border-primary" : "border-slate-300 dark:border-slate-600")}>
+                                {theme === "system" && <div className="w-2.5 h-2.5 rounded-full bg-primary" />}
                             </div>
                             <span className={cn("text-sm font-medium transition-colors", theme === "system" ? "text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-400")}>System</span>
                         </label>
@@ -79,7 +79,7 @@ export function PreferencesSection() {
                 <div className="space-y-4">
                     <div className="flex items-center justify-between max-w-xl">
                         <div className="flex items-center gap-2">
-                            <div className="bg-blue-600 rounded-full p-0.5">
+                            <div className="bg-primary rounded-full p-0.5">
                                 <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                 </svg>
@@ -91,7 +91,7 @@ export function PreferencesSection() {
 
                     <div className="flex items-center justify-between max-w-xl">
                         <div className="flex items-center gap-2">
-                            <div className="bg-blue-600 rounded-full p-0.5">
+                            <div className="bg-primary rounded-full p-0.5">
                                 <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                 </svg>
@@ -103,7 +103,7 @@ export function PreferencesSection() {
 
                     <div className="flex items-center justify-between max-w-xl">
                         <div className="flex items-center gap-2">
-                            <div className="bg-blue-600 rounded-full p-0.5">
+                            <div className="bg-primary rounded-full p-0.5">
                                 <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                                 </svg>

@@ -28,7 +28,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
                     <button onClick={onClose} className="text-xs font-bold text-slate-900 hover:text-slate-700">
                         Cancel
                     </button>
-                    <Button className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-9 px-4 rounded-lg transition-colors">
+                    <Button className="bg-primary hover:bg-primary/90 text-white font-bold h-9 px-4 rounded-lg transition-colors">
                         Save Changes
                     </Button>
                 </div>

@@ -20,7 +20,7 @@ export function CurrentPlanCard() {
                     <div className="text-3xl font-bold text-slate-900 dark:text-white">
                         $49<span className="text-lg text-slate-400 font-medium">/month</span>
                     </div>
-                    <Button className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-10 px-6 rounded-lg shadow-sm shadow-blue-200 dark:shadow-blue-900 transition-colors">
+                    <Button className="bg-primary hover:bg-primary/90 text-white font-bold h-10 px-6 rounded-lg shadow-sm shadow-primary/20 dark:shadow-primary/20 transition-colors">
                         Change Plan
                     </Button>
                 </div>

@@ -37,12 +37,12 @@ export function AgentInsightsCard({ insights = [] }: AgentInsightsCardProps) {
                     <div className="space-y-4">
                         {displayInsights.map((item, index) => (
                             <div key={index} className="flex items-center gap-4">
-                                <div className="flex-1 text-xs font-bold text-blue-900 dark:text-blue-300 min-w-[140px] truncate" title={item.topic}>
+                                <div className="flex-1 text-xs font-bold text-primary dark:text-primary min-w-[140px] truncate" title={item.topic}>
                                     {item.topic}
                                 </div>
                                 <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                     <div
-                                        className="h-full bg-blue-600 rounded-full transition-all duration-1000"
+                                        className="h-full bg-primary rounded-full transition-all duration-1000"
                                         style={{ width: `${item.percentage}%` }}
                                     />
                                 </div>

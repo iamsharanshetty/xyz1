@@ -83,12 +83,12 @@ export function UrlInputForm() {
     <div className="w-full max-w-2xl mx-auto">
       <form onSubmit={handleSubmit} className="relative group">
         <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-          <Globe className="h-5 w-5 text-slate-400 dark:text-slate-500 group-focus-within:text-blue-500 transition-colors" />
+          <Globe className="h-5 w-5 text-slate-400 dark:text-slate-500 group-focus-within:text-primary transition-colors" />
         </div>
         <input
           type="text"
           placeholder="Enter your website URL..."
-          className="w-full h-16 pl-12 pr-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-lg shadow-lg shadow-slate-200/50 dark:shadow-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
+          className="w-full h-16 pl-12 pr-40 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-lg shadow-lg shadow-slate-200/50 dark:shadow-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all placeholder:text-slate-400 dark:placeholder:text-slate-600"
           value={url}
           onChange={(e) => {
             setUrl(e.target.value);
@@ -101,7 +101,7 @@ export function UrlInputForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-full px-6 bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg transition-all rounded-lg"
+            className="h-full px-6 bg-primary hover:bg-primary/90 text-white shadow-md hover:shadow-lg transition-all rounded-lg"
             isLoading={isLoading || isChecking}
           >
             {isChecking ? "Checking..." : isLoading ? "Analyzing..." : "Generate Agent"}

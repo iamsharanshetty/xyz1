@@ -10,7 +10,7 @@ export function HowItWorks() {
             title: "Analysis",
             headline: "We Read Your Entire Website",
             description: "Just provide your URL. Alenta AI automatically scans every page, product, and blog post to build a deep understanding of your business.",
-            color: "bg-blue-600"
+            color: "bg-primary"
         },
         {
             icon: <Database className="w-5 h-5" />,
@@ -46,8 +46,8 @@ export function HowItWorks() {
         <section className="py-32 bg-secondary/20 relative overflow-hidden">
             {/* Decorative Elements */}
             <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-                <div className="absolute top-1/4 -right-1/4 w-[800px] h-[800px] bg-blue-500/5 rounded-full blur-3xl" />
-                <div className="absolute bottom-1/4 -left-1/4 w-[800px] h-[800px] bg-purple-500/5 rounded-full blur-3xl" />
+                <div className="absolute top-1/4 -right-1/4 w-[800px] h-[800px] bg-primary/5 rounded-full blur-3xl" />
+                <div className="absolute bottom-1/4 -left-1/4 w-[800px] h-[800px] bg-primary/5 rounded-full blur-3xl" />
             </div>
 
             <div className="container mx-auto px-4 relative z-10">
@@ -57,7 +57,7 @@ export function HowItWorks() {
                     </h2>
                     <h2 className="text-4xl md:text-5xl font-bold text-foreground mb-6 tracking-tight">
                         From URL to <br />
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-violet-600">Active Agent</span> in Minutes.
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-violet-400">Active Agent</span> in Minutes.
                     </h2>
                     <p className="text-xl text-muted-foreground">
                         No complex setup. No training data required. <br /> Alenta AI builds itself from what you've already created.
@@ -66,7 +66,7 @@ export function HowItWorks() {
 
                 <div className="relative max-w-5xl mx-auto">
                     {/* Vertical Line */}
-                    <div className="absolute left-[28px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-blue-500/0 via-blue-500/50 to-blue-500/0 md:-ml-px" />
+                    <div className="absolute left-[28px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-primary/0 via-primary/50 to-primary/0 md:-ml-px" />
 
                     <div className="space-y-16">
                         {steps.map((step, idx) => (

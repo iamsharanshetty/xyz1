@@ -156,8 +156,8 @@ function LoginContent() {
         <div className="min-h-screen w-full flex">
             {/* Left Panel - Branding/Art */}
             <div className="hidden lg:flex w-1/2 bg-black relative overflow-hidden flex-col justify-between p-12 text-white">
-                <div className="absolute inset-0 bg-gradient-to-br from-blue-600/20 to-violet-600/20 z-0" />
-                <div className="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] bg-blue-500/30 rounded-full blur-[100px]" />
+                <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-purple-600/20 z-0" />
+                <div className="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] bg-primary/30 rounded-full blur-[100px]" />
                 <div className="absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] bg-purple-500/30 rounded-full blur-[100px]" />
 
                 <Link href="/" className="relative z-10 flex items-center gap-2 group">
@@ -178,15 +178,15 @@ function LoginContent() {
                     </h1>
                     <div className="space-y-4">
                         <div className="flex items-center gap-3 text-white/80">
-                            <CheckCircle2 className="w-5 h-5 text-blue-400" />
+                            <CheckCircle2 className="w-5 h-5 text-primary" />
                             <span>Zero-code setup process</span>
                         </div>
                         <div className="flex items-center gap-3 text-white/80">
-                            <CheckCircle2 className="w-5 h-5 text-blue-400" />
+                            <CheckCircle2 className="w-5 h-5 text-primary" />
                             <span>Trained on your website content</span>
                         </div>
                         <div className="flex items-center gap-3 text-white/80">
-                            <CheckCircle2 className="w-5 h-5 text-blue-400" />
+                            <CheckCircle2 className="w-5 h-5 text-primary" />
                             <span>24/7 automated support</span>
                         </div>
                     </div>
@@ -289,7 +289,7 @@ function LoginContent() {
                                 <button
                                     type="button"
                                     onClick={() => setIsMagicLink(!isMagicLink)}
-                                    className="text-xs text-blue-600 hover:text-blue-500 font-medium"
+                                    className="text-xs text-primary hover:text-primary/80 font-medium"
                                 >
                                     {isMagicLink ? "Use Password instead" : "Log in with Magic Link"}
                                 </button>
@@ -309,7 +309,7 @@ function LoginContent() {
                             <Button
                                 disabled={loading}
                                 type="submit"
-                                className="w-full h-11 text-base font-semibold shadow-lg shadow-blue-500/20 bg-blue-600 hover:bg-blue-700 text-white transition-all"
+                                className="w-full h-11 text-base font-semibold shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 text-white transition-all"
                             >
                                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 {isMagicLink
@@ -329,7 +329,7 @@ function LoginContent() {
                                 setMode(mode === 'signin' ? 'signup' : 'signin')
                                 setMessage(null)
                             }}
-                            className="font-semibold text-blue-600 hover:text-blue-500 transition-colors"
+                            className="font-semibold text-primary hover:text-primary/80 transition-colors"
                         >
                             {mode === 'signin' ? "Sign Up" : "Sign In"}
                         </button>

@@ -37,7 +37,7 @@ export default async function DashboardPage() {
                     <p className="text-muted-foreground mt-1">Welcome back. Here's what's happening today.</p>
                 </div>
                 <Link href="/dashboard/create">
-                    <Button className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/20">
+                    <Button className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
                         <Plus className="w-4 h-4 mr-2" />
                         New Agent
                     </Button>
@@ -57,10 +57,10 @@ export default async function DashboardPage() {
                 {/* 3. Right Sidebar / Insights */}
                 <div className="space-y-6">
                     <Card className="rounded-3xl border-none shadow-xl overflow-hidden relative group">
-                        <div className="absolute inset-0 bg-gradient-to-br from-violet-600 via-purple-600 to-blue-600 opacity-90 transition-opacity group-hover:opacity-100" />
+                        <div className="absolute inset-0 bg-gradient-to-br from-primary via-purple-600 to-violet-600 opacity-90 transition-opacity group-hover:opacity-100" />
                         <div className="absolute inset-0 bg-[url('/noise.png')] opacity-20 mix-blend-overlay" />
                         <div className="absolute top-0 right-0 w-48 h-48 bg-white/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-                        <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-500/30 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" />
+                        <div className="absolute bottom-0 left-0 w-32 h-32 bg-purple-500/30 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" />
 
                         <div className="p-8 relative z-10">
                             <div className="flex items-center gap-3 mb-4">
@@ -70,12 +70,12 @@ export default async function DashboardPage() {
                                 <h3 className="text-xl font-bold text-white tracking-tight">Upgrade to Pro</h3>
                             </div>
 
-                            <p className="text-blue-50/90 text-sm mb-6 leading-relaxed font-medium">
+                            <p className="text-purple-50/90 text-sm mb-6 leading-relaxed font-medium">
                                 Unlock unlimited agents, advanced analytics, and custom LLM fine-tuning to scale your business.
                             </p>
 
                             <Link href="/pricing" className="block">
-                                <Button className="w-full bg-white text-violet-700 hover:bg-blue-50 border-none font-bold shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5">
+                                <Button className="w-full bg-white text-primary hover:bg-purple-50 border-none font-bold shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-0.5">
                                     View Plans
                                 </Button>
                             </Link>

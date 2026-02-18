@@ -93,7 +93,7 @@ export function Features() {
       description:
         "Analyzes your entire site to understand product details, pricing, and brand voice with near-human comprehension.",
       tagline: "Deep Learning",
-      color: "bg-blue-600",
+      color: "bg-primary",
       className: "md:col-span-1 lg:col-span-1",
     },
     {
@@ -179,7 +179,7 @@ export function Features() {
           </h2>
           <h3 className="text-4xl md:text-5xl font-bold text-foreground mb-6 tracking-tight">
             More Than Just a Chatbot. <br />A Complete{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-violet-600">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-400">
               Revenue Engine
             </span>
             .

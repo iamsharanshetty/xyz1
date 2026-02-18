@@ -51,7 +51,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                 className={cn(
                     "group flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-200",
                     isActive
-                        ? "bg-blue-600 text-white shadow-lg shadow-blue-500/20"
+                        ? "bg-primary text-white shadow-lg shadow-primary/20"
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                 )}
             >

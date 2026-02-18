@@ -7,21 +7,21 @@ import { ChatWidget } from "@/components/chat/ChatWidget";
 
 export default function DemoEmbedPage() {
   return (
-    <div className="min-h-screen bg-white font-sans text-slate-900 border-t-8 border-blue-600">
+    <div className="min-h-screen bg-white font-sans text-slate-900 border-t-8 border-primary">
       {/* Mock Customer Website Header */}
       <header className="container mx-auto px-6 py-6 flex items-center justify-between">
         <div className="font-bold text-2xl tracking-tight">Acme Corp</div>
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-          <a href="#" className="hover:text-blue-600">
+          <a href="#" className="hover:text-primary">
             Products
           </a>
-          <a href="#" className="hover:text-blue-600">
+          <a href="#" className="hover:text-primary">
             Solutions
           </a>
-          <a href="#" className="hover:text-blue-600">
+          <a href="#" className="hover:text-primary">
             Pricing
           </a>
-          <a href="#" className="hover:text-blue-600">
+          <a href="#" className="hover:text-primary">
             Contact
           </a>
         </nav>
@@ -44,14 +44,14 @@ export default function DemoEmbedPage() {
             </div>
             <h1 className="text-5xl font-extrabold mb-6 leading-tight text-slate-900">
               Automate your workflow <br />
-              <span className="text-blue-600">Focus on growth.</span>
+              <span className="text-primary">Focus on growth.</span>
             </h1>
             <p className="text-xl text-slate-600 mb-8 leading-relaxed">
               Acme Corp helps you streamline your business processes with our
               cutting-edge capabilities. Stop wasting time on manual tasks.
             </p>
             <div className="flex gap-4">
-              <button className="px-8 py-4 rounded-lg bg-blue-600 text-white font-bold shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition-colors">
+              <button className="px-8 py-4 rounded-lg bg-primary text-white font-bold shadow-lg shadow-primary/30 hover:bg-primary/90 transition-colors">
                 Start Free Trial
               </button>
               <button className="px-8 py-4 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition-colors">
@@ -65,7 +65,7 @@ export default function DemoEmbedPage() {
               <div className="h-4 bg-slate-100 rounded w-1/2"></div>
               <div className="h-32 bg-slate-100 rounded w-full"></div>
               <div className="flex gap-4">
-                <div className="h-10 bg-blue-100 rounded w-1/3"></div>
+                <div className="h-10 bg-primary/20 rounded w-1/3"></div>
                 <div className="h-10 bg-slate-100 rounded w-1/3"></div>
               </div>
             </div>
@@ -86,7 +86,7 @@ export default function DemoEmbedPage() {
 
         <div className="grid md:grid-cols-3 gap-8">
           <div className="p-6 rounded-xl border border-slate-200 hover:shadow-lg transition-shadow">
-            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mb-4">
+            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-4">
               <span className="text-2xl">⚡</span>
             </div>
             <h3 className="font-bold text-lg mb-2">Lightning Fast</h3>

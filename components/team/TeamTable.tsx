@@ -124,7 +124,7 @@ export function TeamTable() {
                                         "px-2.5 py-1 rounded-md text-xs font-semibold inline-block",
                                         member.status === "Active"
                                             ? "bg-[#e6f4ea] text-[#137333] dark:bg-green-500/10 dark:text-green-400" // Google/Material-like green pill
-                                            : "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
+                                            : "bg-primary/10 text-primary dark:bg-primary/10 dark:text-primary"
                                     )}
                                 >
                                     {member.status}

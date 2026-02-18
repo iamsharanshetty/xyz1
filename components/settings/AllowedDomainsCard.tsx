@@ -82,7 +82,7 @@ export function AllowedDomainsCard({ initialDomains }: AllowedDomainsCardProps) 
                 <CardTitle className="text-base font-bold">Allowed Domains</CardTitle>
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogTrigger asChild>
-                        <Button variant="ghost" className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:bg-zinc-50 dark:text-blue-400 dark:hover:bg-zinc-900 p-0 h-auto">
+                        <Button variant="ghost" className="text-xs font-bold text-primary hover:text-primary/90 hover:bg-zinc-50 dark:text-primary dark:hover:bg-zinc-900 p-0 h-auto">
                             + Add Domain
                         </Button>
                     </DialogTrigger>

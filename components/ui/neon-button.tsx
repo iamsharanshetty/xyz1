@@ -7,8 +7,8 @@ const buttonVariants = cva(
     {
         variants: {
             variant: {
-                default: "bg-blue-500/5 hover:bg-blue-500/0 border-blue-500/20",
-                solid: "bg-slate-900 hover:bg-slate-800 text-white border border-blue-500/30 hover:border-blue-500/50 transition-all duration-200",
+                default: "bg-primary/5 hover:bg-primary/0 border-primary/20",
+                solid: "bg-slate-900 hover:bg-slate-800 text-white border border-primary/30 hover:border-primary/50 transition-all duration-200",
                 ghost: "border-transparent bg-transparent hover:border-zinc-600 hover:bg-white/10",
             },
             size: {
@@ -36,9 +36,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                 ref={ref}
                 {...props}
             >
-                <span className={cn("absolute h-px opacity-0 group-hover:opacity-100 transition-all duration-500 ease-in-out inset-x-0 inset-y-0 bg-gradient-to-r w-3/4 mx-auto from-transparent dark:via-blue-400 via-blue-400 to-transparent hidden", neon && "block")} />
+                <span className={cn("absolute h-px opacity-0 group-hover:opacity-100 transition-all duration-500 ease-in-out inset-x-0 inset-y-0 bg-gradient-to-r w-3/4 mx-auto from-transparent dark:via-purple-400 via-purple-400 to-transparent hidden", neon && "block")} />
                 {children}
-                <span className={cn("absolute group-hover:opacity-30 transition-all duration-500 ease-in-out inset-x-0 h-px -bottom-px bg-gradient-to-r w-1/2 mx-auto from-transparent dark:via-blue-400 via-blue-400 to-transparent hidden", neon && "block")} />
+                <span className={cn("absolute group-hover:opacity-30 transition-all duration-500 ease-in-out inset-x-0 h-px -bottom-px bg-gradient-to-r w-1/2 mx-auto from-transparent dark:via-purple-400 via-purple-400 to-transparent hidden", neon && "block")} />
             </button>
         );
     }

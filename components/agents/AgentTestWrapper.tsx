@@ -31,7 +31,7 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
 <script 
   src="${origin}/widget.js"
   data-agent-id="${agent.id}"
-  data-primary-color="#2563eb"
+  data-primary-color="#8C36D1"
   defer
 ></script>`;
 
@@ -80,23 +80,23 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
                             </p>
                         </div>
 
-                        <Card className="bg-blue-500/5 border-blue-500/10 rounded-2xl overflow-hidden">
+                        <Card className="bg-primary/5 border-primary/10 rounded-2xl overflow-hidden">
                             <CardHeader className="pb-3 px-5 pt-5">
                                 <CardTitle className="text-base font-semibold text-foreground/90 flex items-center gap-2">
-                                    <MessageSquare className="w-4 h-4 text-blue-500" /> Testing Instructions
+                                    <MessageSquare className="w-4 h-4 text-primary" /> Testing Instructions
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="text-sm space-y-3 px-5 pb-5 text-muted-foreground leading-relaxed">
                                 <div className="flex items-start gap-3">
-                                    <div className="w-5 h-5 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">1</div>
+                                    <div className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">1</div>
                                     <p>Copy the code snippet above.</p>
                                 </div>
                                 <div className="flex items-start gap-3">
-                                    <div className="w-5 h-5 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">2</div>
+                                    <div className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">2</div>
                                     <p>Paste it into your website's HTML, ideally just before the <code>&lt;/body&gt;</code> tag.</p>
                                 </div>
                                 <div className="flex items-start gap-3">
-                                    <div className="w-5 h-5 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">3</div>
+                                    <div className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">3</div>
                                     <p>Reload your website - the AI chat widget will appear instantly.</p>
                                 </div>
                             </CardContent>
@@ -107,7 +107,7 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
                 {/* Test Agent Button */}
                 <Button
                     size="sm"
-                    className="bg-blue-600 text-white hover:bg-blue-700 shadow-sm"
+                    className="bg-primary text-white hover:bg-primary/90 shadow-sm"
                     onClick={() => setIsInternalChatOpen(!isInternalChatOpen)}
                 >
                     <MessageSquare className="w-4 h-4 mr-2" />
@@ -123,7 +123,7 @@ export function AgentTestWrapper({ agent }: AgentTestWrapperProps) {
                 <ChatWidget
                     agentId={agent.id}
                     title={agent.name}
-                    primaryColor="#2563eb"
+                    primaryColor="#8C36D1"
                     isOpen={isInternalChatOpen}
                     showWarning={showWarning}
                 />

@@ -25,19 +25,19 @@ export function Testimonials() {
                 <div className="text-center mb-16">
                     <h2 className="text-3xl md:text-5xl font-bold text-slate-900 dark:text-white mb-6">
                         Businesses Are Already Seeing <br />
-                        <span className="text-blue-600">Website-Changing Results</span>
+                        <span className="text-primary">Website-Changing Results</span>
                     </h2>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                     {reviews.map((review, idx) => (
                         <div key={idx} className="bg-slate-50 dark:bg-slate-800/50 p-8 rounded-2xl relative">
-                            <Quote className="w-10 h-10 text-blue-500/20 absolute top-6 right-6" />
+                            <Quote className="w-10 h-10 text-primary/20 absolute top-6 right-6" />
                             <p className="text-lg text-slate-700 dark:text-slate-300 italic mb-8 relative z-10">
                                 "{review.text}"
                             </p>
                             <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-purple-400" />
+                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-violet-400" />
                                 <div>
                                     <div className="font-bold text-slate-900 dark:text-white">{review.author}</div>
                                     <div className="text-sm text-slate-500 dark:text-slate-400">{review.role}</div>

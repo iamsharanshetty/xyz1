@@ -78,7 +78,7 @@ export default function RealtimeTrafficChart({ initialData }: { initialData: Dai
                             return (
                                 <div key={i} className="w-full bg-secondary/30 rounded-t-lg relative group h-full flex items-end">
                                     <div
-                                        className="w-full bg-blue-500/80 hover:bg-blue-500 transition-all duration-500 rounded-t-md mx-1"
+                                        className="w-full bg-primary/80 hover:bg-primary transition-all duration-500 rounded-t-md mx-1"
                                         style={{ height: `${barHeight}%` }}
                                     >
                                         {/* Tooltip on hover */}

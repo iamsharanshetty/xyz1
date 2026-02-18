@@ -14,7 +14,7 @@ export function Stats() {
                             whileInView={{ opacity: 1, scale: 1 }}
                             viewport={{ once: true }}
                             transition={{ duration: 0.5 }}
-                            className="text-8xl md:text-9xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-blue-600 to-violet-600 mb-2"
+                            className="text-8xl md:text-9xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-primary to-violet-600 mb-2"
                         >
                             42%
                         </motion.div>

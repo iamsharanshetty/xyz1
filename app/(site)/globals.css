@@ -6,23 +6,26 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-heading: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: monospace;
 }
 
 :root {
   /* Premium Light Mode */
-  --background: 0 0% 100%;
-  --foreground: 240 10% 4%;
+  --background: 266 21% 94%;
+  /* #eeebf2 */
+  --foreground: 0 0% 2%;
+  /* #050505 */
 
   --card: 0 0% 100%;
-  --card-foreground: 240 10% 4%;
+  --card-foreground: 0 0% 2%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 4%;
+  --popover-foreground: 0 0% 2%;
 
-  --primary: 250 80% 54%;
+  --primary: 273 65% 51%;
+  /* #8C36D1 */
   /* Vibrant Electric Violet */
   --primary-foreground: 0 0% 100%;
 
@@ -40,22 +43,26 @@
 
   --border: 240 6% 90%;
   --input: 240 6% 90%;
-  --ring: 250 80% 54%;
+  --ring: 273 65% 51%;
+  /* #8C36D1 */
 
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: 240 10% 3.9%;
+  --background: 0 0% 2%;
+  /* #050505 */
   --foreground: 0 0% 98%;
 
-  --card: 240 10% 3.9%;
+  --card: 0 0% 2%;
+  /* #050505 */
   --card-foreground: 0 0% 98%;
 
-  --popover: 240 10% 3.9%;
+  --popover: 0 0% 2%;
   --popover-foreground: 0 0% 98%;
 
-  --primary: 250 80% 60%;
+  --primary: 273 65% 51%;
+  /* #8C36D1 */
   --primary-foreground: 0 0% 100%;
 
   --secondary: 240 3.7% 15.9%;
@@ -107,6 +114,10 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  cursor: pointer;
 }
 
 /* Glassmorphism Utilities */

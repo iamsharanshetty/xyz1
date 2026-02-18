@@ -52,7 +52,7 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-blue-600 rounded-full transition-all duration-1000"
+                                className="h-full bg-primary rounded-full transition-all duration-1000"
                                 style={{ width: `${agentsPercent}%` }}
                             />
                         </div>
@@ -68,7 +68,7 @@ export function UsageSummaryCard({ usage }: { usage: UsageStats | null }) {
                         </div>
                         <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-blue-600 rounded-full transition-all duration-1000"
+                                className="h-full bg-primary rounded-full transition-all duration-1000"
                                 style={{ width: `${conversationsPercent}%` }}
                             />
                         </div>

@@ -120,11 +120,11 @@ export function ScrapingProgressLoader({
 
     if (minimal) {
         return (
-            <div className="bg-blue-600/10 border border-blue-600/20 rounded-2xl p-4 mb-6 animate-in fade-in duration-500">
+            <div className="bg-primary/10 border border-primary/20 rounded-2xl p-4 mb-6 animate-in fade-in duration-500">
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-blue-600/20 flex items-center justify-center">
-                            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                            <Loader2 className="w-4 h-4 text-primary animate-spin" />
                         </div>
                         <div>
                             <p className="text-sm font-semibold text-foreground">Agent Indexing in Progress</p>
@@ -132,7 +132,7 @@ export function ScrapingProgressLoader({
                         </div>
                     </div>
                     <div className="text-right">
-                        <span className="text-sm font-bold text-blue-600">{progress?.percentage || 0}%</span>
+                        <span className="text-sm font-bold text-primary">{progress?.percentage || 0}%</span>
                     </div>
                 </div>
                 <Progress value={progress?.percentage || 0} className="h-1.5" />
@@ -168,7 +168,7 @@ export function ScrapingProgressLoader({
                         <CardContent className="space-y-6">
                             {/* Large Percentage Display */}
                             <div className="text-center">
-                                <div className="text-6xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+                                <div className="text-6xl font-bold bg-gradient-to-r from-primary to-violet-600 bg-clip-text text-transparent mb-2">
                                     {progress?.percentage || 0}%
                                 </div>
                                 <p className="text-base text-muted-foreground">
@@ -189,7 +189,7 @@ export function ScrapingProgressLoader({
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                                            <Loader2 className="w-4 h-4 text-primary animate-spin" />
                                             <span className="text-xs text-muted-foreground">Pages Scraped</span>
                                         </div>
                                         <p className="text-2xl font-bold">
@@ -216,8 +216,8 @@ export function ScrapingProgressLoader({
                             )}
 
                             {/* Status Messages */}
-                            <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4">
-                                <p className="text-sm text-blue-700 dark:text-blue-300">
+                            <div className="bg-primary/10 dark:bg-primary/20 rounded-lg p-4">
+                                <p className="text-sm text-primary dark:text-primary">
                                     {isComplete ? (
                                         "✨ Your AI agent has been successfully trained and is ready to use!"
                                     ) : progress?.status === 'scraping' ? (

@@ -32,8 +32,8 @@ export function Comparison() {
                     ].map((row, i) => (
                         <div key={i} className="grid grid-cols-3 p-6 border-b border-border hover:bg-secondary/20 transition-colors items-center">
                             <div className="col-span-1 font-medium text-foreground">{row.feature}</div>
-                            <div className="col-span-1 text-center font-bold text-blue-600 flex justify-center items-center gap-2">
-                                <span className="bg-blue-100 dark:bg-blue-900/30 p-1 rounded-full"><Check className="w-4 h-4" /></span>
+                            <div className="col-span-1 text-center font-bold text-primary flex justify-center items-center gap-2">
+                                <span className="bg-primary/10 dark:bg-primary/20 p-1 rounded-full"><Check className="w-4 h-4" /></span>
                                 {row.alenta}
                             </div>
                             <div className="col-span-1 text-center text-muted-foreground flex justify-center items-center gap-2 opacity-70">
