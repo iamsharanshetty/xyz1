@@ -39,7 +39,8 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
     const [isIngesting, setIsIngesting] = useState(false);
     const [ingestStatus, setIngestStatus] = useState<{ type: 'success' | 'error' | 'info', message: string, jobId?: string } | null>(null);
     const [scrapedPages, setScrapedPages] = useState<ScrapedPage[]>([]);
-    const [isLoadingPages, setIsLoadingPages] = useState(false);
+    const [isLoadingPages, setIsLoadingPages] = useState(true); // Start as true — loading on mount
+    const [isLive, setIsLive] = useState(false); // Whether realtime subscription is active
 
     // Fetch pages on mount
     const fetchPages = useCallback(async () => {
@@ -55,20 +56,20 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         fetchPages();
     }, [fetchPages]);
 
-    // Real-time subscription
+    // Real-time subscription — use agent.settings?.url directly (not kbUrl state)
+    // so the subscription starts immediately on mount even before the user edits the URL field
     useEffect(() => {
         const supabase = createClient();
         const channelName = `kb_updates_${agent.id}`;
 
-        let trackingUrl = kbUrl || agent.settings?.url;
+        // Use the saved agent URL (from DB), not the input state
+        const rawUrl = agent.settings?.url;
+        if (!rawUrl) return;
 
-        if (!trackingUrl) return;
-
-        // Normalize URL to match backend storage (e.g., adding trailing slash)
+        let trackingUrl: string;
         try {
-            // This matches the validateAndSanitizeUrl logic used in the API
-            trackingUrl = new URL(trackingUrl).href;
-        } catch (e) {
+            trackingUrl = new URL(rawUrl).href;
+        } catch {
             // If URL is invalid (e.g. user still typing), don't subscribe yet
             return;
         }
@@ -85,11 +86,8 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                 },
                 (payload) => {
                     const newRecord = payload.new as any;
-
-                    // Deduplicate logic similar to getAgentKnowledgeBase
                     const url = newRecord.page_url;
 
-                    // Helper to check if ignored (simplified from server action)
                     const ignoredExtensions = [
                         '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico',
                         '.woff', '.woff2', '.ttf', '.eot', '.json', '.xml', '.map'
@@ -102,28 +100,25 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                     }
 
                     setScrapedPages(prev => {
-                        // Check if page already exists
-                        if (prev.some(p => p.url === newRecord.page_url)) {
-                            return prev;
-                        }
-
-                        // Add new page
+                        if (prev.some(p => p.url === newRecord.page_url)) return prev;
                         const newPage: ScrapedPage = {
                             url: newRecord.page_url,
                             title: newRecord.metadata?.title || 'Untitled Page',
                             scrapedAt: newRecord.created_at
                         };
-
                         return [newPage, ...prev];
                     });
                 }
             )
-            .subscribe();
+            .subscribe((status) => {
+                setIsLive(status === 'SUBSCRIBED');
+            });
 
         return () => {
             supabase.removeChannel(channel);
+            setIsLive(false);
         };
-    }, [agent.id, kbUrl, agent.settings?.url]);
+    }, [agent.id, agent.settings?.url]);
 
     const handleIngest = async () => {
         if (!kbUrl) return;
@@ -186,6 +181,25 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         }
     };
 
+    // Skeleton rows for loading state
+    const SkeletonRows = () => (
+        <>
+            {Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i} className="border-white/5">
+                    <TableCell>
+                        <div className="h-4 bg-muted/40 rounded animate-pulse w-32" />
+                    </TableCell>
+                    <TableCell>
+                        <div className="h-4 bg-muted/40 rounded animate-pulse w-64" />
+                    </TableCell>
+                    <TableCell className="text-right">
+                        <div className="h-4 bg-muted/40 rounded animate-pulse w-24 ml-auto" />
+                    </TableCell>
+                </TableRow>
+            ))}
+        </>
+    );
+
     return (
         <div className="space-y-6">
             <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
@@ -245,7 +259,15 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
             <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div>
-                        <CardTitle>Scraped Pages</CardTitle>
+                        <div className="flex items-center gap-2">
+                            <CardTitle>Scraped Pages</CardTitle>
+                            {isLive && (
+                                <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full border border-emerald-400/20">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
+                                    Live
+                                </span>
+                            )}
+                        </div>
                         <CardDescription>
                             Pages currently indexed for this agent.
                         </CardDescription>
@@ -256,7 +278,23 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                     </Button>
                 </CardHeader>
                 <CardContent>
-                    {scrapedPages.length === 0 ? (
+                    {isLoadingPages ? (
+                        // Show skeleton while loading — never show "no pages" during load
+                        <div className="rounded-xl border border-border/40 overflow-hidden bg-background/30 backdrop-blur-sm">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="border-white/5 hover:bg-transparent">
+                                        <TableHead className="text-muted-foreground/70">Page Title</TableHead>
+                                        <TableHead className="text-muted-foreground/70">URL</TableHead>
+                                        <TableHead className="text-right text-muted-foreground/70">Scraped At</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <SkeletonRows />
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : scrapedPages.length === 0 ? (
                         <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border/40 rounded-2xl bg-muted/5-backdrop-blur-sm">
                             <FileText className="w-12 h-12 mx-auto mb-4 opacity-20 text-blue-500" />
                             <p className="text-base font-medium">No pages scraped yet.</p>
@@ -296,8 +334,14 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                         </div>
                     )}
                 </CardContent>
-                <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4">
-                    Total Pages Indexed: {scrapedPages.length}
+                <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4 flex items-center justify-between">
+                    <span>Total Pages Indexed: <span className="font-semibold text-foreground">{isLoadingPages ? '...' : scrapedPages.length}</span></span>
+                    {isLoadingPages && (
+                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            Fetching pages...
+                        </span>
+                    )}
                 </CardFooter>
             </Card>
         </div>

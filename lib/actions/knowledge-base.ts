@@ -22,22 +22,26 @@ export async function getAgentKnowledgeBase(agentId: string) {
         return { success: true, data: [] };
     }
 
+    // Normalize the URL — ensure consistent trailing slash (matches how the scraper stores it)
+    let normalizedUrl = sourceUrl;
+    let urlWithoutSlash = sourceUrl;
+    let urlWithSlash = sourceUrl;
+    try {
+        normalizedUrl = new URL(sourceUrl).href; // e.g. "https://example.com/"
+        urlWithSlash = normalizedUrl;
+        urlWithoutSlash = normalizedUrl.endsWith('/') ? normalizedUrl.slice(0, -1) : normalizedUrl;
+    } catch {
+        // If URL is malformed, use as-is
+    }
+
     // 2. Fetch distinct pages scraped for this URL
-    // We use the 'website_embeddings' table. 
-    // Since it stores chunks, we select distinct page_url.
-
-    // Note: Supabase JS doesn't support .distinct() directly on select easily without a workaround
-    // or using .rpc(). For now, we'll fetch metadata and deduplicate in JS if the dataset isn't huge.
-    // A better approach is a Postgres View or RPC, but let's try a direct query with a limit first.
-
-    // We try to match variations of the URL since the scraper might authorize different paths.
-    // But 'website_url' column should be the exact base URL passed to ingestion.
-
+    // Query with both variants (with and without trailing slash) to handle any stored mismatches
     const { data: embeddings, error: embeddingsError } = await supabase
         .from('website_embeddings')
         .select('page_url, created_at, metadata')
-        .eq('website_url', sourceUrl)
+        .in('website_url', [urlWithSlash, urlWithoutSlash])
         .order('created_at', { ascending: false });
+
 
     if (embeddingsError) {
         console.error("Error fetching embeddings:", embeddingsError);

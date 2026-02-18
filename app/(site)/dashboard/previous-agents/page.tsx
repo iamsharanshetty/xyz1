@@ -1,20 +1,17 @@
 
-import { getAgentsWithStats } from "@/lib/actions/agents";
-import RealtimeAgentGrid from "@/components/agents/RealtimeAgentGrid";
-
-import { Button } from "@/components/ui/Button";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/server";
+import AgentsGridBlock from "./block";
+import { StatsSkeleton } from "@/components/skeletons/DashboardSkeletons";
 
 export const dynamic = 'force-dynamic';
 
 export default async function PreviousAgentsPage() {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-
-    // Fetch agents using pre-fetched user ID
-    const agents = await getAgentsWithStats(user?.id);
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500">
@@ -31,7 +28,9 @@ export default async function PreviousAgentsPage() {
                 </Link>
             </div>
 
-            <RealtimeAgentGrid initialAgents={agents as any[]} />
+            <Suspense fallback={<StatsSkeleton />}>
+                <AgentsGridBlock userId={user?.id} />
+            </Suspense>
         </div>
     );
 }

@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-import { getAgents, getAgentStats, getRecentActivity } from "@/lib/actions/agents";
+import { Suspense } from "react";
 import { Button } from "@/components/ui/Button";
 import { Plus, Rocket } from "lucide-react";
 import { Card } from "@/components/ui/Card";
-
-import RealtimeStats from "@/components/dashboard/RealtimeStats";
-import RealtimeAgentList from "@/components/dashboard/RealtimeAgentList";
-import RealtimeActivity from "@/components/dashboard/RealtimeActivity";
+import { StatsBlock, AgentsBlock, ActivityBlock } from "./blocks";
+import { StatsSkeleton, AgentListSkeleton, ActivitySkeleton } from "@/components/skeletons/DashboardSkeletons";
 
 export const dynamic = 'force-dynamic';
 
@@ -20,13 +17,6 @@ export default async function DashboardPage() {
 
     const cookieStore = await cookies();
     const orgId = cookieStore.get("active_org_id")?.value;
-
-    // Fetch all dashboard data in parallel
-    const [stats, agents, activity] = await Promise.all([
-        getAgentStats(user?.id, orgId),
-        getAgents(user?.id, orgId),
-        getRecentActivity(user?.id, orgId)
-    ]);
 
     return (
         <div className="space-y-8 animate-in fade-in duration-700">
@@ -45,13 +35,17 @@ export default async function DashboardPage() {
             </div>
 
             {/* 1. Realtime Stats */}
-            <RealtimeStats initialStats={stats} />
+            <Suspense fallback={<StatsSkeleton />}>
+                <StatsBlock userId={user?.id} orgId={orgId} />
+            </Suspense>
 
             <div className="grid lg:grid-cols-3 gap-8">
                 {/* 2. Main Chart Section & Agent List */}
                 <div className="lg:col-span-2 space-y-6">
                     {/* Realtime Agent List */}
-                    <RealtimeAgentList initialAgents={agents as any[]} />
+                    <Suspense fallback={<AgentListSkeleton />}>
+                        <AgentsBlock userId={user?.id} orgId={orgId} />
+                    </Suspense>
                 </div>
 
                 {/* 3. Right Sidebar / Insights */}
@@ -86,7 +80,9 @@ export default async function DashboardPage() {
 
             {/* Realtime Activity Feed - Full Width */}
             <div className="w-full">
-                <RealtimeActivity initialActivity={activity} />
+                <Suspense fallback={<ActivitySkeleton />}>
+                    <ActivityBlock userId={user?.id} orgId={orgId} />
+                </Suspense>
             </div>
         </div>
     )
