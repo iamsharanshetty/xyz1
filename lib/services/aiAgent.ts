@@ -111,6 +111,7 @@ export class AIAgentService {
   private async searchContext(
     websiteUrl: string,
     query: string,
+    agentId?: string,
     settings?: AgentSettings
   ): Promise<string[]> {
     try {
@@ -118,16 +119,17 @@ export class AIAgentService {
       const contextRetrievalCount =
         settings?.contextRetrievalCount ||
         AGENT_SETTINGS_DEFAULTS.contextRetrievalCount;
-      const matchThreshold = settings?.matchThreshold || 0.3; // Lowered from 0.5
+      const matchThreshold = settings?.matchThreshold || 0.15; // Lowered from 0.3 for better file recall
 
       const validatedCount = Math.min(Math.max(contextRetrievalCount, 1), 10);
-      const validatedThreshold = Math.min(Math.max(matchThreshold, 0.2), 0.9); // Lowered min from 0.3
+      const validatedThreshold = Math.min(Math.max(matchThreshold, 0.1), 0.9); // Lowered min from 0.2
 
       // ✅ QUERY EXPANSION: Enhance query to improve matching
       const expandedQuery = this.expandQuery(query, websiteUrl);
 
       logger.debug("Context search with configurable parameters", {
         websiteUrl,
+        agentId,
         originalQuery: query.substring(0, 50),
         expandedQuery: expandedQuery.substring(0, 100),
         count: validatedCount,
@@ -142,25 +144,55 @@ export class AIAgentService {
       });
 
       const embeddingVector = queryEmbedding.data[0].embedding;
-      // const embeddingString = JSON.stringify(embeddingVector); // ❌ REMOVED: Sending string causes type mismatch with vector(1536)
-
-      logger.debug("Calling match_website_content RPC", {
-        embeddingLength: embeddingVector.length,
-        // stringLength: embeddingString.length,
-      });
 
       // ✅ CRITICAL FIX: Try multiple URL variations to handle trailing slash inconsistencies
       const urlVariations = normalizeUrlVariations(websiteUrl);
 
-      let data = null;
-      let error = null;
-      let matchedUrl = null;
+      let fileUrlSet = new Set<string>();
 
-      // Try each URL variation
+      // ✅ NEW: Include uploaded files in the search scope
+      if (agentId) {
+        try {
+          // Fetch unique file URLs associated with this agent
+          // ✅ FIXED: Use correct JSONB filtering syntax
+          const { data: fileData, error: fileError } = await supabase
+            .from("website_embeddings")
+            .select("website_url")
+            .contains("metadata", { agentId: agentId, sourceType: "file" });
+
+          if (!fileError && fileData && fileData.length > 0) {
+            // Deduplicate URLs
+            const fileUrls = [...new Set(fileData.map((f) => f.website_url))];
+
+            // ✅ DEBUG LOGGING: Confirm files are found
+            logger.info(`📄 Found ${fileUrls.length} file(s) for agent ${agentId}`, {
+              urls: fileUrls,
+            });
+
+            fileUrls.forEach(url => fileUrlSet.add(url));
+            urlVariations.push(...fileUrls);
+          } else {
+            logger.warn(`⚠️ No files found for agent ${agentId} or error`, { error: fileError });
+          }
+        } catch (err) {
+          logger.error("❌ Failed to fetch agent files for context", { error: err });
+        }
+      }
+
+      let allResults: any[] = [];
+      let error = null;
+
+      // Try each URL variation and aggregate results
       for (const urlVariant of urlVariations) {
+        // ✅ AUTO-ADJUST THRESHOLD: Files need lower threshold due to density
+        const isFile = fileUrlSet.has(urlVariant);
+        const effectiveThreshold = isFile
+          ? Math.min(validatedThreshold, 0.25)
+          : validatedThreshold;
+
         const result = await (supabase.rpc as any)("match_website_embeddings", {
           query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector (number[])
-          match_threshold: validatedThreshold,
+          match_threshold: effectiveThreshold,
           match_count: validatedCount,
           p_website_url: urlVariant,
         });
@@ -171,19 +203,28 @@ export class AIAgentService {
         }
 
         if (result.data && result.data.length > 0) {
-          data = result.data;
-          matchedUrl = urlVariant;
-          logger.debug("✅ Found results with URL variant", {
-            originalUrl: websiteUrl,
-            matchedUrl: urlVariant,
-            count: data.length,
+          // Add source URL to result for debugging/logging
+          const resultsWithSource = result.data.map((item: any) => ({
+            ...item,
+            _sourceUrl: urlVariant
+          }));
+
+          allResults.push(...resultsWithSource);
+
+          logger.debug("✅ Found partial results with URL variant", {
+            url: urlVariant,
+            count: result.data.length,
           });
-          break;
         }
       }
 
+      // Sort aggregated results by similarity and take top N
+      allResults.sort((a, b) => (b.similarity || 0) - (a.similarity || 0));
+      let data = allResults.slice(0, validatedCount);
+      let matchedUrl = data.length > 0 ? data[0]._sourceUrl : null;
+
       // Handle errors
-      if (error && !data) {
+      if (error && data.length === 0) {
         logger.error("Error searching context", {
           error: error.message,
           code: error.code,
@@ -797,6 +838,7 @@ Answer:`;
       const relevantContent = await this.searchContext(
         context.websiteUrl,
         userMessage,
+        context.agentId,
         settings
       );
 
@@ -889,9 +931,10 @@ Answer:`;
   public async searchContextPublic(
     websiteUrl: string,
     query: string,
+    agentId?: string,
     settings?: AgentSettings
   ): Promise<string[]> {
-    return this.searchContext(websiteUrl, query, settings);
+    return this.searchContext(websiteUrl, query, agentId, settings);
   }
 
   public async detectInterestSignalPublic(

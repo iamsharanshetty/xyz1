@@ -22,29 +22,33 @@ export async function getAgentKnowledgeBase(agentId: string) {
         return { success: true, data: [] };
     }
 
-    // 2. Fetch distinct pages scraped for this URL
-    // We use the 'website_embeddings' table. 
-    // Since it stores chunks, we select distinct page_url.
+    // 2. Fetch distinct pages for Website URL
+    let webEmbeddings: any[] = [];
+    if (sourceUrl) {
+        const { data, error } = await supabase
+            .from('website_embeddings')
+            .select('page_url, created_at, metadata')
+            .eq('website_url', sourceUrl)
+            .order('created_at', { ascending: false });
 
-    // Note: Supabase JS doesn't support .distinct() directly on select easily without a workaround
-    // or using .rpc(). For now, we'll fetch metadata and deduplicate in JS if the dataset isn't huge.
-    // A better approach is a Postgres View or RPC, but let's try a direct query with a limit first.
-
-    // We try to match variations of the URL since the scraper might authorize different paths.
-    // But 'website_url' column should be the exact base URL passed to ingestion.
-
-    const { data: embeddings, error: embeddingsError } = await supabase
-        .from('website_embeddings')
-        .select('page_url, created_at, metadata')
-        .eq('website_url', sourceUrl)
-        .order('created_at', { ascending: false });
-
-    if (embeddingsError) {
-        console.error("Error fetching embeddings:", embeddingsError);
-        return { success: false, error: embeddingsError.message };
+        if (!error && data) {
+            webEmbeddings = data;
+        }
     }
 
-    // Deduplicate by page_url and filter out junk
+    // 3. Fetch distinct files for this Agent (uploaded docs)
+    // Files have metadata->>agentId = agentId and metadata->>sourceType = 'file'
+    const { data: fileEmbeddings, error: fileError } = await supabase
+        .from('website_embeddings')
+        .select('page_url, created_at, metadata')
+        .eq('metadata->>agentId', agentId)
+        .eq('metadata->>sourceType', 'file')
+        .order('created_at', { ascending: false });
+
+    // Combine
+    const allEmbeddings = [...webEmbeddings, ...(fileEmbeddings || [])];
+
+    // Deduplicate by page_url
     const uniquePages = new Map();
 
     // Extensions to ignore
@@ -53,21 +57,28 @@ export async function getAgentKnowledgeBase(agentId: string) {
         '.woff', '.woff2', '.ttf', '.eot', '.json', '.xml', '.map'
     ];
 
-    embeddings?.forEach(item => {
+    allEmbeddings.forEach(item => {
         const url = item.page_url.toLowerCase();
 
-        // Skip static assets
-        if (url.includes('/_next/static/') ||
+        // Skip static assets (only for web, files might have these extensions but handled by sourceType)
+        const isFile = (item.metadata as any)?.sourceType === 'file';
+
+        if (!isFile && (
+            url.includes('/_next/static/') ||
             url.includes('/static/') ||
-            ignoredExtensions.some(ext => url.endsWith(ext))) {
+            ignoredExtensions.some(ext => url.endsWith(ext))
+        )) {
             return;
         }
 
         if (!uniquePages.has(item.page_url)) {
+            const metadata = item.metadata as any;
             uniquePages.set(item.page_url, {
                 url: item.page_url,
                 scrapedAt: item.created_at,
-                title: (item.metadata as any)?.title || 'No title'
+                title: metadata?.title || 'No title',
+                sourceType: metadata?.sourceType || 'web',
+                originalName: metadata?.originalName
             });
         }
     });

@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
 import { Label } from '@/components/ui/Label';
-import { Loader2, RefreshCw, Globe, FileText, CheckCircle, ExternalLink } from 'lucide-react';
+import { Loader2, RefreshCw, Globe, FileText, CheckCircle, ExternalLink, Upload, Trash2, File as FileIcon } from 'lucide-react';
 import { updateAgentSettings } from '@/lib/actions/agents';
 import { getAgentKnowledgeBase } from '@/lib/actions/knowledge-base';
+import { uploadFile, deleteFile } from '@/lib/actions/files';
 import { createClient } from '@/lib/supabase/client';
 import {
     Table,
@@ -19,6 +20,8 @@ import {
 } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { ScrollArea } from "@/components/ui/ScrollArea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { toast } from 'sonner';
 
 interface AgentKnowledgeBaseProps {
     agent: {
@@ -32,23 +35,26 @@ interface ScrapedPage {
     url: string;
     title: string;
     scrapedAt: string;
+    sourceType?: 'web' | 'file';
+    originalName?: string;
 }
 
 export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
     const [kbUrl, setKbUrl] = useState(agent.settings?.url || '');
     const [isIngesting, setIsIngesting] = useState(false);
     const [ingestStatus, setIngestStatus] = useState<{ type: 'success' | 'error' | 'info', message: string, jobId?: string } | null>(null);
-    const [scrapedPages, setScrapedPages] = useState<ScrapedPage[]>([]);
-    const [isLoadingPages, setIsLoadingPages] = useState(false);
+    const [knowledgeItems, setKnowledgeItems] = useState<ScrapedPage[]>([]);
+    const [isLoadingItems, setIsLoadingItems] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
 
     // Fetch pages on mount
     const fetchPages = useCallback(async () => {
-        setIsLoadingPages(true);
+        setIsLoadingItems(true);
         const res = await getAgentKnowledgeBase(agent.id);
         if (res.success && res.data) {
-            setScrapedPages(res.data);
+            setKnowledgeItems(res.data);
         }
-        setIsLoadingPages(false);
+        setIsLoadingItems(false);
     }, [agent.id]);
 
     useEffect(() => {
@@ -60,19 +66,6 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         const supabase = createClient();
         const channelName = `kb_updates_${agent.id}`;
 
-        let trackingUrl = kbUrl || agent.settings?.url;
-
-        if (!trackingUrl) return;
-
-        // Normalize URL to match backend storage (e.g., adding trailing slash)
-        try {
-            // This matches the validateAndSanitizeUrl logic used in the API
-            trackingUrl = new URL(trackingUrl).href;
-        } catch (e) {
-            // If URL is invalid (e.g. user still typing), don't subscribe yet
-            return;
-        }
-
         const channel = supabase
             .channel(channelName)
             .on(
@@ -81,41 +74,17 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'website_embeddings',
-                    filter: `website_url=eq.${trackingUrl}`
+                    // We can't easily filter by multiple source URLs here without knowing them all
+                    // So we subscribe to all inserts and filter by agentId if possible, 
+                    // but the table might not have agentId as a top level column depending on schema.
+                    // Assuming we rely on the URL filter primarily for the website part.
+                    // For files, we might need a different strategy or just refresh on interactions.
+                    // For now, let's keep the URL filter for the website part if a URL exists.
+                    filter: agent.settings?.url ? `website_url=eq.${agent.settings.url}` : undefined
                 },
                 (payload) => {
-                    const newRecord = payload.new as any;
-
-                    // Deduplicate logic similar to getAgentKnowledgeBase
-                    const url = newRecord.page_url;
-
-                    // Helper to check if ignored (simplified from server action)
-                    const ignoredExtensions = [
-                        '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico',
-                        '.woff', '.woff2', '.ttf', '.eot', '.json', '.xml', '.map'
-                    ];
-
-                    if (url.includes('/_next/static/') ||
-                        url.includes('/static/') ||
-                        ignoredExtensions.some(ext => url.toLowerCase().endsWith(ext))) {
-                        return;
-                    }
-
-                    setScrapedPages(prev => {
-                        // Check if page already exists
-                        if (prev.some(p => p.url === newRecord.page_url)) {
-                            return prev;
-                        }
-
-                        // Add new page
-                        const newPage: ScrapedPage = {
-                            url: newRecord.page_url,
-                            title: newRecord.metadata?.title || 'Untitled Page',
-                            scrapedAt: newRecord.created_at
-                        };
-
-                        return [newPage, ...prev];
-                    });
+                    // Refresh list on any relevant change
+                    fetchPages();
                 }
             )
             .subscribe();
@@ -123,7 +92,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         return () => {
             supabase.removeChannel(channel);
         };
-    }, [agent.id, kbUrl, agent.settings?.url]);
+    }, [agent.id, agent.settings?.url, fetchPages]);
 
     const handleIngest = async () => {
         if (!kbUrl) return;
@@ -168,9 +137,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                     jobId: data.data?.jobId
                 });
 
-                // Keep "ingesting" state true for a while to allow polling to run
-                // In a real app we'd poll the job status, but here we just poll the results
-                setTimeout(() => setIsIngesting(false), 30000);
+                setTimeout(() => setIsIngesting(false), 5000);
 
             } else {
                 setIngestStatus({
@@ -186,120 +153,265 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         }
     };
 
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setIsUploading(true);
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('agentId', agent.id);
+
+        try {
+            const result = await uploadFile(formData);
+            if (result.success) {
+                toast.success('File uploaded and processed successfully');
+                fetchPages(); // Refresh list
+            } else {
+                toast.error(result.error || 'Failed to upload file');
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+            toast.error('An unexpected error occurred during upload');
+        } finally {
+            setIsUploading(false);
+            // Reset input
+            e.target.value = '';
+        }
+    };
+
+    const handleDeleteFile = async (url: string) => {
+        if (!confirm('Are you sure you want to delete this file? This will remove all knowledge derived from it.')) return;
+
+        try {
+            const result = await deleteFile(url, agent.id);
+            if (result.success) {
+                toast.success('File deleted');
+                fetchPages();
+            } else {
+                toast.error(result.error);
+            }
+        } catch (error) {
+            toast.error('Failed to delete file');
+        }
+    };
+
+    const webPages = knowledgeItems.filter(item => !item.sourceType || item.sourceType === 'web');
+    const documents = knowledgeItems.filter(item => item.sourceType === 'file');
+
     return (
         <div className="space-y-6">
-            <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
-                <CardHeader>
-                    <CardTitle>Knowledge Base Source</CardTitle>
-                    <CardDescription>
-                        Train {agent.name} on your website content. The AI will scrape and index pages to answer questions.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="kb-url">Website URL</Label>
-                        <div className="flex gap-2">
-                            <div className="relative flex-1">
-                                <Globe className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="kb-url"
-                                    placeholder="https://example.com"
-                                    value={kbUrl}
-                                    onChange={(e) => setKbUrl(e.target.value)}
-                                    className="pl-9"
-                                />
+            <Tabs defaultValue="website" className="w-full">
+                <TabsList className="grid w-full grid-cols-2 mb-6">
+                    <TabsTrigger value="website">Website Source</TabsTrigger>
+                    <TabsTrigger value="documents">Documents (PDF)</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="website" className="space-y-6">
+                    <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
+                        <CardHeader>
+                            <CardTitle>Website URL</CardTitle>
+                            <CardDescription>
+                                Train {agent.name} on your website content. The AI will scrape and index pages to answer questions.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="kb-url">Website URL</Label>
+                                <div className="flex gap-2">
+                                    <div className="relative flex-1">
+                                        <Globe className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Input
+                                            id="kb-url"
+                                            placeholder="https://example.com"
+                                            value={kbUrl}
+                                            onChange={(e) => setKbUrl(e.target.value)}
+                                            className="pl-9"
+                                        />
+                                    </div>
+                                    <Button onClick={handleIngest} disabled={isIngesting || !kbUrl}>
+                                        {isIngesting ? (
+                                            <>
+                                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                                Ingesting...
+                                            </>
+                                        ) : (
+                                            "Start Ingestion"
+                                        )}
+                                    </Button>
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                    Enter the starting URL. We will recursively scrape up to 50 pages from this domain.
+                                </p>
                             </div>
-                            <Button onClick={handleIngest} disabled={isIngesting || !kbUrl}>
-                                {isIngesting ? (
-                                    <>
-                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                        Ingesting...
-                                    </>
-                                ) : (
-                                    "Start Ingestion"
-                                )}
-                            </Button>
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                            Enter the starting URL. We will recursively scrape up to 50 pages from this domain.
+
+                            {ingestStatus && (
+                                <div className={`text-sm p-3 rounded-md flex items-start gap-2 ${ingestStatus.type === 'success' ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-300' :
+                                    ingestStatus.type === 'error' ? 'bg-red-50 text-red-900 dark:bg-red-900/20 dark:text-red-300' :
+                                        'bg-blue-50 text-blue-900 dark:bg-blue-900/20 dark:text-blue-300'
+                                    }`}>
+                                    {ingestStatus.type === 'success' && <CheckCircle className="w-4 h-4 mt-0.5 shrink-0" />}
+                                    <div>
+                                        <p className="font-medium">{ingestStatus.message}</p>
+                                        {ingestStatus.jobId && (
+                                            <p className="text-xs opacity-80 mt-1">Job ID: {ingestStatus.jobId}</p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <ScrapedPagesCard
+                        title="Scraped Pages"
+                        description="Pages currently indexed from your website."
+                        items={webPages}
+                        isLoading={isLoadingItems}
+                        onRefresh={fetchPages}
+                    />
+                </TabsContent>
+
+                <TabsContent value="documents" className="space-y-6">
+                    <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
+                        <CardHeader>
+                            <CardTitle>Upload Documents</CardTitle>
+                            <CardDescription>
+                                Upload PDF or text files to add offline knowledge to your agent.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="border-2 border-dashed border-border/60 rounded-xl p-8 text-center hover:bg-muted/50 transition-colors relative">
+                                <Input
+                                    type="file"
+                                    accept=".pdf,.txt,.md"
+                                    onChange={handleFileUpload}
+                                    disabled={isUploading}
+                                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                />
+                                <div className="flex flex-col items-center gap-2">
+                                    {isUploading ? (
+                                        <Loader2 className="w-10 h-10 text-primary animate-spin" />
+                                    ) : (
+                                        <Upload className="w-10 h-10 text-muted-foreground" />
+                                    )}
+                                    <div className="text-base font-medium">
+                                        {isUploading ? "Uploading & Processing..." : "Click or Drag to Upload PDF"}
+                                    </div>
+                                    <p className="text-sm text-muted-foreground">
+                                        Supports PDF, TXT, Markdown. Max 10MB.
+                                    </p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <ScrapedPagesCard
+                        title="Uploaded Documents"
+                        description="Files processed and added to the knowledge base."
+                        items={documents}
+                        isLoading={isLoadingItems}
+                        onRefresh={fetchPages}
+                        onDelete={handleDeleteFile}
+                        isDocuments
+                    />
+                </TabsContent>
+            </Tabs>
+        </div>
+    );
+}
+
+function ScrapedPagesCard({
+    title,
+    description,
+    items,
+    isLoading,
+    onRefresh,
+    onDelete,
+    isDocuments = false
+}: {
+    title: string,
+    description: string,
+    items: ScrapedPage[],
+    isLoading: boolean,
+    onRefresh: () => void,
+    onDelete?: (url: string) => void,
+    isDocuments?: boolean
+}) {
+    return (
+        <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>{title}</CardTitle>
+                    <CardDescription>{description}</CardDescription>
+                </div>
+                <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+                    Refresh
+                </Button>
+            </CardHeader>
+            <CardContent>
+                {items.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border/40 rounded-2xl bg-muted/5-backdrop-blur-sm">
+                        {isDocuments ? (
+                            <FileIcon className="w-12 h-12 mx-auto mb-4 opacity-20 text-blue-500" />
+                        ) : (
+                            <FileText className="w-12 h-12 mx-auto mb-4 opacity-20 text-blue-500" />
+                        )}
+                        <p className="text-base font-medium">No {isDocuments ? 'documents' : 'pages'} found.</p>
+                        <p className="text-sm opacity-70">
+                            {isDocuments ? 'Upload a file above to get started.' : 'Start ingestion to populate knowledge base.'}
                         </p>
                     </div>
-
-                    {ingestStatus && (
-                        <div className={`text-sm p-3 rounded-md flex items-start gap-2 ${ingestStatus.type === 'success' ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-300' :
-                            ingestStatus.type === 'error' ? 'bg-red-50 text-red-900 dark:bg-red-900/20 dark:text-red-300' :
-                                'bg-blue-50 text-blue-900 dark:bg-blue-900/20 dark:text-blue-300'
-                            }`}>
-                            {ingestStatus.type === 'success' && <CheckCircle className="w-4 h-4 mt-0.5 shrink-0" />}
-                            <div>
-                                <p className="font-medium">{ingestStatus.message}</p>
-                                {ingestStatus.jobId && (
-                                    <p className="text-xs opacity-80 mt-1">Job ID: {ingestStatus.jobId}</p>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-
-            <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle>Scraped Pages</CardTitle>
-                        <CardDescription>
-                            Pages currently indexed for this agent.
-                        </CardDescription>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={fetchPages} disabled={isLoadingPages}>
-                        <RefreshCw className={`w-4 h-4 mr-2 ${isLoadingPages ? 'animate-spin' : ''}`} />
-                        Refresh
-                    </Button>
-                </CardHeader>
-                <CardContent>
-                    {scrapedPages.length === 0 ? (
-                        <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border/40 rounded-2xl bg-muted/5-backdrop-blur-sm">
-                            <FileText className="w-12 h-12 mx-auto mb-4 opacity-20 text-blue-500" />
-                            <p className="text-base font-medium">No pages scraped yet.</p>
-                            <p className="text-sm opacity-70">Start ingestion above to populate your knowledge base.</p>
-                        </div>
-                    ) : (
-                        <div className="rounded-xl border border-border/40 overflow-hidden bg-background/30 backdrop-blur-sm">
-                            <ScrollArea className="h-[400px]">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow className="border-white/5 hover:bg-transparent">
-                                            <TableHead className="text-muted-foreground/70">Page Title</TableHead>
-                                            <TableHead className="text-muted-foreground/70">URL</TableHead>
-                                            <TableHead className="text-right text-muted-foreground/70">Scraped At</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {scrapedPages.map((page, i) => (
-                                            <TableRow key={i} className="border-white/5 hover:bg-white/5 transition-colors">
-                                                <TableCell className="font-medium max-w-[200px] truncate" title={page.title}>
-                                                    {page.title || 'Untitled Page'}
-                                                </TableCell>
+                ) : (
+                    <div className="rounded-xl border border-border/40 overflow-hidden bg-background/30 backdrop-blur-sm">
+                        <ScrollArea className="h-[400px]">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="border-white/5 hover:bg-transparent">
+                                        <TableHead className="text-muted-foreground/70">Name</TableHead>
+                                        {!isDocuments && <TableHead className="text-muted-foreground/70">URL</TableHead>}
+                                        <TableHead className="text-right text-muted-foreground/70">Date</TableHead>
+                                        {isDocuments && <TableHead className="w-[50px]"></TableHead>}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {items.map((item, i) => (
+                                        <TableRow key={i} className="border-white/5 hover:bg-white/5 transition-colors">
+                                            <TableCell className="font-medium max-w-[200px] truncate" title={item.title}>
+                                                <div className="flex items-center gap-2">
+                                                    {isDocuments ? <FileIcon className="w-4 h-4 text-orange-400" /> : <Globe className="w-4 h-4 text-blue-400" />}
+                                                    {item.title || (isDocuments ? item.originalName : 'Untitled')}
+                                                </div>
+                                            </TableCell>
+                                            {!isDocuments && (
                                                 <TableCell className="max-w-[300px] truncate">
-                                                    <a href={page.url} target="_blank" rel="noopener noreferrer" className="flex items-center hover:underline text-blue-500/80 hover:text-blue-400">
-                                                        {page.url}
+                                                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="flex items-center hover:underline text-blue-500/80 hover:text-blue-400">
+                                                        {item.url}
                                                         <ExternalLink className="w-3 h-3 ml-1 opacity-50" />
                                                     </a>
                                                 </TableCell>
-                                                <TableCell className="text-right text-muted-foreground/60 text-xs">
-                                                    {new Date(page.scrapedAt).toLocaleDateString()} {new Date(page.scrapedAt).toLocaleTimeString()}
+                                            )}
+                                            <TableCell className="text-right text-muted-foreground/60 text-xs">
+                                                {new Date(item.scrapedAt).toLocaleDateString()}
+                                            </TableCell>
+                                            {isDocuments && onDelete && (
+                                                <TableCell>
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-red-500" onClick={() => onDelete(item.url)}>
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </Button>
                                                 </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </ScrollArea>
-                        </div>
-                    )}
-                </CardContent>
-                <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4">
-                    Total Pages Indexed: {scrapedPages.length}
-                </CardFooter>
-            </Card>
-        </div>
+                                            )}
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </ScrollArea>
+                    </div>
+                )}
+            </CardContent>
+            <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4">
+                Total Items: {items.length}
+            </CardFooter>
+        </Card>
     );
 }

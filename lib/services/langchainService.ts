@@ -75,8 +75,8 @@ PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and
       (This is CRITICAL to trigger the UI form).`;
 
     // ✅ FIXED: More confident prompt
-    templateString += `\n\n=== WEBSITE INFORMATION ===
-The following is relevant information from the website that should help you answer the user's question:
+    templateString += `\n\n=== WEBSITE INFORMATION & UPLOADED FILES ===
+The following is relevant information from the website and uploaded documents that should help you answer the user's question:
 
 {context}
 
@@ -87,6 +87,7 @@ IMPORTANT INSTRUCTIONS:
 4. Be helpful and informative - use the information provided
 5. Only say you don't have information if the context is COMPLETELY EMPTY
 6. When you see company/product names in the context, use them confidently
+7. [CRITICAL] If you see content marked with "[File: ...]", this is from the user's uploaded documents. PRIORITIZE this information to answer questions about specific files, documents, resumes, or letters.
 === END WEBSITE INFORMATION ===`;
 
     // Lead capture...

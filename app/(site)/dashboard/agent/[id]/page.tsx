@@ -11,6 +11,7 @@ import { AgentRealtimeStats } from "@/components/agents/AgentRealtimeStats";
 import { AgentRecentConversations } from "@/components/agents/AgentRecentConversations";
 import { AgentPageWithProgress } from "@/components/agents/AgentPageWithProgress";
 import { AgentKnowledgeBase } from "@/components/agents/AgentKnowledgeBase";
+import { AgentInterface } from "@/components/agents/AgentInterface";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 
@@ -58,9 +59,10 @@ export default async function AgentDetailsPage({ params }: PageProps) {
         </div>
 
         <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 max-w-[400px]">
+          <TabsList className="grid w-full grid-cols-3 max-w-[600px]">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="knowledge-base">Knowledge Base</TabsTrigger>
+            <TabsTrigger value="interface">Interface</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-6 focus-visible:outline-none">
@@ -116,6 +118,10 @@ export default async function AgentDetailsPage({ params }: PageProps) {
 
           <TabsContent value="knowledge-base" className="space-y-6 focus-visible:outline-none">
             <AgentKnowledgeBase agent={agent} />
+          </TabsContent>
+
+          <TabsContent value="interface" className="space-y-6 focus-visible:outline-none">
+            <AgentInterface agent={agent} />
           </TabsContent>
         </Tabs>
       </div>

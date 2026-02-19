@@ -50,6 +50,12 @@ export interface AgentSettings {
   // ===== LEAD CAPTURE CONFIGURATION =====
   leadCaptureEnabled?: boolean; // Enable lead detection (default: true)
 
+  // ===== INTERFACE CUSTOMIZATION =====
+  displayName?: string; // Custom display name for the chat widget
+  welcomeMessage?: string; // Initial greeting message
+  primaryColor?: string; // Hex color code for branding
+  logoUrl?: string; // URL to agent's avatar/logo
+
   // ===== INTEGRATION SETTINGS =====
   // Webhook
   webhookEnabled?: boolean; // Enable webhook notifications (default: false)

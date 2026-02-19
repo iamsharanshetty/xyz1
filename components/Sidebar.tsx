@@ -65,7 +65,11 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
         <div className={cn("flex flex-col h-full bg-card border-r border-border/50", className)}>
             {/* Logo Area */}
             <div className="p-6 pb-8">
-                <div className="flex items-center gap-3 group cursor-pointer">
+                <Link
+                    href="https://alenta.ai"
+                    className="flex items-center gap-3 group cursor-pointer"
+                    onClick={onLinkClick}
+                >
                     <div className="relative h-8 w-32 transition-all duration-300">
                         <Image
                             src="/logo-black.png"
@@ -82,7 +86,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                             priority
                         />
                     </div>
-                </div>
+                </Link>
             </div>
 
             {/* Navigation */}
