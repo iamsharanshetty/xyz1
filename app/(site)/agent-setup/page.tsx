@@ -22,9 +22,9 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { validateUrl } from "@/lib/validation";
-// ✅ FIXED: Import from agents.ts instead of agent.ts
 import { createAgent } from "@/lib/actions/agents";
 import { ScrapingProgressLoader } from "@/components/agents/ScrapingProgressLoader";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 
 // Progress steps that match the backend job
 const PROGRESS_STEPS = [
@@ -41,7 +41,7 @@ export default function AgentSetupPage() {
   const [url, setUrl] = useState("");
   const [persona, setPersona] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  // error state removed in favor of toast
   const [progressIndex, setProgressIndex] = useState(0);
   const [currentJobId, setCurrentJobId] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<any>(null);
@@ -136,7 +136,7 @@ export default function AgentSetupPage() {
 
         const errorMessage =
           error instanceof Error ? error.message : "Failed to check job status";
-        setError(errorMessage);
+        showError(errorMessage);
         setLoading(false);
         setStep(1);
       }
@@ -226,7 +226,7 @@ export default function AgentSetupPage() {
             } catch (error) {
               console.error("❌ Error creating agent:", error);
               const errorMessage = error instanceof Error ? error.message : "Failed to create agent";
-              setError(errorMessage);
+              showError(errorMessage);
               setLoading(false);
               setStep(1);
             }
@@ -276,7 +276,7 @@ export default function AgentSetupPage() {
             } catch (error) {
               console.error("❌ Error creating agent:", error);
               const errorMessage = error instanceof Error ? error.message : "Failed to create agent";
-              setError(errorMessage);
+              showError(errorMessage);
               setLoading(false);
               setStep(1);
             }
@@ -297,7 +297,7 @@ export default function AgentSetupPage() {
 
         const errorMessage =
           error instanceof Error ? error.message : "Failed to check scraping progress";
-        setError(errorMessage);
+        showError(errorMessage);
         setLoading(false);
         setStep(1);
       }
@@ -314,11 +314,11 @@ export default function AgentSetupPage() {
   const handleUrlSubmit = async () => {
     const validationError = validateUrl(url);
     if (validationError) {
-      setError(validationError);
+      showError(validationError);
       return;
     }
 
-    setError("");
+    // setError(""); -> removed
     setLoading(true);
     setHasRedirected(false);
 
@@ -365,7 +365,7 @@ export default function AgentSetupPage() {
       console.error("❌ Error starting analysis:", err);
       const errorMessage =
         err instanceof Error ? err.message : "Failed to analyze website";
-      setError(errorMessage);
+      showError(errorMessage);
       setLoading(false);
       setStep(1);
     }
@@ -378,7 +378,7 @@ export default function AgentSetupPage() {
     if (!persona) return;
 
     setLoading(true);
-    setError("");
+    // setError(""); -> removed
 
     try {
       console.log("🤖 Creating agent with persona:", persona);
@@ -422,7 +422,7 @@ export default function AgentSetupPage() {
       console.error("❌ Error creating agent:", err);
       const errorMessage =
         err instanceof Error ? err.message : "Failed to create agent";
-      setError(errorMessage);
+      showError(errorMessage);
       setLoading(false);
     }
   };
@@ -525,14 +525,7 @@ export default function AgentSetupPage() {
                     </p>
                   </div>
                 </CardContent>
-                {error && (
-                  <div className="px-6 pb-4">
-                    <div className="flex items-center text-sm text-red-500 p-3 bg-red-50 dark:bg-red-950/20 rounded-md">
-                      <AlertCircle className="h-4 w-4 mr-2" />
-                      {error}
-                    </div>
-                  </div>
-                )}
+                {/* error display removed */}
                 <CardFooter className="flex justify-end">
                   <Button
                     size="lg"
@@ -574,12 +567,7 @@ export default function AgentSetupPage() {
                       disabled={loading}
                     />
                   </div>
-                  {error && (
-                    <div className="mt-4 flex items-center text-sm text-red-500">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      {error}
-                    </div>
-                  )}
+                  {/* error display removed */}
                   <div className="mt-4 bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg text-sm text-blue-700 dark:text-blue-300">
                     <p>
                       💡 Tip: For best results, use your home page. We'll crawl
@@ -621,7 +609,7 @@ export default function AgentSetupPage() {
               }}
               onError={(error) => {
                 console.error("❌ Scraping failed:", error);
-                setError(error);
+                showError(error);
                 setLoading(false);
                 setStep(2);
               }}

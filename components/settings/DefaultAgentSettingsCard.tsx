@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { updateSettings } from "@/lib/actions/settings";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import { Switch } from "@/components/ui/Switch";
 
 interface DefaultAgentSettingsProps {
@@ -33,9 +33,9 @@ export function DefaultAgentSettingsCard({ initialSettings }: DefaultAgentSettin
         setSaving(true);
         const res = await updateSettings({ default_agent_settings: updated });
         if (res.success) {
-            toast.success("Settings updated");
+            showSuccess("Settings updated");
         } else {
-            toast.error("Failed to update settings");
+            showError("Failed to update settings");
         }
         setSaving(false);
     };

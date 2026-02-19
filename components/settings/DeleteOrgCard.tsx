@@ -6,7 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { Button } from "@/components/ui/Button";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/Select";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import { Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { deleteOrganization } from "@/lib/actions/organization";
 
@@ -29,15 +29,15 @@ export function DeleteOrgCard({ ownedOrganizations }: DeleteOrgCardProps) {
         try {
             const result = await deleteOrganization(selectedOrgId);
             if (result.success) {
-                toast.success("Organization deleted successfully");
+                showSuccess("Organization deleted successfully");
                 setSelectedOrgId("");
                 setIsConfirmOpen(false);
                 // Router refresh handled by server action
             } else {
-                toast.error(result.error || "Failed to delete organization");
+                showError(result.error || "Failed to delete organization");
             }
         } catch (error: any) {
-            toast.error("An error occurred");
+            showError("An error occurred");
             console.error(error);
         } finally {
             setIsDeleting(false);

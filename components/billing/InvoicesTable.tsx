@@ -24,20 +24,20 @@ interface InvoicesTableProps {
 export function InvoicesTable({ className }: InvoicesTableProps) {
     return (
         <div className={cn("space-y-6", className)}>
-            <div className="flex items-center justify-between">
-                <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">Invoices</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Access all your previous invoices</p>
-                </div>
-                {INVOICES.length > 0 && (
-                    <Button variant="outline" size="sm" className="h-9 gap-2 text-xs font-bold text-slate-600 border-slate-200 dark:text-slate-300 dark:border-slate-700 dark:bg-slate-800">
-                        <Download className="h-3.5 w-3.5" />
-                        Download All
-                    </Button>
-                )}
-            </div>
-
             <div className={cn("bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden dark:!bg-zinc-950/80 dark:backdrop-blur-xl dark:!border-purple-500/20 dark:shadow-purple-500/10", className)}>
+                <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-slate-800">
+                    <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-1">Invoices</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Access all your previous invoices</p>
+                    </div>
+                    {INVOICES.length > 0 && (
+                        <Button variant="outline" size="sm" className="h-9 gap-2 text-xs font-bold text-slate-600 border-slate-200 dark:text-slate-300 dark:border-slate-700 dark:bg-slate-800">
+                            <Download className="h-3.5 w-3.5" />
+                            Download All
+                        </Button>
+                    )}
+                </div>
+
                 {INVOICES.length === 0 ? (
                     <div className="p-12 flex flex-col items-center justify-center text-center">
                         <div className="h-12 w-12 bg-slate-50 rounded-full flex items-center justify-center mb-4 dark:bg-slate-800">

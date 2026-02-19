@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { updateAgentSettings } from "@/lib/actions/agents";
 import { extractBranding } from "@/lib/actions/branding";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import { Loader2, Wand2, Upload, Trash2, Globe, Palette, MessageSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import Image from "next/image";
@@ -42,12 +42,12 @@ export function AgentInterface({ agent }: AgentInterfaceProps) {
             });
 
             if (result.success) {
-                toast.success("Interface settings saved");
+                showSuccess("Interface settings saved");
             } else {
-                toast.error(result.error || "Failed to save settings");
+                showError(result.error || "Failed to save settings");
             }
         } catch (error) {
-            toast.error("An error occurred");
+            showError("An error occurred");
         } finally {
             setIsLoading(false);
         }
@@ -55,7 +55,7 @@ export function AgentInterface({ agent }: AgentInterfaceProps) {
 
     async function handleAutoBrand() {
         if (!agent.settings?.url) {
-            toast.error("Please set a website URL in the Knowledge Base tab first");
+            showError("Please set a website URL in the Knowledge Base tab first");
             return;
         }
 
@@ -68,12 +68,12 @@ export function AgentInterface({ agent }: AgentInterfaceProps) {
                 if (result.data.primaryColor) setPrimaryColor(result.data.primaryColor);
                 if (result.data.logoUrl) setLogoUrl(result.data.logoUrl);
 
-                toast.success("Branding extracted successfully! Click Save to apply.");
+                showSuccess("Branding extracted successfully! Click Save to apply.");
             } else {
-                toast.error(result.error || "Could not extract branding information");
+                showError(result.error || "Could not extract branding information");
             }
         } catch (error) {
-            toast.error("Failed to auto-brand");
+            showError("Failed to auto-brand");
         } finally {
             setIsAutoBranding(false);
         }
@@ -84,7 +84,7 @@ export function AgentInterface({ agent }: AgentInterfaceProps) {
         if (!file) return;
 
         if (file.size > 2 * 1024 * 1024) { // 2MB limit
-            toast.error("Logo must be less than 2MB");
+            showError("Logo must be less than 2MB");
             return;
         }
 
@@ -108,9 +108,9 @@ export function AgentInterface({ agent }: AgentInterfaceProps) {
                 .getPublicUrl(fileName);
 
             setLogoUrl(publicUrl);
-            toast.success("Logo uploaded");
+            showSuccess("Logo uploaded");
         } catch (error: any) {
-            toast.error(error.message || "Failed to upload logo");
+            showError(error.message || "Failed to upload logo");
         } finally {
             setIsUploadingLogo(false);
         }

@@ -65,7 +65,7 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
                             </CardDescription>
                         </div>
                         <div className="bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-bold px-3 py-1.5 rounded-md">
-                            {profile?.subscription_status === 'active' ? 'Active' : 'Trialing'}
+                            {profile?.subscription_status === 'active' ? 'Active' : 'Trial'}
                         </div>
                     </div>
                 </CardHeader>

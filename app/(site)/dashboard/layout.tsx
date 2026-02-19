@@ -78,7 +78,7 @@ export default async function DashboardLayout({
 
                     {/* Left side of header (Page Title) */}
                     <div className="hidden md:block">
-                        <DynamicPageTitle />
+                        {/* Removed DynamicPageTitle to avoid duplicate headers */}
                     </div>
 
                     {/* Right side: User & Company */}

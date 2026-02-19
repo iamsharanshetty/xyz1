@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { createClient } from "@/lib/supabase/client";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import { Loader2 } from "lucide-react";
 
 interface SecurityAccessCardProps {
@@ -20,11 +20,11 @@ export function SecurityAccessCard({ email }: SecurityAccessCardProps) {
     const handleUpdatePassword = async () => {
         if (!password) return;
         if (password !== confirm) {
-            toast.error("Passwords do not match");
+            showError("Passwords do not match");
             return;
         }
         if (password.length < 6) {
-            toast.error("Password must be at least 6 characters");
+            showError("Password must be at least 6 characters");
             return;
         }
 
@@ -33,9 +33,9 @@ export function SecurityAccessCard({ email }: SecurityAccessCardProps) {
         const { error } = await supabase.auth.updateUser({ password });
 
         if (error) {
-            toast.error(error.message);
+            showError(error.message);
         } else {
-            toast.success("Password updated successfully");
+            showSuccess("Password updated successfully");
             setPassword("");
             setConfirm("");
         }

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Plus, Users, Loader2, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 
 interface CreateOrgModalProps {
     isOpen: boolean;
@@ -32,13 +32,13 @@ export function CreateOrgModal({ isOpen, onClose }: CreateOrgModalProps) {
 
             if (!result.success) throw new Error(result.error);
 
-            toast.success("Organization created successfully!");
+            showSuccess("Organization created successfully!");
             setTeamName("");
             onClose();
             router.refresh();
         } catch (error: any) {
             console.error("Failed to create organization:", error);
-            toast.error(error.message || "Failed to create organization");
+            showError(error.message || "Failed to create organization");
         } finally {
             setIsLoading(false);
         }

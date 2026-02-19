@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ArrowRight, Bot, Check, LayoutDashboard, Loader2, Sparkles, X, AlertCircle } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess, showInfo } from "@/lib/utils/notifications";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -46,7 +46,7 @@ function CreateAgentPageContent() {
   const [realProgress, setRealProgress] = React.useState(0); // Real backend progress percentage
   const [pagesProcessed, setPagesProcessed] = React.useState(0);
   const [pagesScraped, setPagesScraped] = React.useState(0);
-  const [error, setError] = React.useState("");
+  // error state removed in favor of toasts
   const [isLoading, setIsLoading] = React.useState(false);
   const [isSkipping, setIsSkipping] = React.useState(false); // New state for skip button
   const [isRedirecting, setIsRedirecting] = React.useState(false);
@@ -117,7 +117,7 @@ function CreateAgentPageContent() {
                 pages: newData.pages_processed
               }); // Basic result, details fetched by component if needed
             } else if (newData.status === 'failed') {
-              setError(newData.error_message || "Job failed");
+              showError(newData.error_message || "Job failed");
               setIsLoading(false);
               setStep("input");
             }
@@ -253,7 +253,7 @@ function CreateAgentPageContent() {
             }
             setIsLoading(false);
             setStep("input");
-            toast.info("Job was canceled", {
+            showInfo("Job was canceled", {
               description: "The agent creation process has been stopped.",
             });
             return;
@@ -276,7 +276,7 @@ function CreateAgentPageContent() {
 
         // Don't set error if it's just a cancellation
         if (errorMessage !== "Job was canceled") {
-          setError(errorMessage);
+          showError(errorMessage);
         }
 
         setIsLoading(false);
@@ -295,11 +295,11 @@ function CreateAgentPageContent() {
   const handleStart = async () => {
     const validationError = validateUrl(url);
     if (validationError) {
-      setError(validationError);
+      showError(validationError);
       return;
     }
 
-    setError("");
+    // setError(""); -> removed
     setIsLoading(true);
 
     try {
@@ -354,7 +354,7 @@ function CreateAgentPageContent() {
         err instanceof Error
           ? err.message
           : "Failed to analyze website. Please try again.";
-      setError(errorMessage);
+      showError(errorMessage);
       setIsLoading(false);
       setStep("input");
     }
@@ -377,13 +377,13 @@ function CreateAgentPageContent() {
 
       if (result.success) {
         console.log("Job canceled successfully");
-        toast.info("Job was canceled", {
+        showInfo("Job was canceled", {
           description: "The agent creation process has been stopped.",
         });
       }
     } catch (error) {
       console.error("Error canceling job:", error);
-      toast.error("Failed to cancel job");
+      showError("Failed to cancel job");
     } finally {
       // Stop polling
       if (pollingIntervalRef.current) {
@@ -431,19 +431,13 @@ function CreateAgentPageContent() {
                       value={url}
                       onChange={(e) => {
                         setUrl(e.target.value);
-                        if (error) setError("");
                       }}
                       className="h-14 pl-12 text-lg bg-white/5 border-white/10 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none !ring-0 !ring-offset-0 focus:border-primary rounded-xl transition-all text-foreground placeholder:text-muted-foreground shadow-none"
                       disabled={isLoading}
                       autoFocus
                     />
                   </div>
-                  {error && (
-                    <div className="flex items-center mt-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg animate-in slide-in-from-top-1">
-                      <AlertCircle className="h-4 w-4 mr-2 flex-shrink-0" />
-                      {error}
-                    </div>
-                  )}
+                  {/* error display removed */}
                 </div>
 
 
@@ -607,12 +601,13 @@ function CreateAgentPageContent() {
                         // 2. Redirect to dashboard with jobId to show progress there
                         window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
                       } else {
-                        setError(res.error || "Failed to create agent");
+                        showError(res.error || "Failed to create agent");
                         setIsSkipping(false); // Stop loading on error
                       }
                     } catch (e) {
                       console.error("Failed to proceed:", e);
                       setIsSkipping(false); // Stop loading on error
+                      showError("Failed to proceed with creation");
                     }
                   }}
                   className="w-full bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md"
@@ -641,132 +636,125 @@ function CreateAgentPageContent() {
       }
 
       {/* Step 3: Settings/Success */}
-      {
-        step === "settings" && analysisResult && (
-          <div className="w-full max-w-4xl space-y-8">
-            <div className="text-center space-y-2">
-              <h2 className="text-3xl font-bold">Agent Ready!</h2>
-              <p className="text-muted-foreground">We've successfully trained your agent on {url}</p>
-            </div>
+      {step === "settings" && analysisResult && (
+        <div className="w-full max-w-4xl space-y-8">
+          <div className="text-center space-y-2">
+            <h2 className="text-3xl font-bold">Agent Ready!</h2>
+            <p className="text-muted-foreground">We've successfully trained your agent on {url}</p>
+          </div>
 
-            <div className="grid md:grid-cols-2 gap-6">
-              <Card className="border-purple-500/20 bg-card/30 backdrop-blur-sm shadow-xl shadow-purple-500/10 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-emerald-500/5 opacity-50" />
-                <CardContent className="relative flex flex-col items-center justify-center space-y-6 py-8">
-                  <motion.div
-                    initial={{ scale: 0.5, opacity: 0, y: 20 }}
-                    animate={{
-                      scale: 1,
-                      opacity: 1,
-                      y: [0, -10, 0]
-                    }}
-                    transition={{
-                      scale: { type: "spring", damping: 15, stiffness: 200 },
-                      opacity: { duration: 0.4 },
-                      y: {
-                        repeat: Infinity,
-                        duration: 2,
-                        ease: "easeInOut",
-                        delay: 0.5
-                      }
-                    }}
-                    className="w-20 h-20 rounded-full bg-green-500 flex items-center justify-center text-white shadow-xl shadow-green-500/30"
-                  >
-                    <Check className="w-10 h-10" strokeWidth={3} />
-                  </motion.div>
+          <div className="grid md:grid-cols-2 gap-6">
+            <Card className="border-purple-500/20 bg-card/30 backdrop-blur-sm shadow-xl shadow-purple-500/10 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
+              <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-emerald-500/5 opacity-50" />
+              <CardContent className="relative flex flex-col items-center justify-center space-y-6 py-8">
+                <motion.div
+                  initial={{ scale: 0.5, opacity: 0, y: 20 }}
+                  animate={{
+                    scale: 1,
+                    opacity: 1,
+                    y: [0, -10, 0]
+                  }}
+                  transition={{
+                    scale: { type: "spring", damping: 15, stiffness: 200 },
+                    opacity: { duration: 0.4 },
+                    y: {
+                      repeat: Infinity,
+                      duration: 2,
+                      ease: "easeInOut",
+                      delay: 0.5
+                    }
+                  }}
+                  className="w-20 h-20 rounded-full bg-green-500 flex items-center justify-center text-white shadow-xl shadow-green-500/30"
+                >
+                  <Check className="w-10 h-10" strokeWidth={3} />
+                </motion.div>
 
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-bold tracking-tight text-foreground">
-                      Agent created successfully
-                    </h3>
-                    <p className="text-muted-foreground text-sm max-w-[200px] mx-auto">
-                      Your customized AI representative is now ready for deployment.
-                    </p>
-                  </div>
+                <div className="space-y-2">
+                  <h3 className="text-2xl font-bold tracking-tight text-foreground">
+                    Agent created successfully
+                  </h3>
+                  <p className="text-muted-foreground text-sm max-w-[200px] mx-auto">
+                    Your customized AI representative is now ready for deployment.
+                  </p>
+                </div>
 
-                  <div className="pt-2">
-                    <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20 px-3 py-1">
-                      System Ready
-                    </Badge>
-                  </div>
-                </CardContent>
-              </Card>
+                <div className="pt-2">
+                  <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/20 px-3 py-1">
+                    System Ready
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
 
-              <Card className="border-purple-500/20 bg-card shadow-sm shadow-purple-500/5 h-full flex flex-col justify-center">
-                <CardContent className="p-8 space-y-6">
-                  <div className="space-y-2">
-                    <h3 className="font-semibold text-lg">What's Next?</h3>
-                    <p className="text-sm text-muted-foreground">Your agent is live in sandbox mode. You can now customize its behavior, add more knowledge, or integrate it into your site.</p>
-                  </div>
-                  <div className="flex flex-col gap-3">
-                    {error && (
-                      <div className="flex items-center p-3 text-sm text-red-500 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/50 rounded-lg animate-in slide-in-from-top-2">
-                        <AlertCircle className="h-4 w-4 mr-2 flex-shrink-0" />
-                        <span className="font-medium">{error}</span>
-                      </div>
-                    )}
-                    <Button
-                      className="w-full h-11 bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20"
-                      disabled={isLoading || isRedirecting} // Disable during loading OR redirecting
-                      onClick={async () => {
-                        setIsLoading(true);
-                        try {
-                          const { createAgent } = await import("@/lib/actions/agents");
-                          const res = await createAgent({
-                            name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
-                            websiteUrl: url,
-                            role: selectedRole,
-                            settings: {
-                              tone: "helpful",
-                            },
-                          });
+            <Card className="border-purple-500/20 bg-card shadow-sm shadow-purple-500/5 h-full flex flex-col justify-center">
+              <CardContent className="p-8 space-y-6">
+                <div className="space-y-2">
+                  <h3 className="font-semibold text-lg">What's Next?</h3>
+                  <p className="text-sm text-muted-foreground">Your agent is live in sandbox mode. You can now customize its behavior, add more knowledge, or integrate it into your site.</p>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {/* error display removed */}
+                  <Button
+                    className="w-full h-11 bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20"
+                    disabled={isLoading || isRedirecting} // Disable during loading OR redirecting
+                    onClick={async () => {
+                      setIsLoading(true);
+                      try {
+                        const { createAgent } = await import("@/lib/actions/agents");
+                        const res = await createAgent({
+                          name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
+                          websiteUrl: url,
+                          role: selectedRole,
+                          settings: {
+                            tone: "helpful",
+                          },
+                        });
 
-                          if (res.success && res.agentId) {
-                            // Success! Set redirecting state immediately
-                            setIsRedirecting(true);
-                            // Include jobId if it exists
-                            const redirectUrl = currentJobId
-                              ? `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`
-                              : `/dashboard/agent/${res.agentId}`;
-                            window.location.href = redirectUrl;
-                          } else {
-                            setError(res.error || "Failed to create agent");
-                            setIsLoading(false);
-                          }
-                        } catch (e) {
-                          console.error(e);
-                          setError("Failed to save agent");
+                        if (res.success && res.agentId) {
+                          // Success! Set redirecting state immediately
+                          setIsRedirecting(true);
+                          // Include jobId if it exists
+                          const redirectUrl = currentJobId
+                            ? `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`
+                            : `/dashboard/agent/${res.agentId}`;
+                          window.location.href = redirectUrl;
+                        } else {
+                          showError(res.error || "Failed to create agent");
                           setIsLoading(false);
                         }
-                      }}
-                    >
-                      {isRedirecting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Redirecting...
-                        </>
-                      ) : isLoading ? (
+                      } catch (e) {
+                        console.error(e);
+                        showError("Failed to save agent");
+                        setIsLoading(false);
+                      }
+                    }}
+                  >
+                    {isRedirecting ? (
+                      <>
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : null}
-                      {!isLoading && !isRedirecting && (
-                        <>Configure Agent <ArrowRight className="w-4 h-4 ml-2" /></>
-                      )}
-                    </Button>
-                    <Button variant="outline" className="w-full h-11" onClick={() => {
-                      setStep("input");
-                      setUrl("");
-                      setAnalysisResult(null);
-                      setProgressIndex(0);
-                    }}>
-                      Create Another Agent
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                        Redirecting...
+                      </>
+                    ) : isLoading ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : null}
+                    {!isLoading && !isRedirecting && (
+                      <>Configure Agent <ArrowRight className="w-4 h-4 ml-2" /></>
+                    )}
+                  </Button>
+                  <Button variant="outline" className="w-full h-11" onClick={() => {
+                    setStep("input");
+                    setUrl("");
+                    setAnalysisResult(null);
+                    setProgressIndex(0);
+                  }}>
+                    Create Another Agent
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
-        )
-      }
+        </div>
+      )}
     </div >
   );
 }
