@@ -17,6 +17,7 @@ interface ChatWidgetProps {
   welcomeMessage?: string;
   isOpen?: boolean;
   showWarning?: boolean;
+  customErrorMessage?: string;
 }
 
 export function ChatWidget({
@@ -28,6 +29,7 @@ export function ChatWidget({
   welcomeMessage,
   isOpen: propIsOpen,
   showWarning = false,
+  customErrorMessage,
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(propIsOpen || false);
   const [input, setInput] = useState("");
@@ -40,7 +42,7 @@ export function ChatWidget({
   }, [propIsOpen]);
 
   // AI SDK v4 useChat - simplified configuration
-  const { messages, isLoading, error, append, reload } = useChat({
+  const { messages, setMessages, isLoading, error, append, reload } = useChat({
     api: "/api/v2/chat",
     body: {
       agentId,
@@ -50,6 +52,8 @@ export function ChatWidget({
       console.error("Chat error:", err);
     },
   });
+
+  const [showPreviewNotice, setShowPreviewNotice] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -61,14 +65,25 @@ export function ChatWidget({
     if (isOpen) {
       scrollToBottom();
     }
-  }, [messages, isOpen]);
+  }, [messages, isOpen, showPreviewNotice]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
 
+    if (customErrorMessage) {
+      setMessages([
+        ...messages,
+        { id: Date.now().toString(), role: "user", content: input },
+      ]);
+      setInput("");
+      setShowPreviewNotice(true);
+      return;
+    }
+
     append({ role: "user", content: input });
     setInput("");
+    setShowPreviewNotice(false);
   };
 
   const bgPrimary = { backgroundColor: primaryColor };
@@ -218,15 +233,22 @@ export function ChatWidget({
             </div>
           )}
 
-          {error && (
-            <div className="flex items-center justify-center gap-2 text-red-500 text-xs mt-2">
-              <span>Something went wrong. Please try again.</span>
-              <button
-                onClick={() => reload()}
-                className="underline hover:text-red-600"
-              >
-                Retry
-              </button>
+          {(error || showPreviewNotice) && (
+            <div className={cn(
+              "flex items-center justify-center text-center px-4 mt-4",
+              customErrorMessage
+                ? "text-white/90 text-sm font-medium"
+                : "text-red-500 text-xs gap-2"
+            )}>
+              <span>{customErrorMessage || "Something went wrong. Please try again."}</span>
+              {!customErrorMessage && (
+                <button
+                  onClick={() => reload()}
+                  className="underline hover:text-red-600"
+                >
+                  Retry
+                </button>
+              )}
             </div>
           )}
 

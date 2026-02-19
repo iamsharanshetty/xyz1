@@ -272,6 +272,7 @@ export function AgentInterface({ agent }: AgentInterfaceProps) {
                         logoUrl={logoUrl}
                         welcomeMessage={welcomeMessage}
                         showWarning={false}
+                        customErrorMessage="This is just for preview. Chat functionality is disabled."
                     // We need to override the 'fixed' positioning to make it static or absolute within this container
                     // Since I can't easily pass classNames without modifying ChatWidget again,
                     // I'll rely on the `transform` on the parent div which changes the containing block for fixed elements in valid CSS.
