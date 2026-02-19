@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { Loader2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { saveOnboardingData } from '@/lib/actions/user';
-import { toast } from 'sonner';
+import { showError } from "@/lib/utils/notifications";
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -253,7 +253,7 @@ export default function OnboardingFlowPage() {
             router.push('/dashboard/create');
         } catch (error) {
             console.error(error);
-            toast.error("Failed to save your preferences. Please try again.");
+            showError("Failed to save your preferences. Please try again.");
             setLoading(false);
         }
     };

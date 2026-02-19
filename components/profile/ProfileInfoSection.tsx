@@ -8,7 +8,7 @@ import { UpdateAvatarModal } from "@/components/profile/UpdateAvatarModal";
 import { ChangePasswordModal } from "@/components/profile/ChangePasswordModal";
 import { Loader2, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 
 
 interface ProfileData {
@@ -72,10 +72,10 @@ export function ProfileInfoSection() {
                 .eq('id', user.id);
 
             if (error) throw error;
-            toast.success("Profile updated successfully");
+            showSuccess("Profile updated successfully");
         } catch (error) {
             console.error(error);
-            toast.error("Failed to update profile");
+            showError("Failed to update profile");
         } finally {
             setSaving(false);
         }

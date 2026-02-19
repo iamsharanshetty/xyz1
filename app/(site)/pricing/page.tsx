@@ -2,6 +2,7 @@ import { Navbar } from "@/components/Navbar"
 import { Pricing } from "@/components/marketing/Pricing"
 import { PricingFAQ } from "@/components/marketing/PricingFAQ"
 import Link from 'next/link'
+import { Footer } from "@/components/Footer"
 
 export default function PricingPage() {
     return (
@@ -38,11 +39,9 @@ export default function PricingPage() {
                 </section>
             </main>
 
-            <footer className="bg-slate-50 dark:bg-slate-950 py-12 border-t border-slate-200 dark:border-slate-800">
-                <div className="container mx-auto px-4 text-center text-slate-500 dark:text-slate-400">
-                    <p>© {new Date().getFullYear()} Alenta AI. All rights reserved.</p>
-                </div>
-            </footer>
-        </div>
+
+
+            <Footer />
+        </div >
     )
 }

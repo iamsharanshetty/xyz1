@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
-import { toast } from 'sonner';
+import { showError, showSuccess } from "@/lib/utils/notifications";
 
 interface AgentKnowledgeBaseProps {
     agent: {
@@ -204,14 +204,14 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         try {
             const result = await uploadFile(formData);
             if (result.success) {
-                toast.success('File uploaded and processed successfully');
+                showSuccess('File uploaded and processed successfully');
                 fetchPages(); // Refresh list
             } else {
-                toast.error(result.error || 'Failed to upload file');
+                showError(result.error || 'Failed to upload file');
             }
         } catch (error) {
             console.error('Upload error:', error);
-            toast.error('An unexpected error occurred during upload');
+            showError('An unexpected error occurred during upload');
         } finally {
             setIsUploading(false);
             // Reset input
@@ -225,13 +225,13 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         try {
             const result = await deleteFile(url, agent.id);
             if (result.success) {
-                toast.success('File deleted');
+                showSuccess('File deleted');
                 fetchPages();
             } else {
-                toast.error(result.error);
+                showError(result.error || "Unknown error");
             }
         } catch (error) {
-            toast.error('Failed to delete file');
+            showError('Failed to delete file');
         }
     };
 

@@ -5,7 +5,7 @@ import { CreditCard, Plus, Trash2, Loader2 } from "lucide-react";
 import { AddPaymentMethodModal } from "@/components/billing/AddPaymentMethodModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { removePaymentMethod } from "@/lib/actions/agents";
-import { toast } from "sonner"; // Or however we handle toasts, but I will stick to console/local state feedback if sonner not available globally
+import { showError, showSuccess } from "@/lib/utils/notifications";
 
 import { cn } from "@/lib/utils";
 
@@ -22,10 +22,10 @@ export function PaymentMethodCard({ isPro, cardLast4, className }: { isPro?: boo
         setIsConfirmOpen(false);
         try {
             await removePaymentMethod();
-            // toast.success("Payment method removed");
+            showSuccess("Payment method removed");
         } catch (error) {
             console.error(error);
-            // toast.error("Failed to remove payment method");
+            showError("Failed to remove payment method");
         } finally {
             setIsRemoving(false);
         }

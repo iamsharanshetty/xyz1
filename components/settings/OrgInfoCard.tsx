@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { updateSettings } from "@/lib/actions/settings";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, Upload } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import Image from "next/image";
 
 import { Organization } from "@/types/organization";
@@ -38,7 +38,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         setSaving(true);
 
         if (!organization?.id) {
-            toast.error("Organization ID missing");
+            showError("Organization ID missing");
             setSaving(false);
             return;
         }
@@ -48,7 +48,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
             const { updateOrganizationName } = await import("@/lib/actions/organization");
             const res = await updateOrganizationName(organization.id, orgName);
             if (!res.success) {
-                toast.error("Failed to update organization name: " + (res.error || "Unknown error"));
+                showError("Failed to update organization name: " + (res.error || "Unknown error"));
                 setSaving(false);
                 return;
             }
@@ -60,7 +60,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
             // @ts-ignore
             const res = await updateOrganizationLogo(organization.id, logoUrl!);
             if (!res.success) {
-                toast.error("Failed to update organization logo: " + (res.error || "Unknown error"));
+                showError("Failed to update organization logo: " + (res.error || "Unknown error"));
             }
         }
 
@@ -76,9 +76,9 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         });
 
         if (res.success) {
-            toast.success("Organization settings updated");
+            showSuccess("Organization settings updated");
         } else {
-            toast.error("Failed to update settings");
+            showError("Failed to update settings");
         }
         setSaving(false);
     };
@@ -92,7 +92,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         if (!file) return;
 
         if (file.size > 2 * 1024 * 1024) {
-            toast.error("File size must be less than 2MB");
+            showError("File size must be less than 2MB");
             return;
         }
 
@@ -113,10 +113,10 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
 
             const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
             setLogoUrl(data.publicUrl);
-            toast.success("Logo uploaded successfully. Don't forget to save!");
+            showSuccess("Logo uploaded successfully. Don't forget to save!");
         } catch (error: any) {
             console.error("Upload error:", error);
-            toast.error("Failed to upload logo: " + error.message);
+            showError("Failed to upload logo: " + error.message);
         } finally {
             setUploading(false);
         }

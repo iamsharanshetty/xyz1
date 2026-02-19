@@ -27,6 +27,8 @@ interface AgentChatPageProps {
     agentName: string
     agentUrl?: string
     backHref: string
+    initialLogoUrl?: string
+    initialPrimaryColor?: string
 }
 
 function getFaviconUrl(siteUrl: string): string {
@@ -38,9 +40,10 @@ function getFaviconUrl(siteUrl: string): string {
     }
 }
 
-export function AgentChatPage({ agentId, agentName, agentUrl, backHref }: AgentChatPageProps) {
+export function AgentChatPage({ agentId, agentName, agentUrl, backHref, initialLogoUrl, initialPrimaryColor }: AgentChatPageProps) {
     const { resolvedTheme } = useTheme()
-    const [color, setColor] = useState("#ffffff")
+    const [color, setColor] = useState(initialPrimaryColor || "#ffffff") // Use passed color or default
+    const [logoUrl, setLogoUrl] = useState(initialLogoUrl || (agentUrl ? getFaviconUrl(agentUrl) : ""))
     const router = useRouter()
     const faviconUrl = agentUrl ? getFaviconUrl(agentUrl) : ""
     const [faviconError, setFaviconError] = useState(false)
@@ -56,8 +59,12 @@ export function AgentChatPage({ agentId, agentName, agentUrl, backHref }: AgentC
     const messagesEndRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
-        setColor(resolvedTheme === "dark" ? "#ffffff" : "#000000")
-    }, [resolvedTheme])
+        // If initialPrimaryColor is set, we might want to use it regardless of theme, 
+        // or adapt it. For now, let's keep the user's color if provided, otherwise default.
+        if (!initialPrimaryColor) {
+            setColor(resolvedTheme === "dark" ? "#ffffff" : "#000000")
+        }
+    }, [resolvedTheme, initialPrimaryColor])
 
     useEffect(() => {
         if (messages.length > 0) {
@@ -109,9 +116,9 @@ export function AgentChatPage({ agentId, agentName, agentUrl, backHref }: AgentC
                 <div className="flex-1 flex items-center justify-center gap-3">
                     {/* Agent logo — white bg so dark favicons are always visible */}
                     <div className="w-9 h-9 rounded-full bg-white flex items-center justify-center overflow-hidden ring-2 ring-primary/30 shadow-md shadow-primary/10 p-1 shrink-0">
-                        {faviconUrl && !faviconError ? (
+                        {logoUrl && !faviconError ? (
                             <img
-                                src={faviconUrl}
+                                src={logoUrl}
                                 alt={agentName}
                                 className="w-full h-full object-contain"
                                 onError={() => setFaviconError(true)}
@@ -169,9 +176,9 @@ export function AgentChatPage({ agentId, agentName, agentUrl, backHref }: AgentC
                                     {/* Hero logo — white card so any favicon colour shows clearly */}
                                     <div className="relative">
                                         <div className="w-24 h-24 rounded-3xl bg-white flex items-center justify-center overflow-hidden shadow-2xl shadow-primary/30 ring-4 ring-white/20 p-3">
-                                            {faviconUrl && !faviconError ? (
+                                            {logoUrl && !faviconError ? (
                                                 <img
-                                                    src={faviconUrl}
+                                                    src={logoUrl}
                                                     alt={agentName}
                                                     className="w-full h-full object-contain"
                                                     onError={() => setFaviconError(true)}
@@ -218,8 +225,8 @@ export function AgentChatPage({ agentId, agentName, agentUrl, backHref }: AgentC
                                     )}>
                                         {m.role === "assistant" && (
                                             <div className="w-7 h-7 rounded-full bg-white ring-2 ring-primary/20 flex items-center justify-center shrink-0 mr-2 mt-1 overflow-hidden shadow-sm p-1">
-                                                {faviconUrl && !faviconError ? (
-                                                    <img src={faviconUrl} alt="" className="w-full h-full object-contain" />
+                                                {logoUrl && !faviconError ? (
+                                                    <img src={logoUrl} alt="" className="w-full h-full object-contain" />
                                                 ) : (
                                                     <Bot className="w-3.5 h-3.5 text-primary" />
                                                 )}

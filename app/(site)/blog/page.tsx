@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Post } from '@/payload-types'
 import { Calendar, ArrowRight } from 'lucide-react'
+import { Footer } from "@/components/Footer"
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,7 @@ export default async function BlogPage() {
                                 <Link
                                     key={post.id}
                                     href={`/blog/${post.slug}`}
-                                    className="group relative bg-card/40 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden hover:border-blue-500/50 transition-all duration-500 hover:shadow-2xl hover:shadow-blue-500/20 flex flex-col h-full hover:-translate-y-1"
+                                    className="group relative bg-card/40 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden hover:border-purple-500/50 transition-all duration-500 hover:shadow-2xl hover:shadow-purple-500/20 flex flex-col h-full hover:-translate-y-1"
                                 >
                                     {/* Featured Image */}
                                     <div className="relative h-56 w-full overflow-hidden bg-secondary/30">
@@ -82,7 +83,7 @@ export default async function BlogPage() {
                                                 className="object-cover transition-transform duration-700 group-hover:scale-110"
                                             />
                                         ) : (
-                                            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/20 via-purple-500/20 to-pink-500/20" />
+                                            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/20 via-blue-500/20 to-pink-500/20" />
                                         )}
                                         <div className="absolute inset-0 bg-gradient-to-t from-card/80 via-card/20 to-transparent opacity-60" />
                                     </div>
@@ -91,7 +92,7 @@ export default async function BlogPage() {
                                     <div className="flex flex-col flex-grow p-6 md:p-7">
                                         {/* Meta */}
                                         <div className="flex items-center gap-3 mb-4">
-                                            <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                                            <span className="px-3 py-1 rounded-full text-xs font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">
                                                 {post.category || 'Article'}
                                             </span>
                                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -107,7 +108,7 @@ export default async function BlogPage() {
                                         </div>
 
                                         {/* Title */}
-                                        <h2 className="text-xl md:text-2xl font-bold mb-3 text-foreground group-hover:text-blue-400 transition-colors line-clamp-2 leading-tight">
+                                        <h2 className="text-xl md:text-2xl font-bold mb-3 text-foreground group-hover:text-purple-400 transition-colors line-clamp-2 leading-tight">
                                             {post.title}
                                         </h2>
 
@@ -119,7 +120,7 @@ export default async function BlogPage() {
                                         )}
 
                                         {/* Read More Link */}
-                                        <div className="flex items-center text-sm font-medium text-blue-400 group-hover:gap-3 gap-2 transition-all">
+                                        <div className="flex items-center text-sm font-medium text-purple-400 group-hover:gap-3 gap-2 transition-all">
                                             <span>Read Article</span>
                                             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                                         </div>
@@ -128,8 +129,10 @@ export default async function BlogPage() {
                             ))}
                         </div>
                     )}
+
                 </main>
+                <Footer />
             </div>
-        </div>
+        </div >
     )
 }

@@ -17,8 +17,10 @@ export default async function AgentPreviewPage({ params }: PageProps) {
     return (
         <AgentChatPage
             agentId={agent.id}
-            agentName={agent.name}
+            agentName={agent.settings?.displayName || agent.name}
             agentUrl={agent.settings?.url}
+            initialLogoUrl={agent.settings?.logoUrl}
+            initialPrimaryColor={agent.settings?.primaryColor}
             backHref={`/dashboard/agent/${agent.id}`}
         />
     );

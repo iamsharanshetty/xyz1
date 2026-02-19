@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import { sendTestEmail } from "@/lib/actions/dev"; // We need to expose this action
 
 export function TestEmail() {
@@ -14,10 +14,10 @@ export function TestEmail() {
         try {
             const res = await sendTestEmail();
             if (res.success) {
-                toast.success("Test email sent! Check your inbox.");
+                showSuccess("Test email sent! Check your inbox.");
                 alert("Test email sent! Check your inbox.");
             } else {
-                toast.error("Failed: " + res.error);
+                showError("Failed: " + res.error);
                 alert("Failed: " + res.error);
             }
         } catch (e: any) {

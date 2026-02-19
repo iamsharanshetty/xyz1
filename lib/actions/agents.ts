@@ -272,7 +272,11 @@ export async function getAgent(agentId: string): Promise<Agent | null> {
       .single<AgentRow>();
 
     if (error) {
-      logger.error("Error fetching agent", { error: error.message, agentId });
+      // PGRST116: JSON object requested, multiple (or no) rows returned
+      if (error.code === 'PGRST116') {
+        return null;
+      }
+      logger.error("Error fetching agent", { error: error.message, code: error.code, details: error.details, agentId });
       return null;
     }
 

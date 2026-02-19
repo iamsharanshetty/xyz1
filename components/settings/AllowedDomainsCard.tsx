@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { updateOrganizationSettings } from "@/lib/actions/settings";
-import { toast } from "sonner";
+import { showError, showSuccess } from "@/lib/utils/notifications";
 import {
     Dialog,
     DialogContent,
@@ -45,11 +45,11 @@ export function AllowedDomainsCard({ initialDomains }: AllowedDomainsCardProps) 
 
         if (res.success) {
             setDomains(updatedDomains);
-            toast.success("Domain added");
+            showSuccess("Domain added");
             setNewDomain("");
             setIsDialogOpen(false);
         } else {
-            toast.error("Failed to add domain");
+            showError("Failed to add domain");
         }
         setSaving(false);
     };
@@ -66,11 +66,11 @@ export function AllowedDomainsCard({ initialDomains }: AllowedDomainsCardProps) 
 
         const res = await updateOrganizationSettings({ settings: { allowed_domains: updatedDomains } });
         if (!res.success) {
-            toast.error("Failed to remove domain");
+            showError("Failed to remove domain");
             // Revert
             setDomains(domains);
         } else {
-            toast.success("Domain removed");
+            showSuccess("Domain removed");
             setConfirmDelete({ isOpen: false, domain: null });
         }
         setSaving(false);

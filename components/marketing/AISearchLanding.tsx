@@ -5,6 +5,7 @@ import { useChat } from "@ai-sdk/react"
 import type { Message } from "ai"
 import ReactMarkdown from "react-markdown"
 import { Navbar } from "@/components/Navbar"
+import { Footer } from "@/components/Footer"
 import { ShiningText } from "@/components/ui/ShiningText"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -492,10 +493,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                             {[...suggestions, ...suggestions, ...suggestions, ...suggestions].map((s, i) => (
                                                 <div
                                                     key={i}
-                                                    className="flex items-center gap-2 px-5 py-2.5 bg-white/60 dark:bg-zinc-900/50 backdrop-blur-sm whitespace-nowrap shadow-sm transition-all border border-slate-200/50 dark:border-zinc-700/50 rounded-full"
+                                                    className="flex items-center gap-2 px-5 py-2.5 bg-white/60 dark:bg-zinc-900/50 backdrop-blur-sm whitespace-nowrap shadow-sm transition-all border border-slate-200/50 dark:border-zinc-700/50 rounded-full cursor-default select-none"
                                                 >
-                                                    <s.icon className="size-4" />
-                                                    <span className="text-sm font-medium">{s.text}</span>
+                                                    <s.icon className="size-4 text-muted-foreground" />
+                                                    <span className="text-sm font-medium text-muted-foreground">{s.text}</span>
                                                 </div>
                                             ))}
                                         </motion.div>
@@ -506,6 +507,12 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                     </div>
                 </div>
             </main >
+
+            {messages.length === 0 && (
+                <div className="relative z-10">
+                    <Footer />
+                </div>
+            )}
         </div >
     )
 }
