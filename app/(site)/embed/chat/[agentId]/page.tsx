@@ -71,9 +71,13 @@ export default async function EmbedChatPage({
   }
 
   // Determine config
-  const primaryColor = (agent?.settings as any)?.primaryColor || "#2563eb";
-  const title = agent?.name || "Alenta AI Assistant";
-  const websiteUrl = (agent?.settings as any)?.url;
+  // Determine config
+  const settings = (agent?.settings as any) || {};
+  const primaryColor = settings.primaryColor || "#2563eb";
+  const title = settings.displayName || agent?.name || "Alenta AI Assistant";
+  const websiteUrl = settings.url;
+  const logoUrl = settings.logoUrl;
+  const welcomeMessage = settings.welcomeMessage;
 
   return (
     <>
@@ -90,6 +94,8 @@ export default async function EmbedChatPage({
           websiteUrl={websiteUrl}
           primaryColor={primaryColor}
           title={title}
+          logoUrl={logoUrl}
+          welcomeMessage={welcomeMessage}
         />
       </div>
     </>

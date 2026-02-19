@@ -448,13 +448,22 @@ export class EmbeddingService {
     const chunks = this.splitIntoChunks(content, 1000);
 
     // Generate embeddings for each chunk
-    const embeddings = await generateEmbeddings(chunks);
+    // ✅ ENHANCEMENT: Prepend metadata to content for better retrieval
+    const augmentedChunks = chunks.map(chunk => {
+      const title = metadata?.title || metadata?.originalName || "";
+      const source = metadata?.sourceType === 'file' ? `File: ${metadata?.originalName || ""}` : `Source: ${metadata?.title || ""}`;
+
+      // Add context header to each chunk
+      return `[${source}] ${title ? `Title: ${title}` : ""}\n\n${chunk}`;
+    });
+
+    const embeddings = await generateEmbeddings(augmentedChunks);
 
     // Prepare records for insertion
     const records = chunks.map((chunk, index) => ({
       website_url: websiteUrl,
       page_url: pageUrl,
-      content: chunk, // ✅ Renamed from content_section
+      content: augmentedChunks[index], // ✅ Store augmented content for better context
       embedding: embeddings[index],
       metadata: {
         ...metadata,

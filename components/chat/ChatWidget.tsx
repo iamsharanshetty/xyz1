@@ -6,14 +6,18 @@ import { Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { ShiningText } from "@/components/ui/ShiningText";
+import Image from "next/image";
 
 interface ChatWidgetProps {
   agentId?: string;
   websiteUrl?: string;
   primaryColor?: string;
   title?: string;
+  logoUrl?: string;
+  welcomeMessage?: string;
   isOpen?: boolean;
   showWarning?: boolean;
+  customErrorMessage?: string;
 }
 
 export function ChatWidget({
@@ -21,8 +25,11 @@ export function ChatWidget({
   websiteUrl,
   primaryColor = "#2563eb",
   title = "Alenta AI",
+  logoUrl,
+  welcomeMessage,
   isOpen: propIsOpen,
   showWarning = false,
+  customErrorMessage,
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(propIsOpen || false);
   const [input, setInput] = useState("");
@@ -35,7 +42,7 @@ export function ChatWidget({
   }, [propIsOpen]);
 
   // AI SDK v4 useChat - simplified configuration
-  const { messages, isLoading, error, append, reload } = useChat({
+  const { messages, setMessages, isLoading, error, append, reload } = useChat({
     api: "/api/v2/chat",
     body: {
       agentId,
@@ -45,6 +52,8 @@ export function ChatWidget({
       console.error("Chat error:", err);
     },
   });
+
+  const [showPreviewNotice, setShowPreviewNotice] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -56,14 +65,25 @@ export function ChatWidget({
     if (isOpen) {
       scrollToBottom();
     }
-  }, [messages, isOpen]);
+  }, [messages, isOpen, showPreviewNotice]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
 
+    if (customErrorMessage) {
+      setMessages([
+        ...messages,
+        { id: Date.now().toString(), role: "user", content: input },
+      ]);
+      setInput("");
+      setShowPreviewNotice(true);
+      return;
+    }
+
     append({ role: "user", content: input });
     setInput("");
+    setShowPreviewNotice(false);
   };
 
   const bgPrimary = { backgroundColor: primaryColor };
@@ -89,9 +109,17 @@ export function ChatWidget({
           className="p-4 flex items-center justify-between text-white shrink-0"
           style={bgPrimary}
         >
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-              <MessageCircle className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center overflow-hidden shrink-0">
+              {logoUrl ? (
+                <img
+                  src={logoUrl}
+                  alt={title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <MessageCircle className="w-5 h-5" />
+              )}
             </div>
             <div>
               <h3 className="font-bold text-sm leading-tight">{title}</h3>
@@ -127,8 +155,8 @@ export function ChatWidget({
             }
           `}</style>
           {messages.length === 0 && (
-            <div className="text-center text-slate-500 mt-10">
-              <p className="mb-2">Hi! How can I help you today?</p>
+            <div className="text-center text-slate-500 mt-10 px-4">
+              <p className="mb-2 font-medium">{welcomeMessage || "Hi! How can I help you today?"}</p>
               <p className="text-xs opacity-70">
                 Ask me anything about {title}.
               </p>
@@ -153,6 +181,17 @@ export function ChatWidget({
                 m.role === "user" ? "justify-end" : "justify-start"
               )}
             >
+              {/* Avatar for Assistant */}
+              {m.role !== "user" && (
+                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex-shrink-0 mr-2 flex items-center justify-center overflow-hidden">
+                  {logoUrl ? (
+                    <img src={logoUrl} alt="AI" className="w-full h-full object-cover" />
+                  ) : (
+                    <MessageCircle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                  )}
+                </div>
+              )}
+
               <div
                 className={cn(
                   "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-sm",
@@ -183,19 +222,33 @@ export function ChatWidget({
 
           {isLoading && (messages.length === 0 || messages[messages.length - 1].role !== 'assistant' || !messages[messages.length - 1].content) && (
             <div className="flex w-full justify-start">
+              <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex-shrink-0 mr-2 flex items-center justify-center overflow-hidden">
+                {logoUrl ? (
+                  <img src={logoUrl} alt="AI" className="w-full h-full object-cover" />
+                ) : (
+                  <MessageCircle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                )}
+              </div>
               <ShiningText text={`${title} is thinking...`} />
             </div>
           )}
 
-          {error && (
-            <div className="flex items-center justify-center gap-2 text-red-500 text-xs mt-2">
-              <span>Something went wrong. Please try again.</span>
-              <button
-                onClick={() => reload()}
-                className="underline hover:text-red-600"
-              >
-                Retry
-              </button>
+          {(error || showPreviewNotice) && (
+            <div className={cn(
+              "flex items-center justify-center text-center px-4 mt-4",
+              customErrorMessage
+                ? "text-white/90 text-sm font-medium"
+                : "text-red-500 text-xs gap-2"
+            )}>
+              <span>{customErrorMessage || "Something went wrong. Please try again."}</span>
+              {!customErrorMessage && (
+                <button
+                  onClick={() => reload()}
+                  className="underline hover:text-red-600"
+                >
+                  Retry
+                </button>
+              )}
             </div>
           )}
 
@@ -203,7 +256,7 @@ export function ChatWidget({
         </div>
 
         {/* Input Area */}
-        <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 h-[84px]">
+        <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 h-[84px] shrink-0">
           <form onSubmit={handleSubmit} className="flex items-center gap-2">
             <input
               className="flex-1 bg-slate-100 dark:bg-slate-800 p-3 rounded-full text-sm outline-none focus:ring-2 focus:ring-blue-500/50 dark:text-white transition-all pl-4"
@@ -211,11 +264,14 @@ export function ChatWidget({
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type a message..."
               disabled={isLoading}
+              style={{
+                boxShadow: input ? `0 0 0 1px ${primaryColor}20` : undefined,
+              }}
             />
             <button
               type="submit"
               disabled={isLoading || !input.trim()}
-              className="p-3 rounded-full text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all transform active:scale-95"
+              className="p-3 rounded-full text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all transform active:scale-95 shrink-0"
               style={bgPrimary}
             >
               <Send className="w-4 h-4 ml-0.5" />
@@ -232,6 +288,14 @@ export function ChatWidget({
       >
         {isOpen ? (
           <X className="w-6 h-6" />
+        ) : logoUrl ? (
+          <div className="w-full h-full rounded-full overflow-hidden p-0.5">
+            <img
+              src={logoUrl || ''}
+              alt="Chat"
+              className="w-full h-full object-cover rounded-full"
+            />
+          </div>
         ) : (
           <MessageCircle className="w-7 h-7" />
         )}

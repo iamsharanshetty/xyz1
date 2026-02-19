@@ -281,6 +281,7 @@ async function handleStreamingChat(
         const relevantContent = await aiService.searchContextPublic(
           context.websiteUrl,
           message,
+          context.agentId,
           settings
         );
 

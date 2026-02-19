@@ -8,6 +8,7 @@ import { AgentRealtimeStats } from "@/components/agents/AgentRealtimeStats";
 import { AgentRecentConversations } from "@/components/agents/AgentRecentConversations";
 import { AgentPageWithProgress } from "@/components/agents/AgentPageWithProgress";
 import { AgentKnowledgeBase } from "@/components/agents/AgentKnowledgeBase";
+import { AgentInterface } from "@/components/agents/AgentInterface";
 import { AgentSettingsTab } from "@/components/agents/AgentSettingsTab";
 import { IntegrationButton } from "@/components/agents/IntegrationButton";
 import { YourAgentTabButton } from "@/components/agents/YourAgentTabButton";
@@ -61,12 +62,13 @@ export default async function AgentDetailsPage({ params }: PageProps) {
 
         {/* Custom tab bar — "Your Agent" navigates away, others are real tabs */}
         <Tabs defaultValue="settings" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3 max-w-[500px]">
+          <TabsList className="grid w-full grid-cols-4 max-w-[650px]">
             {/* "Your Agent" — navigates to the full-screen preview page */}
             <YourAgentTabButton agentId={id} />
 
             <TabsTrigger value="settings">Settings</TabsTrigger>
             <TabsTrigger value="knowledge-base">Knowledge Base</TabsTrigger>
+            <TabsTrigger value="interface">Interface</TabsTrigger>
           </TabsList>
 
           {/* Settings tab (default) */}
@@ -79,6 +81,10 @@ export default async function AgentDetailsPage({ params }: PageProps) {
           {/* Knowledge Base tab */}
           <TabsContent value="knowledge-base" className="space-y-6 focus-visible:outline-none">
             <AgentKnowledgeBase agent={agent} />
+          </TabsContent>
+
+          <TabsContent value="interface" className="space-y-6 focus-visible:outline-none">
+            <AgentInterface agent={agent} />
           </TabsContent>
         </Tabs>
       </div>

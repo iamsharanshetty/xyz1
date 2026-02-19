@@ -437,14 +437,15 @@ function CreateAgentPageContent() {
                       disabled={isLoading}
                       autoFocus
                     />
-                    {error && (
-                      <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center text-sm text-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-1 rounded-full">
-                        <AlertCircle className="h-4 w-4 mr-1.5" />
-                        {error}
-                      </div>
-                    )}
                   </div>
+                  {error && (
+                    <div className="flex items-center mt-2 text-sm text-red-500 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg animate-in slide-in-from-top-1">
+                      <AlertCircle className="h-4 w-4 mr-2 flex-shrink-0" />
+                      {error}
+                    </div>
+                  )}
                 </div>
+
 
                 <div className="space-y-3 text-left">
                   <label className="text-sm font-medium ml-1">Agent Personality</label>
@@ -497,144 +498,147 @@ function CreateAgentPageContent() {
             </CardContent>
           </Card>
         </div>
-      )}
+      )
+      }
 
       {/* Step 2: Generating */}
-      {step === "generating" && (
-        <div className="w-full max-w-lg space-y-8">
-          <Card className="border border-purple-500/20 shadow-2xl shadow-purple-500/10">
-            <CardHeader className="text-center pb-6">
-              <CardTitle className="text-2xl mb-2">
-                Building Your AI Agent
-              </CardTitle>
-              <p className="text-sm text-muted-foreground mt-2">
-                {url}
-              </p>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-              {/* Large Percentage Display */}
-              <div className="text-center">
-                <div className={cn(
-                  "text-6xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent mb-2",
-                  realProgress < 100 && "animate-pulse"
-                )}>
-                  {realProgress}%
-                </div>
-                <p className={cn(
-                  "text-base text-muted-foreground transition-all duration-500",
-                  realProgress < 100 && "animate-pulse opacity-80"
-                )}>
-                  {PROGRESS_STEPS[progressIndex]}
+      {
+        step === "generating" && (
+          <div className="w-full max-w-lg space-y-8">
+            <Card className="border border-purple-500/20 shadow-2xl shadow-purple-500/10">
+              <CardHeader className="text-center pb-6">
+                <CardTitle className="text-2xl mb-2">
+                  Building Your AI Agent
+                </CardTitle>
+                <p className="text-sm text-muted-foreground mt-2">
+                  {url}
                 </p>
-              </div>
+              </CardHeader>
 
-              <div className="space-y-2">
-                <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden shadow-inner">
-                  <div
-                    className="h-full bg-gradient-to-r from-blue-600 to-violet-600 transition-all duration-700 ease-out relative group"
-                    style={{ width: `${realProgress}%` }}
-                  >
-                    {realProgress > 0 && realProgress < 100 && (
-                      <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-r from-transparent to-white/30 animate-shimmer" />
-                    )}
-                  </div>
-                </div>
-
-                {/* ✅ Live Counters */}
-                <div className="flex justify-between text-xs text-muted-foreground px-1">
-                  <span>
-                    {pagesScraped > 0 ? `Scraped: ${pagesScraped} pages` : 'Initializing scraper...'}
-                  </span>
-                  <span>
-                    {pagesProcessed > 0 ? `Processed: ${pagesProcessed} pages` : 'Waiting for content...'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Step List */}
-              <div className="space-y-3 pt-2">
-                {PROGRESS_STEPS.map((text, index) => (
-                  <div key={index} className={cn("flex items-center gap-4 text-sm transition-all duration-500",
-                    index === progressIndex ? "opacity-100 translate-x-1" :
-                      index < progressIndex ? "opacity-100" : "opacity-30"
+              <CardContent className="space-y-6">
+                {/* Large Percentage Display */}
+                <div className="text-center">
+                  <div className={cn(
+                    "text-6xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent mb-2",
+                    realProgress < 100 && "animate-pulse"
                   )}>
-                    <div className="relative">
-                      {index === progressIndex && realProgress < 100 && (
-                        <>
-                          <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
-                          <div className="absolute inset-0 rounded-full bg-blue-500/10 animate-pulse scale-150" />
-                        </>
+                    {realProgress}%
+                  </div>
+                  <p className={cn(
+                    "text-base text-muted-foreground transition-all duration-500",
+                    realProgress < 100 && "animate-pulse opacity-80"
+                  )}>
+                    {PROGRESS_STEPS[progressIndex]}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden shadow-inner">
+                    <div
+                      className="h-full bg-gradient-to-r from-blue-600 to-violet-600 transition-all duration-700 ease-out relative group"
+                      style={{ width: `${realProgress}%` }}
+                    >
+                      {realProgress > 0 && realProgress < 100 && (
+                        <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-r from-transparent to-white/30 animate-shimmer" />
                       )}
-                      <div className={cn("relative w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold border-2 transition-colors duration-500",
-                        index < progressIndex ? "bg-green-500 border-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]" :
-                          index === progressIndex ? "bg-blue-600 border-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]" : "border-border text-muted-foreground"
-                      )}>
-                        {index < progressIndex ? <Check className="w-3.5 h-3.5" /> : index + 1}
-                      </div>
                     </div>
-                    <span className={cn("font-medium transition-colors duration-500",
-                      index === progressIndex ? "text-foreground" :
-                        index < progressIndex ? "text-muted-foreground/80" : "text-muted-foreground"
-                    )}>
-                      {text}
+                  </div>
+
+                  {/* ✅ Live Counters */}
+                  <div className="flex justify-between text-xs text-muted-foreground px-1">
+                    <span>
+                      {pagesScraped > 0 ? `Scraped: ${pagesScraped} pages` : 'Initializing scraper...'}
+                    </span>
+                    <span>
+                      {pagesProcessed > 0 ? `Processed: ${pagesProcessed} pages` : 'Waiting for content...'}
                     </span>
                   </div>
-                ))}
-              </div>
-            </CardContent>
+                </div>
 
-            {/* ✅ NEW: Proceed Anyway Button - Show if 3-4 pages scraped/processed or >3% progress */}
-            {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1) || realProgress >= 3) && (
-              <Button
-                onClick={async () => {
-                  // Logic to proceed with partial data
-                  setIsSkipping(true); // Start loading animation
-                  try {
-                    // 1. Create the agent with what we have
-                    const { createAgent } = await import("@/lib/actions/agents");
-                    const res = await createAgent({
-                      name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
-                      websiteUrl: url,
-                      role: selectedRole,
-                      settings: { tone: "helpful" },
-                    });
+                {/* Step List */}
+                <div className="space-y-3 pt-2">
+                  {PROGRESS_STEPS.map((text, index) => (
+                    <div key={index} className={cn("flex items-center gap-4 text-sm transition-all duration-500",
+                      index === progressIndex ? "opacity-100 translate-x-1" :
+                        index < progressIndex ? "opacity-100" : "opacity-30"
+                    )}>
+                      <div className="relative">
+                        {index === progressIndex && realProgress < 100 && (
+                          <>
+                            <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
+                            <div className="absolute inset-0 rounded-full bg-blue-500/10 animate-pulse scale-150" />
+                          </>
+                        )}
+                        <div className={cn("relative w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold border-2 transition-colors duration-500",
+                          index < progressIndex ? "bg-green-500 border-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]" :
+                            index === progressIndex ? "bg-blue-600 border-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]" : "border-border text-muted-foreground"
+                        )}>
+                          {index < progressIndex ? <Check className="w-3.5 h-3.5" /> : index + 1}
+                        </div>
+                      </div>
+                      <span className={cn("font-medium transition-colors duration-500",
+                        index === progressIndex ? "text-foreground" :
+                          index < progressIndex ? "text-muted-foreground/80" : "text-muted-foreground"
+                      )}>
+                        {text}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
 
-                    if (res.success && res.agentId) {
-                      // 2. Redirect to dashboard with jobId to show progress there
-                      window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
-                    } else {
-                      setError(res.error || "Failed to create agent");
+              {/* ✅ NEW: Proceed Anyway Button - Show if 3-4 pages scraped/processed or >3% progress */}
+              {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1) || realProgress >= 3) && (
+                <Button
+                  onClick={async () => {
+                    // Logic to proceed with partial data
+                    setIsSkipping(true); // Start loading animation
+                    try {
+                      // 1. Create the agent with what we have
+                      const { createAgent } = await import("@/lib/actions/agents");
+                      const res = await createAgent({
+                        name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
+                        websiteUrl: url,
+                        role: selectedRole,
+                        settings: { tone: "helpful" },
+                      });
+
+                      if (res.success && res.agentId) {
+                        // 2. Redirect to dashboard with jobId to show progress there
+                        window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
+                      } else {
+                        setError(res.error || "Failed to create agent");
+                        setIsSkipping(false); // Stop loading on error
+                      }
+                    } catch (e) {
+                      console.error("Failed to proceed:", e);
                       setIsSkipping(false); // Stop loading on error
                     }
-                  } catch (e) {
-                    console.error("Failed to proceed:", e);
-                    setIsSkipping(false); // Stop loading on error
-                  }
-                }}
-                className="w-full bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md"
-                variant="outline"
-                disabled={isSkipping}
-              >
-                {isSkipping ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Configuring Agent...
-                  </>
-                ) : (
-                  <>
-                    Config is ready? Skip Waiting <ArrowRight className="w-4 h-4 ml-2" />
-                  </>
-                )}
-              </Button>
-            )}
+                  }}
+                  className="w-full bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md"
+                  variant="outline"
+                  disabled={isSkipping}
+                >
+                  {isSkipping ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Configuring Agent...
+                    </>
+                  ) : (
+                    <>
+                      Config is ready? Skip Waiting <ArrowRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
+                </Button>
+              )}
 
-            <Button variant="ghost" className="w-full text-muted-foreground hover:text-red-500" onClick={handleCancelJob}>
-              Cancel Process
-            </Button>
-          </Card>
-        </div>
-      )}
+              <Button variant="ghost" className="w-full text-muted-foreground hover:text-red-500" onClick={handleCancelJob}>
+                Cancel Process
+              </Button>
+            </Card>
+          </div>
+        )
+      }
 
       {/* Step 3: Settings/Success */}
       {
@@ -761,8 +765,9 @@ function CreateAgentPageContent() {
               </Card>
             </div>
           </div>
-        )}
-    </div>
+        )
+      }
+    </div >
   );
 }
 

@@ -45,7 +45,7 @@
     "nodemailer": "^7.0.11",
     "openai": "^4.73.0",
     "payload": "^3.74.0",
-    "pdf-parse": "^1.1.1",
+    "pdf-parse": "1.1.1",
     "pg": "^8.18.0",
     "postgres": "^3.4.8",
     "puppeteer": "^23.8.0",
