@@ -124,7 +124,7 @@ export function ChatWidget({
 
         {/* Messages Area */}
         <div className="flex-1 overflow-y-auto p-4 bg-slate-50 dark:bg-slate-950/50 space-y-4 scroll-smooth custom-scrollbar">
-          <style jsx>{`
+          <style>{`
             .custom-scrollbar::-webkit-scrollbar {
               width: 5px;
             }

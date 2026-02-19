@@ -18,20 +18,33 @@ export async function getAgentKnowledgeBase(agentId: string) {
 
     const sourceUrl = (agent.settings as any)?.url;
 
-    if (!sourceUrl) {
-        return { success: true, data: [] };
-    }
-
     // 2. Fetch distinct pages for Website URL
     let webEmbeddings: any[] = [];
+
     if (sourceUrl) {
+        // Normalize the URL — ensure consistent trailing slash (matches how the scraper stores it)
+        let normalizedUrl = sourceUrl;
+        let urlWithoutSlash = sourceUrl;
+        let urlWithSlash = sourceUrl;
+        try {
+            normalizedUrl = new URL(sourceUrl).href; // e.g. "https://example.com/"
+            urlWithSlash = normalizedUrl;
+            urlWithoutSlash = normalizedUrl.endsWith('/') ? normalizedUrl.slice(0, -1) : normalizedUrl;
+        } catch {
+            // If URL is malformed, use as-is
+        }
+
+        // Fetch distinct pages scraped for this URL
+        // Query with both variants (with and without trailing slash) to handle any stored mismatches
         const { data, error } = await supabase
             .from('website_embeddings')
             .select('page_url, created_at, metadata')
-            .eq('website_url', sourceUrl)
+            .in('website_url', [urlWithSlash, urlWithoutSlash])
             .order('created_at', { ascending: false });
 
-        if (!error && data) {
+        if (error) {
+            console.error("Error fetching embeddings:", error);
+        } else if (data) {
             webEmbeddings = data;
         }
     }
@@ -72,19 +85,15 @@ export async function getAgentKnowledgeBase(agentId: string) {
         }
 
         if (!uniquePages.has(item.page_url)) {
-            const metadata = item.metadata as any;
             uniquePages.set(item.page_url, {
                 url: item.page_url,
+                title: item.metadata?.title || 'Untitled',
                 scrapedAt: item.created_at,
-                title: metadata?.title || 'No title',
-                sourceType: metadata?.sourceType || 'web',
-                originalName: metadata?.originalName
+                sourceType: (item.metadata as any)?.sourceType || 'web',
+                originalName: (item.metadata as any)?.originalName
             });
         }
     });
 
-    return {
-        success: true,
-        data: Array.from(uniquePages.values())
-    };
+    return { success: true, data: Array.from(uniquePages.values()) };
 }

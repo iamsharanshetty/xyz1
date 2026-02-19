@@ -111,23 +111,30 @@ export async function getUserOrganizations(user?: any) {
         return [];
     }
 
-    // 3. Get agent counts for these organizations
-    // We do this in a separate query to avoid PGRST200 relationship errors
-    const { data: agentCounts, error: countError } = await supabase
-        .from("agents")
-        .select("organization_id")
-        .in("organization_id", limitedOrgIds);
+    // 3. Get agent counts for these organizations (optimized with COUNT)
+    // Instead of fetching all agents, we'll use count queries per org
+    const agentCountMap = new Map<string, number>();
 
-    if (countError) {
-        console.error("[getUserOrganizations] Agent count error:", countError);
-    }
+    // Fetch counts in parallel for all orgs
+    await Promise.all(
+        limitedOrgIds.map(async (orgId) => {
+            const { count, error: countError } = await supabase
+                .from("agents")
+                .select("*", { count: "exact", head: true })
+                .eq("organization_id", orgId);
+
+            if (!countError && count !== null) {
+                agentCountMap.set(orgId, count);
+            }
+        })
+    );
 
     console.log(`[getUserOrganizations] Successfully fetched ${organizations?.length || 0} organizations.`);
 
     // Map back with roles and calculated agent counts
     const results = (organizations || []).map((org: any) => {
         const membership = memberships.find(m => m.organization_id === org.id);
-        const count = (agentCounts || []).filter(a => a.organization_id === org.id).length;
+        const count = agentCountMap.get(org.id) || 0;
 
         return {
             ...org,

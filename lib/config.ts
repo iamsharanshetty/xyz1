@@ -85,7 +85,7 @@ export const config = {
 
   scraping: {
     httpTimeout: 20000,
-    browserTimeout: 45000,
+    browserTimeout: 20000,
     pageWaitTime: 5000,
     retryAttempts: 3,
   },

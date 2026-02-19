@@ -36,6 +36,7 @@ export function ScrapingProgressLoader({
 
     // Auto-increment visual step for animation
     useEffect(() => {
+        if (isComplete) return;
         const steps = [
             "Scraping website content...",
             "Parsing HTML structure...",
@@ -46,9 +47,22 @@ export function ScrapingProgressLoader({
 
         const interval = setInterval(() => {
             setVisualStepIndex((prev) => (prev + 1) % steps.length);
-        }, 700); // Fast cycling every 700ms
+        }, 700);
 
         return () => clearInterval(interval);
+    }, [isComplete]);
+
+    // Safety timeout: if still pending at 0% after 15s, the job record is gone — auto-dismiss
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (!progress || (progress.status === 'pending' && progress.percentage === 0)) {
+                console.warn("[ScrapingProgressLoader] Job appears stale or missing, auto-dismissing banner");
+                onComplete?.();
+            }
+        }, 15000);
+
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {

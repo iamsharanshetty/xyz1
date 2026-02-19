@@ -132,10 +132,10 @@ export async function getAgents(userId?: string, orgId?: string): Promise<Agent[
 
     if (!resolvedOrgId) return [];
 
-    // 2. Fetch Agents for this Org
+    // 2. Fetch Agents for this Org (optimized SELECT)
     const { data, error } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, user_id, name, role, status, settings, created_at, organization_id")
       .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
@@ -180,10 +180,10 @@ export async function getAgentsWithStats(userId?: string, orgId?: string): Promi
 
     if (!resolvedOrgId) return [];
 
-    // 1. Fetch Agents
+    // 1. Fetch Agents (optimized SELECT)
     const { data: agentsData, error: agentsError } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, user_id, name, role, status, settings, created_at")
       .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();
@@ -304,6 +304,7 @@ export async function getAgentStats(userId?: string, orgId?: string) {
 
     if (!resolvedOrgId) return { total: 0, active: 0, inactive: 0, training: 0, messages: 0, successRate: 98.2, successTrend: 2.1 };
 
+    // Optimized: Only fetch id and status (already optimal)
     const { data: agents, error } = await supabase
       .from("agents")
       .select("id, status")
@@ -581,6 +582,80 @@ export async function updateAgentSettings(
       success: false,
       error:
         error instanceof Error ? error.message : "Failed to update settings",
+    };
+  }
+}
+
+/**
+ * Update agent name, role, and settings together
+ */
+export async function updateAgent(
+  agentId: string,
+  data: {
+    name?: string;
+    role?: "sales" | "support" | "training" | "custom";
+    settings?: Partial<AgentSettings>;
+  }
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return { success: false, error: "Authentication required" };
+    }
+
+    // Get existing agent settings
+    const { data: existingAgent, error: fetchError } = await supabase
+      .from("agents")
+      .select("settings, name, role")
+      .eq("id", agentId)
+      .single<Pick<AgentRow, "settings" | "name" | "role">>();
+
+    if (fetchError || !existingAgent) {
+      return { success: false, error: "Agent not found" };
+    }
+
+    const currentSettings = parseAgentSettings(existingAgent.settings);
+    const updatedSettings: AgentSettings = {
+      ...currentSettings,
+      ...(data.settings || {}),
+      // Keep name in settings in sync
+      ...(data.name ? { name: data.name } : {}),
+      ...(data.role ? { role: data.role } : {}),
+    };
+
+    const updateData: AgentUpdate = {
+      ...(data.name ? { name: data.name } : {}),
+      ...(data.role ? { role: data.role } : {}),
+      settings: updatedSettings as unknown as Json,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error } = await supabase
+      .from("agents")
+      .update(updateData)
+      .eq("id", agentId);
+
+    if (error) {
+      logger.error("Error updating agent", { error: error.message, agentId });
+      return { success: false, error: error.message };
+    }
+
+    logger.info("Agent updated", { agentId });
+    revalidatePath("/dashboard");
+    revalidatePath(`/dashboard/agent/${agentId}`);
+
+    return { success: true };
+  } catch (error) {
+    logger.error("Exception in updateAgent", { error });
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to update agent",
     };
   }
 }

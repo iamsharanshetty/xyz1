@@ -2,20 +2,68 @@
 import { getProfile } from "@/lib/actions/agents";
 import RealtimeSettings from "@/components/settings/RealtimeSettings";
 import { DeleteOrgCard } from "@/components/settings/DeleteOrgCard";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Card } from "@/components/ui/Card";
 
 export const dynamic = 'force-dynamic';
 
-export default async function SettingsPage() {
-    const profile = await getProfile();
-    const { getOrganizationDetails, getUserOrganizations } = await import("@/lib/actions/organization");
-    const orgDetails = await getOrganizationDetails();
+// Wrapper component to unwrap promise
+async function SettingsContent({
+    profilePromise,
+    orgDetailsPromise,
+    userOrgsPromise
+}: {
+    profilePromise: Promise<any>;
+    orgDetailsPromise: Promise<any>;
+    userOrgsPromise: Promise<any[]>;
+}) {
+    const [profile, orgDetails, allUserOrgs] = await Promise.all([
+        profilePromise,
+        orgDetailsPromise,
+        userOrgsPromise
+    ]);
+
     const organization = 'error' in orgDetails ? null : orgDetails.organization;
     const userRole = 'error' in orgDetails ? null : orgDetails.userRole;
-
-    // Fetch all user organizations to allow deleting others
-    const allUserOrgs = await getUserOrganizations();
-    // Filter to only those where user is owner
     const ownedOrgs = allUserOrgs.filter(org => org.role === 'owner');
+
+    return (
+        <>
+            <RealtimeSettings initialProfile={profile} initialOrganization={organization} userRole={userRole} />
+            <div className="pt-8 border-t border-border">
+                <DeleteOrgCard ownedOrganizations={ownedOrgs} />
+            </div>
+        </>
+    );
+}
+
+function SettingsSkeleton() {
+    return (
+        <div className="space-y-6">
+            <Card className="p-6">
+                <Skeleton className="h-6 w-40 mb-4" />
+                <div className="space-y-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            </Card>
+            <Card className="p-6">
+                <Skeleton className="h-6 w-40 mb-4" />
+                <Skeleton className="h-20 w-full" />
+            </Card>
+        </div>
+    );
+}
+
+export default async function SettingsPage() {
+    const { getOrganizationDetails, getUserOrganizations } = await import("@/lib/actions/organization");
+
+    // Start all fetches in parallel WITHOUT awaiting
+    const profilePromise = getProfile();
+    const orgDetailsPromise = getOrganizationDetails();
+    const userOrgsPromise = getUserOrganizations();
 
     return (
         <div className="space-y-8 pt-2 pb-10 max-w-5xl animate-in fade-in duration-500">
@@ -24,11 +72,13 @@ export default async function SettingsPage() {
                 <p className="text-muted-foreground mt-1">Manage global settings for your organization and agents.</p>
             </div>
 
-            <RealtimeSettings initialProfile={profile} initialOrganization={organization} userRole={userRole} />
-
-            <div className="pt-8 border-t border-border">
-                <DeleteOrgCard ownedOrganizations={ownedOrgs} />
-            </div>
+            <Suspense fallback={<SettingsSkeleton />}>
+                <SettingsContent
+                    profilePromise={profilePromise}
+                    orgDetailsPromise={orgDetailsPromise}
+                    userOrgsPromise={userOrgsPromise}
+                />
+            </Suspense>
         </div>
     );
 }

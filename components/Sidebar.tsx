@@ -6,15 +6,11 @@ import Image from "next/image"
 import { usePathname } from "next/navigation"
 import {
     LayoutDashboard,
-    MessageSquare,
     BarChart2,
     Bot,
     Users,
     CreditCard,
     Building,
-    Headphones,
-    Zap,
-    LifeBuoy,
     Plus,
 } from "lucide-react"
 
@@ -23,6 +19,25 @@ import { CreateOrgModal } from "./team/CreateOrgModal"
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
     onLinkClick?: () => void
+}
+
+function NavLink({ item, pathname, onLinkClick }: { item: any, pathname: string, onLinkClick?: () => void }) {
+    const isActive = pathname === item.href
+    return (
+        <Link
+            href={item.href}
+            onClick={onLinkClick}
+            className={cn(
+                "group flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-200",
+                isActive
+                    ? "bg-primary text-white shadow-lg shadow-primary/20"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+            )}
+        >
+            <item.icon className={cn("h-4 w-4 transition-colors", isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground")} />
+            {item.name}
+        </Link>
+    )
 }
 
 export function Sidebar({ className, onLinkClick }: SidebarProps) {
@@ -41,25 +56,6 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
         { name: "Billing & Plans", href: "/dashboard/billing", icon: CreditCard },
         { name: "Settings", href: "/dashboard/settings", icon: Building },
     ]
-
-    const NavLink = ({ item }: { item: any }) => {
-        const isActive = pathname === item.href
-        return (
-            <Link
-                href={item.href}
-                onClick={onLinkClick}
-                className={cn(
-                    "group flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-200",
-                    isActive
-                        ? "bg-primary text-white shadow-lg shadow-primary/20"
-                        : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                )}
-            >
-                <item.icon className={cn("h-4 w-4 transition-colors", isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground")} />
-                {item.name}
-            </Link>
-        )
-    }
 
     return (
         <div className={cn("flex flex-col h-full bg-card border-r border-border/50", className)}>
@@ -95,7 +91,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                     <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Platform</h3>
                     <div className="space-y-1">
                         {navItems.map((item) => (
-                            <NavLink key={item.href} item={item} />
+                            <NavLink key={item.href} item={item} pathname={pathname} onLinkClick={onLinkClick} />
                         ))}
                     </div>
                 </div>
@@ -104,7 +100,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                 <div className="space-y-1">
                     {settingsItems.map((item) => (
                         <div key={item.href} className="relative group">
-                            <NavLink item={item} />
+                            <NavLink item={item} pathname={pathname} onLinkClick={onLinkClick} />
                             {item.name === "Team Members" && (
                                 <button
                                     onClick={(e) => {
@@ -129,4 +125,3 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
         </div>
     )
 }
-

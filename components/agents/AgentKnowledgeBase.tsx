@@ -43,9 +43,12 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
     const [kbUrl, setKbUrl] = useState(agent.settings?.url || '');
     const [isIngesting, setIsIngesting] = useState(false);
     const [ingestStatus, setIngestStatus] = useState<{ type: 'success' | 'error' | 'info', message: string, jobId?: string } | null>(null);
+
+    // Unified state for all items
     const [knowledgeItems, setKnowledgeItems] = useState<ScrapedPage[]>([]);
-    const [isLoadingItems, setIsLoadingItems] = useState(false);
+    const [isLoadingItems, setIsLoadingItems] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
+    const [isLive, setIsLive] = useState(false);
 
     // Fetch pages on mount
     const fetchPages = useCallback(async () => {
@@ -66,6 +69,19 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         const supabase = createClient();
         const channelName = `kb_updates_${agent.id}`;
 
+        // Use the saved agent URL (from DB), not the input state
+        const rawUrl = agent.settings?.url;
+
+        // Only valid check if we have a URL to track
+        let trackingUrl: string | undefined;
+        if (rawUrl) {
+            try {
+                trackingUrl = new URL(rawUrl).href;
+            } catch {
+                // Invalid URL
+            }
+        }
+
         const channel = supabase
             .channel(channelName)
             .on(
@@ -74,25 +90,48 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'website_embeddings',
-                    // We can't easily filter by multiple source URLs here without knowing them all
-                    // So we subscribe to all inserts and filter by agentId if possible, 
-                    // but the table might not have agentId as a top level column depending on schema.
-                    // Assuming we rely on the URL filter primarily for the website part.
-                    // For files, we might need a different strategy or just refresh on interactions.
-                    // For now, let's keep the URL filter for the website part if a URL exists.
-                    filter: agent.settings?.url ? `website_url=eq.${agent.settings.url}` : undefined
+                    // Filter by agent URL if available, otherwise catch all inserts (less efficient but works for now)
+                    filter: rawUrl ? `website_url=eq.${rawUrl}` : undefined
                 },
                 (payload) => {
-                    // Refresh list on any relevant change
-                    fetchPages();
+                    const newRecord = payload.new as any;
+                    const url = newRecord.page_url;
+
+                    const ignoredExtensions = [
+                        '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.ico',
+                        '.woff', '.woff2', '.ttf', '.eot', '.json', '.xml', '.map'
+                    ];
+
+                    if (url && (url.includes('/_next/static/') ||
+                        url.includes('/static/') ||
+                        ignoredExtensions.some(ext => url.toLowerCase().endsWith(ext)))) {
+                        return;
+                    }
+
+                    // Update knowledge items with new page
+                    setKnowledgeItems(prev => {
+                        // Avoid duplicates
+                        if (prev.some(p => p.url === newRecord.page_url)) return prev;
+
+                        const newPage: ScrapedPage = {
+                            url: newRecord.page_url,
+                            title: newRecord.metadata?.title || 'Untitled Page',
+                            scrapedAt: newRecord.created_at,
+                            sourceType: 'web' // Realtime updates are typically web scrapes
+                        };
+                        return [newPage, ...prev];
+                    });
                 }
             )
-            .subscribe();
+            .subscribe((status) => {
+                setIsLive(status === 'SUBSCRIBED');
+            });
 
         return () => {
             supabase.removeChannel(channel);
+            setIsLive(false);
         };
-    }, [agent.id, agent.settings?.url, fetchPages]);
+    }, [agent.id, agent.settings?.url]);
 
     const handleIngest = async () => {
         if (!kbUrl) return;
@@ -268,6 +307,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                         items={webPages}
                         isLoading={isLoadingItems}
                         onRefresh={fetchPages}
+                        isLive={isLive}
                     />
                 </TabsContent>
 
@@ -327,7 +367,8 @@ function ScrapedPagesCard({
     isLoading,
     onRefresh,
     onDelete,
-    isDocuments = false
+    isDocuments = false,
+    isLive = false
 }: {
     title: string,
     description: string,
@@ -335,13 +376,41 @@ function ScrapedPagesCard({
     isLoading: boolean,
     onRefresh: () => void,
     onDelete?: (url: string) => void,
-    isDocuments?: boolean
+    isDocuments?: boolean,
+    isLive?: boolean
 }) {
+    // Skeleton rows for loading state
+    const SkeletonRows = () => (
+        <>
+            {Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i} className="border-white/5">
+                    <TableCell>
+                        <div className="h-4 bg-muted/40 rounded animate-pulse w-32" />
+                    </TableCell>
+                    <TableCell>
+                        <div className="h-4 bg-muted/40 rounded animate-pulse w-64" />
+                    </TableCell>
+                    <TableCell className="text-right">
+                        <div className="h-4 bg-muted/40 rounded animate-pulse w-24 ml-auto" />
+                    </TableCell>
+                </TableRow>
+            ))}
+        </>
+    );
+
     return (
         <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
             <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                    <CardTitle>{title}</CardTitle>
+                    <div className="flex items-center gap-2">
+                        <CardTitle>{title}</CardTitle>
+                        {isLive && !isDocuments && (
+                            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full border border-emerald-400/20">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
+                                Live
+                            </span>
+                        )}
+                    </div>
                     <CardDescription>{description}</CardDescription>
                 </div>
                 <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
@@ -350,7 +419,24 @@ function ScrapedPagesCard({
                 </Button>
             </CardHeader>
             <CardContent>
-                {items.length === 0 ? (
+                {isLoading ? (
+                    // Show skeleton while loading — never show "no pages" during load
+                    <div className="rounded-xl border border-border/40 overflow-hidden bg-background/30 backdrop-blur-sm">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="border-white/5 hover:bg-transparent">
+                                    <TableHead className="text-muted-foreground/70">Name</TableHead>
+                                    {!isDocuments && <TableHead className="text-muted-foreground/70">URL</TableHead>}
+                                    <TableHead className="text-right text-muted-foreground/70">{isDocuments ? 'Processed At' : 'Scraped At'}</TableHead>
+                                    {isDocuments && <TableHead className="w-[50px]"></TableHead>}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                <SkeletonRows />
+                            </TableBody>
+                        </Table>
+                    </div>
+                ) : items.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border/40 rounded-2xl bg-muted/5-backdrop-blur-sm">
                         {isDocuments ? (
                             <FileIcon className="w-12 h-12 mx-auto mb-4 opacity-20 text-blue-500" />
@@ -370,7 +456,7 @@ function ScrapedPagesCard({
                                     <TableRow className="border-white/5 hover:bg-transparent">
                                         <TableHead className="text-muted-foreground/70">Name</TableHead>
                                         {!isDocuments && <TableHead className="text-muted-foreground/70">URL</TableHead>}
-                                        <TableHead className="text-right text-muted-foreground/70">Date</TableHead>
+                                        <TableHead className="text-right text-muted-foreground/70">{isDocuments ? 'Processed At' : 'Scraped At'}</TableHead>
                                         {isDocuments && <TableHead className="w-[50px]"></TableHead>}
                                     </TableRow>
                                 </TableHeader>
@@ -392,7 +478,7 @@ function ScrapedPagesCard({
                                                 </TableCell>
                                             )}
                                             <TableCell className="text-right text-muted-foreground/60 text-xs">
-                                                {new Date(item.scrapedAt).toLocaleDateString()}
+                                                {new Date(item.scrapedAt).toLocaleDateString()} {new Date(item.scrapedAt).toLocaleTimeString()}
                                             </TableCell>
                                             {isDocuments && onDelete && (
                                                 <TableCell>
@@ -409,8 +495,14 @@ function ScrapedPagesCard({
                     </div>
                 )}
             </CardContent>
-            <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4">
-                Total Items: {items.length}
+            <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4 flex items-center justify-between">
+                <span>Total Items: <span className="font-semibold text-foreground">{isLoading ? '...' : items.length}</span></span>
+                {isLoading && (
+                    <span className="flex items-center gap-1.5 text-muted-foreground">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Fetching...
+                    </span>
+                )}
             </CardFooter>
         </Card>
     );
