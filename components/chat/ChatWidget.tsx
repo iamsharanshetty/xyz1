@@ -237,7 +237,7 @@ export function ChatWidget({
             <div className={cn(
               "flex items-center justify-center text-center px-4 mt-4",
               customErrorMessage
-                ? "text-white/90 text-sm font-medium"
+                ? "text-slate-500 dark:text-slate-400 text-sm font-medium"
                 : "text-red-500 text-xs gap-2"
             )}>
               <span>{customErrorMessage || "Something went wrong. Please try again."}</span>
