@@ -236,10 +236,10 @@ export function AgentChatPage({ agentId, agentName, agentUrl, backHref, initialL
                                             "max-w-[85%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed break-words",
                                             m.role === "user"
                                                 ? "bg-primary text-primary-foreground rounded-br-sm"
-                                                : "bg-white/5 dark:bg-zinc-800/50 text-foreground rounded-bl-sm border border-border/30"
+                                                : "bg-white/10 dark:bg-zinc-800/80 text-slate-200 dark:text-slate-100 rounded-bl-sm border border-border/30"
                                         )}>
                                             {m.role === "assistant" ? (
-                                                <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed">
+                                                <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed text-slate-200 dark:text-slate-100 prose-p:text-slate-200 dark:prose-p:text-slate-100 prose-strong:text-white prose-li:text-slate-200">
                                                     <ReactMarkdown>{m.content}</ReactMarkdown>
                                                 </div>
                                             ) : (
@@ -274,7 +274,7 @@ export function AgentChatPage({ agentId, agentName, agentUrl, backHref, initialL
                                 className="p-1.5 border-white/10 bg-white/5 backdrop-blur-2xl rounded-2xl shadow-2xl ring-1 ring-indigo-500/10 transition-all hover:bg-white/8 hover:border-indigo-400/20"
                             >
                                 <div className="relative flex-1 flex items-center">
-                                    <PromptInputTextarea className="text-sm py-0.5 px-2 z-10 bg-transparent" />
+                                    <PromptInputTextarea className="text-sm py-0.5 px-2 z-10 bg-transparent text-white placeholder-slate-400" />
                                     {!input && (
                                         <div className="absolute left-2 pointer-events-none text-slate-400 dark:text-zinc-500 text-sm">
                                             <TextLoop interval={3}>
