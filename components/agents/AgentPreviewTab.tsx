@@ -14,6 +14,8 @@ interface AgentPreviewTabProps {
         settings: {
             url?: string;
             persona?: string;
+            logoUrl?: string;
+            primaryColor?: string;
         };
     };
 }
@@ -31,7 +33,9 @@ const PRIMARY_COLOR = "#8C36D1";
 
 export function AgentPreviewTab({ agent }: AgentPreviewTabProps) {
     const siteUrl = agent.settings?.url || "";
-    const faviconUrl = siteUrl ? getFaviconUrl(siteUrl) : "";
+    // Prioritize explicitly saved logo, fallback to extracted favicon, or nothing
+    const faviconUrl = agent.settings?.logoUrl || (siteUrl ? getFaviconUrl(siteUrl) : "");
+    const primaryColor = agent.settings?.primaryColor || PRIMARY_COLOR;
     const [input, setInput] = useState("");
     const [faviconError, setFaviconError] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -55,7 +59,7 @@ export function AgentPreviewTab({ agent }: AgentPreviewTabProps) {
         setInput("");
     };
 
-    const bgPrimary = { backgroundColor: PRIMARY_COLOR };
+    const bgPrimary = { backgroundColor: primaryColor };
 
     return (
         <div className="space-y-6">

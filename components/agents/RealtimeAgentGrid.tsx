@@ -108,13 +108,17 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
             const dbStatus = statusFilter.toLowerCase();
             // Handle mapping if needed. 'Running' matches 'active' or 'running'
             if (statusFilter === "Running") {
-                result = result.filter(a => a.status === 'running' || a.status === 'active');
+                result = result.filter(a => a.status === 'active');
+            } else if (statusFilter === "Paused") {
+                result = result.filter(a => a.status === 'inactive');
+            } else if (statusFilter === "Draft") {
+                result = result.filter(a => (a.status as any) === 'draft' || a.status === 'training');
             } else {
-                result = result.filter(a => a.status === dbStatus);
+                result = result.filter(a => a.status === dbStatus as any);
             }
         } else {
             // Default: Hide archived agents
-            result = result.filter(a => a.status !== 'archived');
+            result = result.filter(a => (a.status as any) !== 'archived');
         }
 
         // Type Filter (role)
@@ -134,6 +138,7 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
                 onTypeChange={setTypeFilter}
                 statusFilter={statusFilter}
                 typeFilter={typeFilter}
+                agents={agents}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

@@ -16,6 +16,7 @@ interface FilterBarProps {
     onTypeChange?: (value: string) => void;
     statusFilter?: string;
     typeFilter?: string;
+    agents?: any[];
 }
 
 export function FilterBar({
@@ -23,8 +24,22 @@ export function FilterBar({
     onStatusChange,
     onTypeChange,
     statusFilter,
-    typeFilter
+    typeFilter,
+    agents = []
 }: FilterBarProps) {
+    const activeAgents = agents.filter(a => a.status !== 'archived').length;
+
+    // Status counts
+    const activeCount = agents.filter(a => a.status === 'active' || a.status === 'running').length;
+    const pausedCount = agents.filter(a => a.status === 'paused' || a.status === 'inactive').length;
+    const draftCount = agents.filter(a => a.status === 'draft' || a.status === 'training').length;
+    const archivedCount = agents.filter(a => a.status === 'archived').length;
+
+    // Type counts
+    const supportCount = agents.filter(a => a.role === 'support').length;
+    const salesCount = agents.filter(a => a.role === 'sales').length;
+    const assistCount = agents.filter(a => a.role === 'assistant').length;
+
     return (
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
             {/* Search Bar */}
@@ -51,11 +66,11 @@ export function FilterBar({
                         </div>
                     </SelectTrigger>
                     <SelectContent align="end">
-                        <SelectItem value="all">All Statuses</SelectItem>
-                        <SelectItem value="Running">Running</SelectItem>
-                        <SelectItem value="Paused">Paused</SelectItem>
-                        <SelectItem value="Draft">Draft</SelectItem>
-                        <SelectItem value="Archived">Archived</SelectItem>
+                        <SelectItem value="all">All Statuses ({activeAgents})</SelectItem>
+                        <SelectItem value="Running">Running ({activeCount})</SelectItem>
+                        <SelectItem value="Paused">Paused ({pausedCount})</SelectItem>
+                        <SelectItem value="Draft">Draft ({draftCount})</SelectItem>
+                        <SelectItem value="Archived">Archived ({archivedCount})</SelectItem>
                     </SelectContent>
                 </Select>
 
@@ -70,10 +85,10 @@ export function FilterBar({
                         </div>
                     </SelectTrigger>
                     <SelectContent align="end">
-                        <SelectItem value="all">All Types</SelectItem>
-                        <SelectItem value="support">Support</SelectItem>
-                        <SelectItem value="sales">Sales</SelectItem>
-                        <SelectItem value="assistant">Assistant</SelectItem>
+                        <SelectItem value="all">All Types ({activeAgents})</SelectItem>
+                        <SelectItem value="support">Support ({supportCount})</SelectItem>
+                        <SelectItem value="sales">Sales ({salesCount})</SelectItem>
+                        <SelectItem value="assistant">Assistant ({assistCount})</SelectItem>
                     </SelectContent>
                 </Select>
             </div>
