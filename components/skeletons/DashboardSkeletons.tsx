@@ -167,7 +167,7 @@ export function AgentTabsSkeleton() {
 export function ProfileSkeleton() {
     return (
         <div className="space-y-6">
-            <Card className="p-8 border-none shadow-sm bg-white/[0.03] rounded-xl">
+            <Card className="p-8 border-none shadow-md bg-card rounded-xl">
                 <div className="space-y-8">
                     {/* Header */}
                     <div className="flex items-center gap-6">
@@ -197,7 +197,7 @@ export function ProfileSkeleton() {
 export function SettingsSkeleton() {
     return (
         <div className="space-y-6">
-            <Card className="p-6 border-none shadow-sm bg-white/[0.03] rounded-xl">
+            <Card className="p-6 border-none shadow-md bg-card rounded-xl">
                 <Skeleton className="h-6 w-40 mb-6" />
                 <div className="space-y-6 max-w-xl">
                     <div className="space-y-2">
@@ -214,7 +214,7 @@ export function SettingsSkeleton() {
                     </div>
                 </div>
             </Card>
-            <Card className="p-6 border-none shadow-sm bg-white/[0.03] rounded-xl">
+            <Card className="p-6 border-none shadow-md bg-card rounded-xl">
                 <Skeleton className="h-6 w-40 mb-4" />
                 <Skeleton className="h-24 w-full rounded-lg" />
             </Card>
@@ -235,14 +235,14 @@ export function TeamListSkeleton() {
                 <Skeleton className="h-10 w-32 rounded-md" />
             </div>
 
-            <Card className="border-none shadow-sm bg-white/[0.03] rounded-xl overflow-hidden">
-                <div className="p-4 border-b border-white/[0.05] bg-white/[0.02] flex items-center justify-between">
+            <Card className="border-none shadow-md bg-card rounded-xl overflow-hidden">
+                <div className="p-4 border-b border-border/10 bg-muted/30 flex items-center justify-between">
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-4 w-20" />
                     <Skeleton className="h-4 w-24" />
                     <Skeleton className="h-4 w-16" />
                 </div>
-                <div className="divide-y divide-white/[0.05]">
+                <div className="divide-y divide-border/10">
                     {[1, 2, 3, 4, 5].map((i) => (
                         <div key={i} className="p-4 flex items-center justify-between">
                             <div className="flex items-center gap-3">
