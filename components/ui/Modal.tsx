@@ -64,7 +64,7 @@ export function Modal({
         >
             <div
                 className={cn(
-                    "relative z-[100] w-full max-w-lg gap-4 border bg-background p-6 shadow-lg duration-200 animate-in fade-in zoom-in-95 sm:rounded-lg",
+                    "relative z-[100] w-full max-w-lg gap-4 border border-white/5 bg-background/80 backdrop-blur-2xl p-6 shadow-2xl duration-200 animate-in fade-in zoom-in-95 sm:rounded-[28px]",
                     className
                 )}
             >

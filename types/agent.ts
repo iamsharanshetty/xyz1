@@ -51,10 +51,23 @@ export interface AgentSettings {
   leadCaptureEnabled?: boolean; // Enable lead detection (default: true)
 
   // ===== INTERFACE CUSTOMIZATION =====
-  displayName?: string; // Custom display name for the chat widget
-  welcomeMessage?: string; // Initial greeting message
-  primaryColor?: string; // Hex color code for branding
-  logoUrl?: string; // URL to agent's avatar/logo
+  displayName?: string;        // Custom display name for the chat widget
+  welcomeMessage?: string;     // Initial greeting / hero headline message
+  primaryColor?: string;       // Primary hex color (chat bubbles, buttons, header)
+  secondaryColor?: string;     // Secondary hex color (gradients, accents)
+  backgroundColor?: string;    // Page/widget background color
+  logoUrl?: string;            // URL to agent's avatar/logo
+
+  // Typography
+  fontFamily?: string;         // Google Font name (e.g. 'Inter', 'Poppins')
+
+  // Chat Style
+  chatBubbleShape?: 'rounded' | 'pill' | 'sharp';   // Message bubble corner style
+  headerStyle?: 'glassmorphism' | 'gradient' | 'flat'; // Header visual style
+
+  // Quick-reply chips shown on empty state
+  suggestedQuestions?: string[]; // Up to 5 suggested chat starters
+
 
   // ===== INTEGRATION SETTINGS =====
   // Webhook

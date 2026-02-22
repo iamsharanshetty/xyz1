@@ -61,8 +61,20 @@ function parseAgentSettings(settings: Json): AgentSettings {
     crmEnabled: settingsObj.crmEnabled,
     crmType: settingsObj.crmType as "hubspot" | "salesforce" | undefined,
     notificationEmail: settingsObj.notificationEmail,
+    // ── Interface Customization ──
+    displayName: settingsObj.displayName,
+    welcomeMessage: settingsObj.welcomeMessage,
+    primaryColor: settingsObj.primaryColor,
+    secondaryColor: settingsObj.secondaryColor,
+    backgroundColor: settingsObj.backgroundColor,
+    logoUrl: settingsObj.logoUrl,
+    fontFamily: settingsObj.fontFamily,
+    chatBubbleShape: settingsObj.chatBubbleShape as 'rounded' | 'pill' | 'sharp' | undefined,
+    headerStyle: settingsObj.headerStyle as 'glassmorphism' | 'gradient' | 'flat' | undefined,
+    suggestedQuestions: Array.isArray(settingsObj.suggestedQuestions) ? settingsObj.suggestedQuestions : undefined,
   };
 }
+
 
 /**
  * ✅ FIXED: Helper to convert database row to Agent type
@@ -578,6 +590,8 @@ export async function updateAgentSettings(
     logger.info("Agent settings updated", { agentId });
 
     revalidatePath("/dashboard");
+    revalidatePath(`/dashboard/agent/${agentId}`);
+    revalidatePath(`/agent-preview/${agentId}`);
 
     return { success: true };
   } catch (error) {
@@ -653,6 +667,7 @@ export async function updateAgent(
     logger.info("Agent updated", { agentId });
     revalidatePath("/dashboard");
     revalidatePath(`/dashboard/agent/${agentId}`);
+    revalidatePath(`/agent-preview/${agentId}`);
 
     return { success: true };
   } catch (error) {

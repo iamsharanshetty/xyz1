@@ -52,3 +52,86 @@ export async function sendMagicLink(email: string, redirectTo: string) {
         return { success: false, error: error.message };
     }
 }
+
+import { createClient as createServerClient } from "@/lib/supabase/server";
+
+export async function signIn(email: string, password: string) {
+    const supabase = await createServerClient();
+    try {
+        const { error } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+        });
+
+        if (error) {
+            console.error("SignIn Error:", error.message);
+            return { success: false, error: error.message };
+        }
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("SignIn Exception:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function signUp(email: string, password: string, redirectTo: string) {
+    const supabase = await createServerClient();
+    try {
+        const { data, error } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                emailRedirectTo: redirectTo,
+            },
+        });
+
+        if (error) {
+            console.error("SignUp Error:", error.message);
+            return { success: false, error: error.message };
+        }
+
+        return { success: true, data };
+    } catch (error: any) {
+        console.error("SignUp Exception:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function resetPassword(email: string, redirectTo: string) {
+    const supabase = await createServerClient();
+    try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo,
+        });
+
+        if (error) {
+            console.error("ResetPassword Error:", error.message);
+            return { success: false, error: error.message };
+        }
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("ResetPassword Exception:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function updatePassword(password: string) {
+    const supabase = await createServerClient();
+    try {
+        const { error } = await supabase.auth.updateUser({
+            password,
+        });
+
+        if (error) {
+            console.error("UpdatePassword Error:", error.message);
+            return { success: false, error: error.message };
+        }
+
+        return { success: true };
+    } catch (error: any) {
+        console.error("UpdatePassword Exception:", error);
+        return { success: false, error: error.message };
+    }
+}
