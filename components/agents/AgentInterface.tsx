@@ -1,284 +1,644 @@
-"use client";
+"use client"
 
-import { useState, useEffect } from "react";
-import { Agent } from "@/types/agent";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
-import { Textarea } from "@/components/ui/Textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
-import { ChatWidget } from "@/components/chat/ChatWidget";
-import { updateAgentSettings } from "@/lib/actions/agents";
-import { extractBranding } from "@/lib/actions/branding";
-import { showError, showSuccess } from "@/lib/utils/notifications";
-import { Loader2, Wand2, Upload, Trash2, Globe, Palette, MessageSquare } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import Image from "next/image";
+import { useEffect, useState, useRef } from "react"
+import { useRouter } from "next/navigation"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card"
+import { Label } from "@/components/ui/Label"
+import { Input } from "@/components/ui/Input"
+import { Button } from "@/components/ui/Button"
+import {
+    Palette,
+    Wand2,
+    Trash2,
+    AlertCircle,
+    HelpCircle,
+    X,
+    Loader2,
+    Upload,
+    MessageSquare,
+    Type,
+    Layout,
+    Plus,
+    Eye,
+    RotateCcw,
+    Bot
+} from "lucide-react"
+import { updateAgentSettings } from "@/lib/actions/agents"
+import { showError, showSuccess } from "@/lib/utils/notifications"
+import { isValidHex } from "@/lib/utils/colors"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/Tooltip"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select"
+import { createClient } from "@/lib/supabase/client"
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
+import { cn } from "@/lib/utils"
 
-interface AgentInterfaceProps {
-    agent: Agent;
+type BubbleShape = 'rounded' | 'pill' | 'sharp'
+type HeaderStyle = 'glassmorphism' | 'gradient' | 'flat'
+
+function ColorField({
+    label,
+    description,
+    value,
+    onChange,
+}: {
+    label: string;
+    description?: string;
+    value: string;
+    onChange: (v: string) => void;
+}) {
+    const colorInputRef = useRef<HTMLInputElement>(null);
+
+    return (
+        <div className="space-y-4 group">
+            <div className="flex items-center justify-between px-1">
+                <div className="space-y-0.5">
+                    <Label className="text-[13px] font-semibold tracking-tight text-foreground transition-colors">
+                        {label}
+                    </Label>
+                    {description && <p className="text-[11px] text-muted-foreground/60 font-medium">{description}</p>}
+                </div>
+                {isValidHex(value) && (
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/5 border border-primary/10">
+                        <div className="w-1 h-1 rounded-full bg-primary" />
+                        <span className="text-[10px] font-bold text-primary/80 uppercase tracking-wider">Verified</span>
+                    </div>
+                )}
+            </div>
+
+            <div className="relative flex items-center h-14 bg-background border border-border/60 focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/5 rounded-2xl transition-all duration-300 shadow-sm">
+                {/* Visual Swatch & Picker Trigger */}
+                <div
+                    className="ml-4 w-7 h-7 rounded-lg shadow-inner cursor-pointer hover:brightness-110 active:scale-95 transition-all ring-1 ring-black/5"
+                    style={{ backgroundColor: value }}
+                    onClick={() => colorInputRef.current?.click()}
+                />
+
+                {/* Hidden Native Picker */}
+                <input
+                    ref={colorInputRef}
+                    type="color"
+                    className="absolute opacity-0 w-0 h-0 pointer-events-none"
+                    value={isValidHex(value) ? value : '#000000'}
+                    onChange={(e) => onChange(e.target.value.toUpperCase())}
+                />
+
+                <div className="ml-4 flex items-center gap-1.5">
+                    <span className="text-muted-foreground/30 font-medium text-lg select-none">#</span>
+                    <input
+                        type="text"
+                        className="w-24 bg-transparent border-none focus:ring-0 p-0 font-sans text-[15px] font-bold tracking-tight uppercase placeholder:text-muted-foreground/20"
+                        value={value.replace('#', '')}
+                        onChange={(e) => {
+                            const v = e.target.value.toUpperCase().replace(/[^A-F0-9]/g, '').slice(0, 6);
+                            onChange(`#${v}`);
+                        }}
+                        placeholder="FFFFFF"
+                    />
+                </div>
+
+                <div className="flex-1" />
+
+                <div className="pr-5 pointer-events-none opacity-20 group-focus-within:opacity-60 transition-opacity">
+                    <Palette className="w-4 h-4 text-primary" />
+                </div>
+            </div>
+        </div>
+    );
 }
 
-export function AgentInterface({ agent }: AgentInterfaceProps) {
-    const [isLoading, setIsLoading] = useState(false);
-    const [isAutoBranding, setIsAutoBranding] = useState(false);
-    const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+export function AgentInterface({ agent }: { agent: any }) {
+    const router = useRouter();
+    const supabase = createClient();
 
-    // Local state for preview
-    const [displayName, setDisplayName] = useState(agent.settings?.displayName || agent.name);
-    const [welcomeMessage, setWelcomeMessage] = useState(agent.settings?.welcomeMessage || "");
-    const [primaryColor, setPrimaryColor] = useState(agent.settings?.primaryColor || "#2563eb");
-    const [logoUrl, setLogoUrl] = useState(agent.settings?.logoUrl || "");
+    const [isSaving, setIsSaving] = useState(false);
+    const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+    const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+    // Form Stats
+    const [displayName, setDisplayName] = useState("");
+    const [welcomeMessage, setWelcomeMessage] = useState("");
+    const [logoUrl, setLogoUrl] = useState("");
+    const [primaryColor, setPrimaryColor] = useState("#6366f1");
+    const [secondaryColor, setSecondaryColor] = useState("#8b5cf6");
+    const [backgroundColor, setBackgroundColor] = useState("");
+    const [fontFamily, setFontFamily] = useState("Inter");
+    const [bubbleShape, setBubbleShape] = useState<BubbleShape>("rounded");
+    const [headerStyle, setHeaderStyle] = useState<HeaderStyle>("glassmorphism");
+    const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
+    const [newQuestion, setNewQuestion] = useState("");
+
+    // Sync state with props when agent changes (e.g. after router.refresh())
+    useEffect(() => {
+        const settings = agent.settings || {};
+        setDisplayName(settings.displayName || agent.name);
+        setWelcomeMessage(settings.welcomeMessage || "");
+        setLogoUrl(settings.logoUrl || "");
+        setPrimaryColor(settings.primaryColor || "#6366f1");
+        setSecondaryColor(settings.secondaryColor || "#8b5cf6");
+        setBackgroundColor(settings.backgroundColor || "");
+        setFontFamily(settings.fontFamily || "Inter");
+        setBubbleShape((settings.chatBubbleShape as BubbleShape) || "rounded");
+        setHeaderStyle((settings.headerStyle as HeaderStyle) || "glassmorphism");
+        setSuggestedQuestions(Array.isArray(settings.suggestedQuestions) ? settings.suggestedQuestions : []);
+    }, [agent.id, agent.updated_at]); // Trigger sync on ID change or update timestamp
+
+    // Preview Scaling Logic
+    const previewContainerRef = useRef<HTMLDivElement>(null);
+    const [scaleFactor, setScaleFactor] = useState(1);
+    const [iframeUrl, setIframeUrl] = useState("");
+    const [containerHeight, setContainerHeight] = useState(0);
+    const [isPreviewLoading, setIsPreviewLoading] = useState(true);
+
+    useEffect(() => {
+        const params = new URLSearchParams();
+        params.set('preview', 'true');
+        params.set('streaming', 'true');
+        params.set('name', displayName);
+        params.set('welcome', welcomeMessage);
+        params.set('logo', logoUrl);
+        params.set('primary', primaryColor);
+        params.set('secondary', secondaryColor);
+        params.set('bg', backgroundColor);
+        params.set('font', fontFamily);
+        params.set('shape', bubbleShape);
+        params.set('header', headerStyle);
+        params.set('questions', suggestedQuestions.join('||'));
+
+        const newUrl = `/agent-preview/${agent.id}?${params.toString()}`;
+        if (newUrl !== iframeUrl) {
+            setIframeUrl(newUrl);
+            setIsPreviewLoading(true);
+        }
+    }, [agent.id, displayName, welcomeMessage, logoUrl, primaryColor, secondaryColor, backgroundColor, fontFamily, bubbleShape, headerStyle, suggestedQuestions]);
+
+    useEffect(() => {
+        const updateScale = () => {
+            if (previewContainerRef.current) {
+                const containerWidth = previewContainerRef.current.offsetWidth;
+                const scale = containerWidth / 1280;
+                setScaleFactor(scale);
+                // Undersize by 20px to definitively crop any bottom rendering artifacts
+                setContainerHeight(Math.floor(720 * scale) - 20);
+            }
+        };
+
+        const observer = new ResizeObserver(updateScale);
+        if (previewContainerRef.current) observer.observe(previewContainerRef.current);
+
+        updateScale();
+        return () => observer.disconnect();
+    }, []);
 
     async function handleSave() {
-        setIsLoading(true);
+        setIsSaving(true);
+        try {
+            await updateAgentSettings(agent.id, {
+                displayName,
+                welcomeMessage,
+                logoUrl,
+                primaryColor,
+                secondaryColor,
+                backgroundColor,
+                fontFamily,
+                chatBubbleShape: bubbleShape,
+                headerStyle,
+                suggestedQuestions,
+            });
+            showSuccess("Interface settings saved");
+            router.refresh();
+        } catch (error: any) {
+            showError(error.message || "Failed to save settings");
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+    function handleReset() {
+        setShowResetConfirm(true);
+    }
+
+    async function confirmedReset() {
+        setShowResetConfirm(false);
+        setIsSaving(true);
+
+        // Immediate local state update for snappy UI
+        setDisplayName(agent.name);
+        setWelcomeMessage("");
+        setLogoUrl("");
+        setPrimaryColor("#6366f1");
+        setSecondaryColor("#8b5cf6");
+        setBackgroundColor("");
+        setFontFamily("Inter");
+        setBubbleShape("rounded");
+        setHeaderStyle("glassmorphism");
+        setSuggestedQuestions([]);
+
         try {
             const result = await updateAgentSettings(agent.id, {
-                ...agent.settings,
-                displayName: displayName,
-                welcomeMessage,
-                primaryColor,
-                logoUrl
+                displayName: agent.name,
+                welcomeMessage: "",
+                logoUrl: "",
+                primaryColor: "#6366f1",
+                secondaryColor: "#8b5cf6",
+                backgroundColor: "",
+                fontFamily: "Inter",
+                chatBubbleShape: "rounded",
+                headerStyle: "glassmorphism",
+                suggestedQuestions: [],
             });
 
-            if (result.success) {
-                showSuccess("Interface settings saved");
-            } else {
-                showError(result.error || "Failed to save settings");
-            }
-        } catch (error) {
-            showError("An error occurred");
+            if (result.error) throw new Error(result.error);
+            showSuccess("Settings reset to factory defaults");
+            router.refresh();
+        } catch (error: any) {
+            showError(error.message || "Reset failed");
         } finally {
-            setIsLoading(false);
+            setIsSaving(false);
         }
     }
 
-    async function handleAutoBrand() {
-        if (!agent.settings?.url) {
-            showError("Please set a website URL in the Knowledge Base tab first");
-            return;
-        }
-
-        setIsAutoBranding(true);
-        try {
-            const result = await extractBranding(agent.settings.url);
-
-            if (result.success && result.data) {
-                if (result.data.title) setDisplayName(result.data.title);
-                if (result.data.primaryColor) setPrimaryColor(result.data.primaryColor);
-                if (result.data.logoUrl) setLogoUrl(result.data.logoUrl);
-
-                showSuccess("Branding extracted successfully! Click Save to apply.");
-            } else {
-                showError(result.error || "Could not extract branding information");
-            }
-        } catch (error) {
-            showError("Failed to auto-brand");
-        } finally {
-            setIsAutoBranding(false);
-        }
-    }
-
-    async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    async function onLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        if (file.size > 2 * 1024 * 1024) { // 2MB limit
-            showError("Logo must be less than 2MB");
-            return;
-        }
-
         setIsUploadingLogo(true);
         try {
-            const supabase = createClient();
-            const fileExt = file.name.split('.').pop();
-            const fileName = `agent-logos/${agent.id}-${Date.now()}.${fileExt}`;
-
+            const fileName = `${agent.id}/logo-${Date.now()}`;
             const { error: uploadError } = await supabase.storage
-                .from('agent-documents') // Reusing bucket or should create 'agent-assets'? 'agent-documents' is fine with a folder but public access might be an issue if it's strictly for documents.
-                // Better to use 'public' bucket if it exists, or 'avatars'. 
-                // Let's check if 'avatars' exists (likely does for profiles).
-                .upload(fileName, file, { upsert: true });
+                .from('agent-documents')
+                .upload(fileName, file);
 
             if (uploadError) throw uploadError;
-
-            // Get Public URL
-            const { data: { publicUrl } } = supabase.storage
-                .from('agent-documents')
-                .getPublicUrl(fileName);
-
+            const { data: { publicUrl } } = supabase.storage.from('agent-documents').getPublicUrl(fileName);
             setLogoUrl(publicUrl);
             showSuccess("Logo uploaded");
         } catch (error: any) {
-            showError(error.message || "Failed to upload logo");
+            showError(error.message || "Upload failed");
         } finally {
             setIsUploadingLogo(false);
         }
     }
 
+    function addQuestion() {
+        const q = newQuestion.trim();
+        if (!q || suggestedQuestions.length >= 5) return;
+        setSuggestedQuestions([...suggestedQuestions, q]);
+        setNewQuestion("");
+    }
+
+    function removeQuestion(i: number) {
+        setSuggestedQuestions(suggestedQuestions.filter((_, idx) => idx !== i));
+    }
+
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
-            {/* Settings Column */}
+        <div className="flex flex-col gap-12 pb-24 font-['Helvetica_Neue',Helvetica,Arial,sans-serif]">
+            {/* ── Top Section: Landscape Live Replica ────────────────────── */}
             <div className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Palette className="w-5 h-5" />
-                            Interface Customization
-                        </CardTitle>
-                        <CardDescription>
-                            Customize how your agent looks to users.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        {/* Auto Brand */}
-                        <div className="bg-muted/30 p-4 rounded-lg border border-border/50 flex items-center justify-between">
-                            <div className="space-y-1">
-                                <h4 className="font-medium text-sm flex items-center gap-2">
-                                    <Wand2 className="w-4 h-4 text-purple-500" />
-                                    Auto-Brand
-                                </h4>
-                                <p className="text-xs text-muted-foreground">
-                                    Automatically extract logo and colors from your website.
-                                </p>
-                            </div>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleAutoBrand}
-                                disabled={isAutoBranding || !agent.settings?.url}
-                            >
-                                {isAutoBranding ? <Loader2 className="w-4 h-4 animate-spin" /> : "Auto-Fetch"}
-                            </Button>
-                        </div>
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 px-2">
+                    <div className="space-y-1">
+                        <h3 className="text-3xl font-black tracking-tight">
+                            DESKTOP PREVIEW
+                        </h3>
+                        <p className="text-sm text-muted-foreground font-medium">
+                            An exact live replica of the agent interface in landscape mode.
+                        </p>
+                    </div>
+                    <div className="bg-primary/10 border border-primary/30 px-4 py-2 rounded-2xl flex items-center gap-3">
+                        <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_12px_rgba(34,197,94,0.6)]" />
+                        <span className="text-xs font-black uppercase tracking-tighter text-primary">Live Edge Sync Active</span>
+                    </div>
+                </div>
 
-                        {/* Display Name */}
-                        <div className="space-y-2">
-                            <Label>Display Name</Label>
-                            <Input
-                                value={displayName}
-                                onChange={(e) => setDisplayName(e.target.value)}
-                                placeholder="e.g. Acme Support"
-                            />
-                            <p className="text-xs text-muted-foreground">The name displayed at the top of the chat widget.</p>
-                        </div>
-
-                        {/* Welcome Message */}
-                        <div className="space-y-2">
-                            <Label>Welcome Message</Label>
-                            <Textarea
-                                value={welcomeMessage}
-                                onChange={(e) => setWelcomeMessage(e.target.value)}
-                                placeholder="Hi! How can I help you today?"
-                                rows={2}
-                            />
-                        </div>
-
-                        {/* Logo */}
-                        <div className="space-y-2">
-                            <Label>Agent Logo</Label>
-                            <div className="flex items-start gap-4">
-                                <div className="w-16 h-16 rounded-full border border-border bg-muted flex items-center justify-center overflow-hidden relative shrink-0">
-                                    {logoUrl ? (
-                                        <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
-                                    ) : (
-                                        <MessageSquare className="w-8 h-8 text-muted-foreground/50" />
-                                    )}
+                <div className="group relative">
+                    {/* Device-like frame */}
+                    <div className="absolute -inset-2 bg-gradient-to-b from-border/50 to-transparent rounded-[48px] blur-sm opacity-50 group-hover:opacity-100 transition-opacity" />
+                    <div
+                        ref={previewContainerRef}
+                        className="relative rounded-[32px] overflow-hidden shadow-[0_40px_120px_rgba(0,0,0,0.8)] bg-slate-950 w-full flex items-center justify-center"
+                        style={{ height: containerHeight > 0 ? containerHeight : 'auto' }}
+                    >
+                        {isPreviewLoading && (
+                            <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md transition-all duration-500">
+                                <div className="flex flex-col items-center gap-4">
+                                    <div className="relative">
+                                        <Loader2 className="w-12 h-12 text-primary animate-spin" />
+                                        <div className="absolute inset-0 blur-xl bg-primary/20 animate-pulse" />
+                                    </div>
+                                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary/60 animate-pulse">Syncing Interface...</span>
                                 </div>
-                                <div className="flex-1 space-y-2">
-                                    <div className="flex gap-2">
-                                        <Button variant="outline" size="sm" className="relative cursor-pointer" disabled={isUploadingLogo}>
-                                            <input
-                                                type="file"
-                                                className="absolute inset-0 opacity-0 cursor-pointer"
-                                                onChange={handleLogoUpload}
-                                                accept="image/*"
-                                            />
-                                            {isUploadingLogo ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Upload className="w-4 h-4 mr-1" />}
-                                            Upload Logo
-                                        </Button>
+                            </div>
+                        )}
+
+                        <iframe
+                            src={iframeUrl}
+                            onLoad={() => setIsPreviewLoading(false)}
+                            style={{
+                                width: 1280,
+                                height: 720,
+                                transform: `scale(${scaleFactor})`,
+                                transformOrigin: '0 0',
+                                border: 'none',
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                pointerEvents: 'none',
+                                overflow: 'hidden',
+                                display: 'block',
+                                background: 'transparent'
+                            }}
+                            title="Desktop Preview"
+                            className={cn(
+                                "bg-transparent block transition-opacity duration-700",
+                                isPreviewLoading ? "opacity-0" : "opacity-100"
+                            )}
+                        />
+
+                    </div>
+                </div>
+            </div>
+
+            {/* ── Middle Section: Two-Column Form Layout ────────────────────────── */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+
+                {/* Left Column: Identity & Branding */}
+                <div className="space-y-8">
+
+                    {/* Identity Card */}
+                    <Card className="border-border/40 bg-background/50 backdrop-blur-sm">
+                        <CardHeader>
+                            <CardTitle className="text-lg flex items-center gap-2">
+                                <MessageSquare className="w-5 h-5 text-blue-400" />
+                                Agent Identity
+                            </CardTitle>
+                            <CardDescription>Configure how your agent presents itself.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="space-y-2">
+                                <Label htmlFor="display-name">Display Name</Label>
+                                <Input
+                                    id="display-name"
+                                    value={displayName}
+                                    onChange={(e) => setDisplayName(e.target.value)}
+                                    placeholder="e.g. Alenta AI Support"
+                                    className="rounded-xl border-border/40 bg-background"
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="welcome-msg">Welcome Message</Label>
+                                <Input
+                                    id="welcome-msg"
+                                    value={welcomeMessage}
+                                    onChange={(e) => setWelcomeMessage(e.target.value)}
+                                    placeholder="e.g. Hello! How can I help you today?"
+                                    className="rounded-xl border-border/40 bg-background"
+                                />
+                            </div>
+
+                            <div className="space-y-4">
+                                <Label>Agent Logo</Label>
+                                <div className="flex items-center gap-6 p-6 rounded-2xl border border-dashed border-border/60 bg-muted/20">
+                                    <div className="relative group/logo">
+                                        <div className="w-20 h-20 rounded-2xl bg-background border border-border/40 flex items-center justify-center overflow-hidden shadow-xl transition-transform group-hover/logo:scale-105">
+                                            {logoUrl ? (
+                                                <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
+                                            ) : (
+                                                <Bot className="w-8 h-8 text-muted-foreground/40" />
+                                            )}
+                                        </div>
                                         {logoUrl && (
-                                            <Button variant="ghost" size="sm" onClick={() => setLogoUrl("")} className="text-red-500 hover:text-red-600 hover:bg-red-50">
-                                                <Trash2 className="w-4 h-4" />
-                                            </Button>
+                                            <button
+                                                onClick={() => setLogoUrl("")}
+                                                className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-destructive text-destructive-foreground shadow-lg flex items-center justify-center opacity-0 group-hover/logo:opacity-100 transition-opacity"
+                                            >
+                                                <X className="w-3 h-3" />
+                                            </button>
                                         )}
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        Recommended size: 128x128px. Max 2MB.
-                                    </p>
+                                    <div className="flex-1 space-y-3">
+                                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                            Upload your brand logo. It will appear in the chat header and as the agent's avatar.
+                                        </p>
+                                        <div className="relative">
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={onLogoUpload}
+                                                className="absolute inset-0 opacity-0 cursor-pointer"
+                                                disabled={isUploadingLogo}
+                                            />
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="rounded-xl gap-2 w-full border-primary/20 hover:border-primary/40"
+                                                disabled={isUploadingLogo}
+                                            >
+                                                {isUploadingLogo ? (
+                                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                                ) : (
+                                                    <Upload className="w-4 h-4" />
+                                                )}
+                                                {isUploadingLogo ? "Uploading..." : "Change Logo"}
+                                            </Button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </CardContent>
+                    </Card>
 
-                        {/* Primary Color */}
-                        <div className="space-y-2">
-                            <Label>Primary Color</Label>
-                            <div className="flex gap-3 items-center">
-                                <div className="w-10 h-10 rounded-full border border-border shadow-sm shrink-0" style={{ backgroundColor: primaryColor }} />
+                    {/* Behavior Card */}
+                    <Card className="border-border/40 bg-background/50 backdrop-blur-sm">
+                        <CardHeader>
+                            <CardTitle className="text-lg flex items-center gap-2">
+                                <Wand2 className="w-5 h-5 text-purple-400" />
+                                Suggested Questions
+                            </CardTitle>
+                            <CardDescription>Questions shown to users to start the conversation.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="flex gap-2">
                                 <Input
-                                    className="w-32 font-mono"
-                                    value={primaryColor}
-                                    onChange={(e) => setPrimaryColor(e.target.value)}
+                                    value={newQuestion}
+                                    onChange={(e) => setNewQuestion(e.target.value)}
+                                    placeholder="Add a suggested question..."
+                                    onKeyDown={(e) => e.key === 'Enter' && addQuestion()}
+                                    className="rounded-xl border-border/40 bg-background"
                                 />
-                                <input
-                                    type="color"
-                                    className="w-10 h-10 p-1 rounded cursor-pointer bg-transparent border-none"
+                                <Button
+                                    onClick={addQuestion}
+                                    disabled={suggestedQuestions.length >= 5}
+                                    variant="secondary"
+                                    className="rounded-xl px-4"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                </Button>
+                            </div>
+
+                            <div className="space-y-2">
+                                {suggestedQuestions.map((q, i) => (
+                                    <div key={i} className="flex items-center justify-between p-3 rounded-xl border border-border/40 bg-background group/item hover:border-primary/30 transition-colors">
+                                        <span className="text-sm font-medium">{q}</span>
+                                        <button
+                                            onClick={() => removeQuestion(i)}
+                                            className="text-muted-foreground/40 hover:text-destructive transition-colors"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                ))}
+                                {suggestedQuestions.length === 0 && (
+                                    <div className="text-center py-8 rounded-2xl border border-dashed border-border/40 bg-muted/5">
+                                        <HelpCircle className="w-8 h-8 text-muted-foreground/20 mx-auto mb-2" />
+                                        <p className="text-[12px] text-muted-foreground">No suggested questions added yet.</p>
+                                    </div>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Right Column: Visual Theme */}
+                <div className="space-y-8">
+                    <Card className="border-border/40 bg-background/50 backdrop-blur-sm">
+                        <CardHeader>
+                            <CardTitle className="text-lg flex items-center gap-2">
+                                <Palette className="w-5 h-5 text-pink-400" />
+                                Visual Theme
+                            </CardTitle>
+                            <CardDescription>Customize the appearance of your agent's interface.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-10">
+                            {/* Color Inputs */}
+                            <div className="grid grid-cols-1 gap-8">
+                                <ColorField
+                                    label="Primary Color"
+                                    description="Used for main buttons, bubbles and gradients."
                                     value={primaryColor}
-                                    onChange={(e) => setPrimaryColor(e.target.value)}
+                                    onChange={setPrimaryColor}
+                                />
+                                <ColorField
+                                    label="Secondary Accent"
+                                    description="Used for subtle highlights and hover states."
+                                    value={secondaryColor}
+                                    onChange={setSecondaryColor}
+                                />
+                                <ColorField
+                                    label="Interface Background"
+                                    description="Base background for the chat page."
+                                    value={backgroundColor || "#030406"}
+                                    onChange={setBackgroundColor}
                                 />
                             </div>
-                        </div>
 
-                        <div className="pt-4">
-                            <Button onClick={handleSave} disabled={isLoading} className="w-full">
-                                {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : "Save Changes"}
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
+                            <hr className="border-border/40" />
+
+                            {/* Style Selectors */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <div className="space-y-4">
+                                    <Label className="text-[13px] font-semibold tracking-tight">Typography</Label>
+                                    <Select value={fontFamily} onValueChange={setFontFamily}>
+                                        <SelectTrigger className="rounded-xl h-12 bg-background border-border/40">
+                                            <div className="flex items-center gap-3">
+                                                <Type className="w-4 h-4 text-muted-foreground" />
+                                                <SelectValue />
+                                            </div>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Inter">Inter (Default)</SelectItem>
+                                            <SelectItem value="Roboto">Roboto</SelectItem>
+                                            <SelectItem value="Outfit">Outfit</SelectItem>
+                                            <SelectItem value="Montserrat">Montserrat</SelectItem>
+                                            <SelectItem value="Playfair Display">Playfair Display</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-4">
+                                    <Label className="text-[13px] font-semibold tracking-tight">Bubble Shape</Label>
+                                    <div className="flex p-1 bg-muted/30 rounded-xl">
+                                        {(['rounded', 'pill', 'sharp'] as BubbleShape[]).map((shape) => (
+                                            <button
+                                                key={shape}
+                                                onClick={() => setBubbleShape(shape)}
+                                                className={cn(
+                                                    "flex-1 py-2 text-[11px] font-bold uppercase tracking-wider rounded-lg transition-all",
+                                                    bubbleShape === shape ? "bg-background text-primary shadow-sm" : "text-muted-foreground/60 hover:text-muted-foreground"
+                                                )}
+                                            >
+                                                {shape}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-4 md:col-span-2">
+                                    <Label className="text-[13px] font-semibold tracking-tight">Header Style</Label>
+                                    <div className="grid grid-cols-3 gap-3">
+                                        {(['glassmorphism', 'gradient', 'flat'] as HeaderStyle[]).map((style) => (
+                                            <button
+                                                key={style}
+                                                onClick={() => setHeaderStyle(style)}
+                                                className={cn(
+                                                    "px-4 py-3 rounded-2xl border text-[11px] font-bold uppercase tracking-widest transition-all",
+                                                    headerStyle === style
+                                                        ? "bg-primary/10 border-primary text-primary shadow-[0_0_20px_rgba(99,102,241,0.2)]"
+                                                        : "bg-background border-border/40 text-muted-foreground/60 hover:border-border"
+                                                )}
+                                            >
+                                                {style}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
 
-            {/* Preview Column */}
-            <div className="bg-slate-100 dark:bg-slate-900/50 rounded-xl border border-border/50 p-8 flex items-center justify-center relative overflow-hidden min-h-[600px]">
-                <div className="absolute top-4 left-4 bg-background/80 backdrop-blur px-3 py-1 rounded-full text-xs font-medium border border-border shadow-sm">
-                    Live Preview
-                </div>
+            {/* ── Action Buttons ────────────────────────────────────────────── */}
+            <div className="mt-12 pt-8 border-t border-border/40 flex flex-col sm:flex-row items-center justify-center gap-6">
+                <Button
+                    variant="ghost"
+                    onClick={handleReset}
+                    className="rounded-2xl text-muted-foreground hover:text-destructive hover:bg-destructive/5 gap-2 font-bold uppercase tracking-wider text-[11px]"
+                    disabled={isSaving}
+                >
+                    <RotateCcw className="w-4 h-4" />
+                    Reset
+                </Button>
 
-                {/* Mock Website Background */}
-                <div className="w-full h-full absolute inset-0 opacity-[0.03] pointer-events-none bg-[radial-gradient(#000_1px,transparent_1px)] [background-size:16px_16px]"></div>
-
-                {/* Render Chat Widget in 'open' state without fixed positioning logic interfering? 
-                    ChatWidget logic uses fixed position. 
-                    I might need to wrap it in a transform or iframe to preview correctly, 
-                    OR pass a 'style' prop to override fixed positioning.
-                    
-                    The ChatWidget has 'fixed bottom-6 right-6'.
-                    I can wrap it in a relative container and maybe override styles via className?
-                    
-                    Actually, ChatWidget uses `cn` so I can pass `className="absolute bottom-0 right-0"` etc?
-                    No, ChatWidget doesn't accept className.
-                    
-                    I will modify ChatWidget to accept `className` or `style`.
-                    
-                    Wait, step 1128 `ChatWidget.tsx` doesn't take className. 
-                    I'll add a wrapper with `transform: translate(0, 0)` to contain the fixed position element?
-                    Fixed position is relative to viewport, unless transform is applied to parent.
-                */}
-                <div className="relative w-full h-full transform scale-100">
-                    <ChatWidget
-                        isOpen={true}
-                        title={displayName}
-                        primaryColor={primaryColor}
-                        logoUrl={logoUrl}
-                        welcomeMessage={welcomeMessage}
-                        showWarning={false}
-                        customErrorMessage="This is just for preview. Chat functionality is disabled."
-                    // We need to override the 'fixed' positioning to make it static or absolute within this container
-                    // Since I can't easily pass classNames without modifying ChatWidget again,
-                    // I'll rely on the `transform` on the parent div which changes the containing block for fixed elements in valid CSS.
-                    />
-                </div>
+                <Button
+                    variant="default"
+                    onClick={handleSave}
+                    disabled={isSaving}
+                    className="rounded-[20px] px-12 h-14 text-sm font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all w-full sm:w-auto min-w-[240px]"
+                    style={{
+                        background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                        boxShadow: '0 10px 40px -10px rgba(99, 102, 241, 0.5)'
+                    }}
+                >
+                    {isSaving ? (
+                        <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Applying...
+                        </>
+                    ) : (
+                        "Apply Settings"
+                    )}
+                </Button>
             </div>
+
+            <ConfirmDialog
+                isOpen={showResetConfirm}
+                onClose={() => setShowResetConfirm(false)}
+                onConfirm={confirmedReset}
+                title="Reset Interface Settings?"
+                description="This will restore the default theme, colors, and branding. Your core agent knowledge will not be affected. This action cannot be undone."
+                confirmText="Yes, Reset to Default"
+            />
         </div>
     );
 }

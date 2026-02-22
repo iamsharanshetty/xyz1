@@ -14,12 +14,25 @@ export default async function AgentPreviewPage({ params }: PageProps) {
         return notFound();
     }
 
+    const settings = agent.settings || {};
+    const websiteUrl = settings.url || agent.website_url || "";
+
     return (
         <AgentChatPage
             agentId={agent.id}
-            agentName={agent.name}
-            agentUrl={agent.settings?.url}
+            agentName={settings.displayName || agent.name}
+            agentUrl={websiteUrl}
             backHref={`/dashboard/agent/${agent.id}`}
+            // Saved settings passed first — AgentChatPage fills gaps from website
+            initialLogoUrl={settings.logoUrl || ""}
+            initialPrimaryColor={settings.primaryColor || ""}
+            initialSecondaryColor={settings.secondaryColor || ""}
+            initialBackgroundColor={settings.backgroundColor || ""}
+            welcomeMessage={settings.welcomeMessage}
+            fontFamily={settings.fontFamily}
+            chatBubbleShape={settings.chatBubbleShape}
+            headerStyle={settings.headerStyle}
+            suggestedQuestions={settings.suggestedQuestions}
         />
     );
 }

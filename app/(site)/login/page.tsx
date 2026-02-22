@@ -5,10 +5,12 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Label } from '@/components/ui/Label'
 import { Loader2, Mail, Chrome, ArrowRight, CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
+import { signIn as signInAction, signUp as signUpAction, resetPassword as resetPasswordAction } from '@/lib/actions/auth'
 
 
 function LoginContent() {
@@ -20,31 +22,8 @@ function LoginContent() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const nextPath = searchParams.get('redirect') || searchParams.get('next') || '/'
-    const supabase = createClient()
-    const [isMagicLink, setIsMagicLink] = useState(false)
+    const supabase = React.useMemo(() => createClient(), [])
 
-    const handleMagicLink = async (e: React.FormEvent) => {
-        e.preventDefault()
-        setLoading(true)
-        setMessage(null)
-
-        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
-
-        try {
-            const { sendMagicLink } = await import("@/lib/actions/auth")
-            const res = await sendMagicLink(email, redirectTo)
-
-            if (!res.success) {
-                setMessage({ type: 'error', text: res.error || 'Failed to send magic link' })
-            } else {
-                setMessage({ type: 'success', text: 'Check your email for the login link!' })
-            }
-        } catch (error: any) {
-            setMessage({ type: 'error', text: error.message })
-        } finally {
-            setLoading(false)
-        }
-    }
 
     const handleEmailAuth = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -53,45 +32,28 @@ function LoginContent() {
 
         console.log('Login attempt:', email, password)
 
-        // DEV BACKDOOR
-        if (email.trim() === 'arjun@gmail.com' && password.trim() === '12345678') {
-            console.log('Backdoor activated')
-            document.cookie = 'dev-auth=true; path=/'
-            router.push(nextPath)
-            return
-        }
 
         try {
             if (mode === 'signup') {
-                const { data, error } = await supabase.auth.signUp({
-                    email,
-                    password,
-                    options: {
-                        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
-                    },
-                })
-                if (error) {
-                    console.error('Signup Error:', error)
-                    setMessage({ type: 'error', text: error.message || 'Signup failed' })
+                const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`
+                const res = await signUpAction(email, password, redirectTo)
+
+                if (!res.success) {
+                    setMessage({ type: 'error', text: res.error || 'Signup failed' })
                     return
                 }
 
-                // CHECK: If auto-confirm is enabled, we get a session immediately
-                if (data.session) {
+                if (res.data?.session) {
                     router.refresh()
                     router.push(nextPath)
                 } else {
                     setMessage({ type: 'success', text: 'Check your email to confirm your account.' })
                 }
             } else {
-                const { error } = await supabase.auth.signInWithPassword({
-                    email,
-                    password,
-                })
+                const res = await signInAction(email, password)
 
-                if (error) {
-                    console.error('Auth Error:', error)
-                    setMessage({ type: 'error', text: error.message || 'Authentication failed' })
+                if (!res.success) {
+                    setMessage({ type: 'error', text: res.error || 'Invalid email or password' })
                     return
                 }
 
@@ -108,12 +70,30 @@ function LoginContent() {
         }
     }
 
-    const handleSubmit = (e: React.FormEvent) => {
-        if (isMagicLink) {
-            handleMagicLink(e)
-        } else {
-            handleEmailAuth(e)
+    const handleForgotPassword = async () => {
+        if (!email) {
+            setMessage({ type: 'error', text: 'Please enter your email address first.' })
+            return
         }
+        setLoading(true)
+        setMessage(null)
+        try {
+            const redirectTo = `${window.location.origin}/auth/callback?next=/auth/reset-password`
+            const res = await resetPasswordAction(email, redirectTo)
+            if (res.success) {
+                setMessage({ type: 'success', text: 'Password reset link sent to your email!' })
+            } else {
+                setMessage({ type: 'error', text: res.error || 'Failed to send reset link' })
+            }
+        } catch (error: any) {
+            setMessage({ type: 'error', text: error.message })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleSubmit = (e: React.FormEvent) => {
+        handleEmailAuth(e)
     }
 
     const handleOAuth = async (provider: 'google') => {
@@ -270,29 +250,31 @@ function LoginContent() {
                                 />
                             </div>
 
-                            {!isMagicLink && (
-                                <div className="space-y-2">
-                                    <Input
-                                        id="password"
-                                        placeholder="Password"
-                                        type="password"
-                                        disabled={loading}
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        required
-                                        className="h-11 bg-muted/30 border-border/50 focus:bg-background transition-colors"
-                                    />
-                                </div>
-                            )}
+                            <div className="space-y-2">
+                                <Label htmlFor="password">Password</Label>
+                                <Input
+                                    id="password"
+                                    placeholder="Password"
+                                    type="password"
+                                    disabled={loading}
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                    className="h-11 bg-muted/30 border-border/50 focus:bg-background transition-colors"
+                                />
+                            </div>
 
                             <div className="flex items-center justify-end">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsMagicLink(!isMagicLink)}
-                                    className="text-xs text-primary hover:text-primary/80 font-medium"
-                                >
-                                    {isMagicLink ? "Use Password instead" : "Log in with Magic Link"}
-                                </button>
+                                {mode === 'signin' && (
+                                    <button
+                                        type="button"
+                                        onClick={handleForgotPassword}
+                                        className="text-xs text-primary hover:underline font-medium"
+                                        disabled={loading}
+                                    >
+                                        Forgot password?
+                                    </button>
+                                )}
                             </div>
 
                             {message && (
@@ -312,9 +294,7 @@ function LoginContent() {
                                 className="w-full h-11 text-base font-semibold shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 text-white transition-all"
                             >
                                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                {isMagicLink
-                                    ? (loading ? 'Sending Link...' : 'Send Login Link')
-                                    : (mode === 'signin' ? 'Sign In' : 'Create Account')}
+                                {mode === 'signin' ? 'Sign In' : 'Create Account'}
                             </Button>
 
 
