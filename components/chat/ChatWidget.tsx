@@ -33,6 +33,18 @@ export function ChatWidget({
 }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(propIsOpen || false);
   const [input, setInput] = useState("");
+  const [faviconError, setFaviconError] = useState(false);
+
+  const getFaviconUrl = (url: string) => {
+    try {
+      const parsedUrl = new URL(url);
+      return `https://www.google.com/s2/favicons?domain=${parsedUrl.hostname}&sz=64`;
+    } catch {
+      return "";
+    }
+  };
+
+  const extractedFaviconUrl = websiteUrl ? getFaviconUrl(websiteUrl) : "";
 
   // Sync internal state with prop if it changes
   useEffect(() => {
@@ -111,11 +123,19 @@ export function ChatWidget({
         >
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center overflow-hidden shrink-0">
-              {logoUrl ? (
+              {logoUrl && !faviconError ? (
                 <img
                   src={logoUrl}
                   alt={title}
-                  className="w-full h-full object-cover"
+                  className="w-5 h-5 object-contain"
+                  onError={() => setFaviconError(true)}
+                />
+              ) : extractedFaviconUrl && !faviconError ? (
+                <img
+                  src={extractedFaviconUrl}
+                  alt={title}
+                  className="w-5 h-5 object-contain"
+                  onError={() => setFaviconError(true)}
                 />
               ) : (
                 <MessageCircle className="w-5 h-5" />
