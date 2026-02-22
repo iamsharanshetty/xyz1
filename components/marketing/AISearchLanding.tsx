@@ -5,7 +5,7 @@ import { useChat } from "@ai-sdk/react"
 import type { Message } from "ai"
 import ReactMarkdown from "react-markdown"
 import { Navbar } from "@/components/Navbar"
-
+import { Footer } from "@/components/Footer"
 import { ShiningText } from "@/components/ui/ShiningText"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -508,7 +508,11 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                 </div>
             </main >
 
-
+            {messages.length === 0 && (
+                <div className="relative z-10">
+                    <Footer />
+                </div>
+            )}
         </div >
     )
 }
