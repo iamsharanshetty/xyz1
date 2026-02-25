@@ -798,7 +798,7 @@ function CreateAgentPageContent() {
                 <div className="flex flex-col gap-3">
                   {/* error display removed */}
                   <Button
-                    className="w-full h-11 bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-500/20"
+                    className="w-full h-11 bg-purple-600 text-white hover:bg-purple-700 shadow-lg shadow-purple-500/20"
                     disabled={isLoading || isRedirecting} // Disable during loading OR redirecting
                     onClick={async () => {
                       setIsLoading(true);

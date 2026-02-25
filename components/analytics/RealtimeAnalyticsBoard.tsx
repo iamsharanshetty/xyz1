@@ -110,10 +110,20 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
     // Metrics
     const totalEvents = analyticsData?.summary?.totalConversations ?? filteredEvents.length;
 
-    // Fix: Remove fake satisfaction calculation
-    const engagementRate = analyticsData?.summary?.satisfactionRate
-        ? Math.round(analyticsData.summary.satisfactionRate * 100)
-        : 0;
+    // Calculate real-time metrics
+    const now = new Date();
+
+    // Conversations Today (since midnight)
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const conversationsToday = filteredEvents.filter(e =>
+        e.event_type === 'conversation' && new Date(e.created_at) >= startOfToday
+    ).length;
+
+    // Interactions Last Hour
+    const oneHourAgo = new Date(now.getTime() - (60 * 60 * 1000));
+    const interactionsLastHour = filteredEvents.filter(e =>
+        new Date(e.created_at) >= oneHourAgo
+    ).length;
 
     // Chart Data Generation (Merged API data + Zero-fill)
     const generateChartData = () => {
@@ -228,20 +238,20 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
                     </div>
                     <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '100ms' }}>
                         <MetricCard
-                            title="Leads Captured"
-                            value={(analyticsData?.summary?.totalLeads || 0).toLocaleString()}
-                            trend={analyticsData?.summary?.totalLeads > 0 ? "+0" : "0"}
-                            subLabel="New"
+                            title="Conversations Today"
+                            value={conversationsToday.toLocaleString()}
+                            trend={conversationsToday > 0 ? "+0" : "0"}
+                            subLabel="Today"
                             trendDirection="neutral"
                             isPulsing={isPulsing}
                         />
                     </div>
                     <div className="animate-in fade-in slide-in-from-bottom-8 duration-700" style={{ animationDelay: '200ms' }}>
                         <MetricCard
-                            title="Satisfaction"
-                            value={`${engagementRate}%`}
+                            title="Interactions"
+                            value={interactionsLastHour.toLocaleString()}
                             trend="0%"
-                            subLabel="CSAT"
+                            subLabel="Last Hour"
                             trendDirection="neutral"
                             isPulsing={isPulsing}
                         />

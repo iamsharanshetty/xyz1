@@ -364,7 +364,7 @@ export function AgentInterface({ agent }: { agent: any }) {
                         )}
 
                         <iframe
-                            src={iframeUrl}
+                            src={iframeUrl || undefined}
                             onLoad={() => setIsPreviewLoading(false)}
                             style={{
                                 width: 1280,

@@ -21,7 +21,7 @@ export default async function PreviousAgentsPage() {
                     <p className="text-muted-foreground mt-1">Manage and monitor your deployed AI agents.</p>
                 </div>
                 <Link href="/dashboard/create">
-                    <Button className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/20">
+                    <Button className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
                         <Plus className="w-4 h-4 mr-2" />
                         New Agent
                     </Button>

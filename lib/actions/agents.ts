@@ -55,7 +55,12 @@ function parseAgentSettings(settings: Json): AgentSettings {
     matchThreshold: settingsObj.matchThreshold,
     temperature: settingsObj.temperature,
     maxTokens: settingsObj.maxTokens,
-    leadCaptureEnabled: settingsObj.leadCaptureEnabled,
+    // Interface customization
+    displayName: settingsObj.displayName,
+    welcomeMessage: settingsObj.welcomeMessage,
+    primaryColor: settingsObj.primaryColor,
+    logoUrl: settingsObj.logoUrl !== undefined ? settingsObj.logoUrl : "",
+
     webhookEnabled: settingsObj.webhookEnabled,
     webhookUrl: settingsObj.webhookUrl,
     crmEnabled: settingsObj.crmEnabled,

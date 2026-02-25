@@ -175,7 +175,7 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
               <p className="text-xs text-muted-foreground font-medium">Last Active</p>
               <div className="flex items-center gap-1.5">
                 <span className={cn("h-1.5 w-1.5 rounded-full animate-pulse", isRunning ? "bg-emerald-500" : "bg-slate-400")} />
-                <p className="text-sm font-bold text-foreground">{agent.lastActive}</p>
+                <p className="text-sm font-bold text-foreground" suppressHydrationWarning>{agent.lastActive}</p>
               </div>
             </div>
           </div>

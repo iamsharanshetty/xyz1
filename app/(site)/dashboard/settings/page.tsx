@@ -41,7 +41,7 @@ async function SettingsContent({
 function SettingsSkeleton() {
     return (
         <div className="space-y-6">
-            <Card className="p-6">
+            <Card className="p-6 border-none shadow-md bg-card rounded-xl">
                 <Skeleton className="h-6 w-40 mb-4" />
                 <div className="space-y-4">
                     <Skeleton className="h-10 w-full" />
@@ -49,7 +49,7 @@ function SettingsSkeleton() {
                     <Skeleton className="h-10 w-full" />
                 </div>
             </Card>
-            <Card className="p-6">
+            <Card className="p-6 border-none shadow-md bg-card rounded-xl">
                 <Skeleton className="h-6 w-40 mb-4" />
                 <Skeleton className="h-20 w-full" />
             </Card>
