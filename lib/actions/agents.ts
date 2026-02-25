@@ -16,13 +16,13 @@ type AgentRow = Database["public"]["Tables"]["agents"]["Row"];
 type AgentInsert = Database["public"]["Tables"]["agents"]["Insert"];
 type AgentUpdate = Database["public"]["Tables"]["agents"]["Update"];
 
-// ✅ FIXED: Agent interface that matches actual database schema
 export interface Agent {
   id: string;
   user_id: string;
   name: string;
-  role: "sales" | "support" | "training" | "custom";
-  status: "active" | "inactive" | "training";
+  role: string;
+  status: string;
+  website_url: string;
   settings: AgentSettings;
   created_at: string;
 }
@@ -90,8 +90,9 @@ function rowToAgent(row: AgentRow): Agent {
     id: row.id,
     user_id: row.user_id,
     name: row.name,
-    role: row.role as "sales" | "support" | "training" | "custom",
-    status: row.status as "active" | "inactive" | "training",
+    role: row.role,
+    status: row.status,
+    website_url: row.website_url,
     settings: parseAgentSettings(row.settings),
     created_at: row.created_at,
   };
@@ -470,9 +471,32 @@ export async function createAgent(data: {
     // Create default settings
     const defaultSettings = getDefaultAgentSettings(data.websiteUrl, data.role);
 
+    // Fetch branding data if logoUrl or summary is missing
+    let brandingData: any = {};
+    if (!data.settings?.logoUrl || !data.settings?.summary) {
+      try {
+        const { fetchWebsiteBranding } = await import("@/lib/services/branding");
+        brandingData = await fetchWebsiteBranding(data.websiteUrl);
+        logger.info("Successfully fetched branding during agent creation", {
+          url: data.websiteUrl,
+          hasLogo: !!brandingData.logoUrl,
+          hasDescription: !!brandingData.description
+        });
+      } catch (e) {
+        logger.warn("Failed to fetch branding during agent creation", { error: e });
+      }
+    }
+
     // Merge with user settings
     const settings: AgentSettings = {
       ...defaultSettings,
+      // Apply branding data if available and not overridden by user
+      summary: brandingData.description || defaultSettings.summary,
+      logoUrl: brandingData.logoUrl || defaultSettings.logoUrl,
+      primaryColor: brandingData.primaryColor || defaultSettings.primaryColor,
+      secondaryColor: brandingData.secondaryColor || defaultSettings.secondaryColor,
+      backgroundColor: brandingData.backgroundColor || defaultSettings.backgroundColor,
+      fontFamily: brandingData.fontFamily || defaultSettings.fontFamily,
       ...data.settings,
       name: data.name,
       url: data.websiteUrl,
@@ -606,6 +630,32 @@ export async function updateAgentSettings(
       error:
         error instanceof Error ? error.message : "Failed to update settings",
     };
+  }
+}
+
+/**
+ * Sync agent branding from its website URL
+ */
+export async function syncAgentBrandingAction(agentId: string) {
+  try {
+    const supabase = await createClient();
+    const { data: agent, error: fetchError } = await supabase
+      .from("agents")
+      .select("website_url")
+      .eq("id", agentId)
+      .single();
+
+    if (fetchError || !agent?.website_url) {
+      return { success: false, error: "No website URL found for this agent" };
+    }
+
+    const { fetchWebsiteBranding } = await import("@/lib/services/branding");
+    const branding = await fetchWebsiteBranding(agent.website_url);
+
+    return { success: true, branding };
+  } catch (error: any) {
+    logger.error("Error syncing branding", { error: error.message });
+    return { success: false, error: error.message };
   }
 }
 

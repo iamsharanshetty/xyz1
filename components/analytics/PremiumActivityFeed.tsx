@@ -82,36 +82,46 @@ export function PremiumActivityFeed({ activities, className }: PremiumActivityFe
                             </div>
                         ) : (
                             activities.map((activity, index) => (
-                                <div key={activity.id} className="relative pl-6 pb-1 last:pb-0 group">
+                                <div key={activity.id} className="relative pl-10 pb-6 last:pb-0 group">
                                     {/* Timeline line */}
                                     {index !== activities.length - 1 && (
-                                        <div className="absolute left-[11px] top-8 bottom-0 w-px bg-border group-last:hidden" />
+                                        <div className="absolute left-[15px] top-6 bottom-[-6px] w-[2px] bg-gradient-to-b from-border to-transparent rounded-full" />
                                     )}
 
                                     {/* Timeline dot */}
-                                    <div className="absolute left-0 top-1.5 h-6 w-6 rounded-full border bg-background flex items-center justify-center z-10 ring-4 ring-background">
+                                    <div className="absolute left-[3px] top-1 h-6 w-6 rounded-full flex items-center justify-center z-10 shadow-sm mix-blend-luminosity hover:mix-blend-normal transition-all duration-300">
+                                        <div className="absolute inset-0 rounded-full opacity-20" style={{
+                                            backgroundColor: activity.type === 'message' ? '#8C36D1' :
+                                                activity.type === 'click' ? '#f97316' :
+                                                    activity.type === 'signup' ? '#22c55e' : '#a855f7'
+                                        }} />
                                         {getIcon(activity.type)}
                                     </div>
 
-                                    <div className="flex flex-col gap-1">
+                                    <div className="flex flex-col gap-1.5 mt-0.5">
                                         <div className="flex items-center justify-between">
-                                            <p className="text-sm font-medium leading-none">
-                                                {activity.user?.name || "Anonymous User"}
+                                            <p className="text-sm font-semibold text-foreground tracking-tight">
+                                                {activity.user?.name || "Anonymous Visitor"}
                                             </p>
-                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                            <span className="text-[11px] font-medium text-muted-foreground/70 tracking-wider uppercase tabular-nums">
                                                 {new Date(activity.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                             </span>
                                         </div>
-                                        <p className="text-sm text-muted-foreground">
+                                        <p className="text-[13px] text-muted-foreground/90 leading-snug">
                                             {activity.description}
                                         </p>
                                         {activity.metadata && (
-                                            <div className="mt-1 flex flex-wrap gap-2">
-                                                {Object.entries(activity.metadata).map(([key, value]) => (
-                                                    <Badge key={key} variant="secondary" className="text-[10px] py-0 h-5">
-                                                        {key}: {String(value)}
-                                                    </Badge>
-                                                ))}
+                                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                                {Object.entries(activity.metadata).map(([key, value]) => {
+                                                    // Don't show timestamp in metadata since we show it above
+                                                    if (key === 'timestamp') return null;
+                                                    return (
+                                                        <Badge key={key} variant="secondary" className="px-2 py-0.5 text-[10px] font-medium bg-secondary/50 hover:bg-secondary text-secondary-foreground/80 border-transparent transition-colors rounded-md">
+                                                            <span className="opacity-60 mr-1 capitalize">{key.replace(/_/g, ' ')}:</span>
+                                                            {String(value)}
+                                                        </Badge>
+                                                    );
+                                                })}
                                             </div>
                                         )}
                                     </div>

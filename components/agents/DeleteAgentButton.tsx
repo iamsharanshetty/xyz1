@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Trash2 } from "lucide-react";
+import { Trash2, AlertTriangle, Loader2 } from "lucide-react";
 import { deleteAgent } from "@/lib/actions/agents";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
@@ -29,35 +29,71 @@ export function DeleteAgentButton({ agentId, agentName }: { agentId: string, age
     return (
         <>
             <Button
-                variant="destructive"
-                className="w-full"
+                variant="outline"
+                size="sm"
                 onClick={() => setIsConfirmOpen(true)}
+                className="shrink-0 border-red-300/50 dark:border-red-800/50 text-red-500 hover:bg-red-500/10 hover:border-red-400 hover:text-red-500 gap-2 transition-all"
             >
+                <Trash2 className="w-3.5 h-3.5" />
                 Delete Agent
             </Button>
 
             <Modal
                 isOpen={isConfirmOpen}
-                onClose={() => setIsConfirmOpen(false)}
-                title="Delete Agent"
-                className="sm:max-w-md"
+                onClose={() => !isDeleting && setIsConfirmOpen(false)}
+                title=""
+                className="sm:max-w-md glass-card border-none shadow-2xl rounded-3xl"
             >
-                <div className="space-y-4 py-4">
-                    <p className="text-sm text-gray-600 dark:text-gray-300">
-                        Are you sure you want to delete <strong>{agentName}</strong>? This action cannot be undone.
-                        All history and analytics for this agent will be permanently removed.
-                    </p>
-                    <div className="flex justify-end gap-3 pt-2">
-                        <Button variant="outline" onClick={() => setIsConfirmOpen(false)}>
+                <div className="space-y-6 pb-2">
+                    {/* Icon + Heading */}
+                    <div className="flex flex-col items-center text-center gap-4 pt-2">
+                        <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
+                            <AlertTriangle className="w-7 h-7 text-red-500" />
+                        </div>
+                        <div className="space-y-1.5">
+                            <h3 className="text-lg font-bold text-foreground tracking-tight">Delete Agent?</h3>
+                            <p className="text-sm text-muted-foreground leading-relaxed max-w-[280px] mx-auto">
+                                You're about to permanently delete{" "}
+                                <span className="font-semibold text-foreground">{agentName}</span>.
+                                This will remove all conversations, knowledge, and analytics.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Warning callout */}
+                    <div className="flex items-start gap-3 rounded-xl bg-red-500/5 border border-red-500/15 px-4 py-3">
+                        <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                        <p className="text-xs text-red-400 font-medium leading-relaxed">
+                            This action is <strong>irreversible</strong>. There is no way to recover a deleted agent or its data.
+                        </p>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3">
+                        <Button
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => setIsConfirmOpen(false)}
+                            disabled={isDeleting}
+                        >
                             Cancel
                         </Button>
                         <Button
-                            variant="destructive"
                             onClick={handleDelete}
                             disabled={isDeleting}
-                            className="bg-red-600 hover:bg-red-700 text-white"
+                            className="flex-1 bg-red-600 hover:bg-red-700 text-white border-none shadow-lg shadow-red-900/20 gap-2"
                         >
-                            {isDeleting ? "Deleting..." : "Confirm Delete"}
+                            {isDeleting ? (
+                                <>
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    Deleting...
+                                </>
+                            ) : (
+                                <>
+                                    <Trash2 className="w-4 h-4" />
+                                    Yes, Delete Agent
+                                </>
+                            )}
                         </Button>
                     </div>
                 </div>

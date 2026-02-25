@@ -159,9 +159,9 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     <Button
                         variant="outline"
                         role="combobox"
-                        className="w-[200px] justify-between bg-card border-border/50 text-sm font-medium text-foreground hover:bg-secondary hover:text-foreground transition-all h-9"
+                        className="w-9 md:w-[200px] justify-center md:justify-between bg-card border-border/50 text-sm font-medium text-foreground hover:bg-secondary hover:text-foreground transition-all h-9 px-2 md:px-3"
                     >
-                        <div className="flex items-center gap-2 truncate">
+                        <div className="flex items-center gap-2 min-w-0">
                             <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground overflow-hidden">
                                 {organization?.logo_url ? (
                                     <img src={organization.logo_url} alt={organization.name} className="w-full h-full object-cover" />
@@ -169,9 +169,9 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                                     <Building2 className="h-3 w-3 text-white" />
                                 )}
                             </div>
-                            <span className="truncate">{displayName}</span>
+                            <span className="truncate hidden md:inline">{displayName}</span>
                         </div>
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 hidden md:block" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-[200px]">

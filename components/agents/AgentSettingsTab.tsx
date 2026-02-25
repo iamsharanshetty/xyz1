@@ -225,16 +225,23 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
             </div>
 
             {/* Danger Zone */}
-            <Card className="rounded-2xl border-red-100/50 dark:border-red-900/20 bg-red-50/10 dark:bg-red-950/5">
-                <CardHeader>
-                    <CardTitle className="text-lg text-red-600 dark:text-red-400 flex items-center gap-2">
-                        <Trash2 className="w-5 h-5" /> Danger Zone
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
+            <Card className="rounded-2xl border border-red-200/40 dark:border-red-900/30 bg-transparent overflow-hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6">
+                    <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center shrink-0">
+                                <Trash2 className="w-3.5 h-3.5 text-red-500" />
+                            </div>
+                            <h4 className="text-sm font-semibold text-red-500 dark:text-red-400">Delete this agent</h4>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed pl-9">
+                            Permanently removes the agent, all its conversations, knowledge base, and analytics. This action <strong className="text-foreground">cannot be undone</strong>.
+                        </p>
+                    </div>
                     <DeleteAgentButton agentId={agent.id} agentName={agent.name} />
-                </CardContent>
+                </div>
             </Card>
+
         </div>
     );
 }

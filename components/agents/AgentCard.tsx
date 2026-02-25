@@ -18,6 +18,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/DropdownMenu";
 import { useState } from "react";
 import { duplicateAgent, archiveAgent, deleteAgent, updateAgentStatus } from "@/lib/actions/agents";
@@ -34,6 +35,7 @@ export interface AgentProps {
   conversations: string;
   lastActive: string;
   tags: string[];
+  logoUrl?: string;
 }
 
 export function AgentCard({ agent }: { agent: AgentProps }) {
@@ -90,9 +92,15 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
           {/* Header */}
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-violet-600/10 flex items-center justify-center text-primary font-bold text-lg shrink-0">
-                {agent.name.substring(0, 1)}
-              </div>
+              {agent.logoUrl ? (
+                <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-border/50 bg-white p-1 flex items-center justify-center">
+                  <img src={agent.logoUrl} alt={agent.name} className="w-full h-full object-contain" />
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-violet-600/10 flex items-center justify-center text-primary font-bold text-lg shrink-0">
+                  {agent.name.substring(0, 1)}
+                </div>
+              )}
               <div className="space-y-1 min-w-0">
                 <h3 className="font-bold text-foreground text-lg leading-tight truncate" title={agent.name}>{agent.name}</h3>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -108,25 +116,26 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
                 </div>
               </div>
             </div>
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 w-8 p-0 rounded-full hover:bg-secondary text-muted-foreground"
+                  className="h-8 w-8 p-0 rounded-full hover:bg-secondary text-muted-foreground transition-colors"
                   disabled={isLoading}
                 >
                   <MoreHorizontal className="h-5 w-5" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[160px]">
+              <DropdownMenuContent align="end" className="w-[160px] border-border/50 shadow-xl bg-card/80 backdrop-blur-xl">
                 <DropdownMenuItem onClick={handleDuplicate} className="gap-2 text-xs font-medium cursor-pointer">
                   <Copy className="h-3.5 w-3.5" /> Duplicate Agent
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleArchive} className="gap-2 text-xs font-medium cursor-pointer">
                   <Archive className="h-3.5 w-3.5" /> Archive Agent
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setIsDeleteModalOpen(true)} className="gap-2 text-xs font-medium text-destructive focus:text-destructive cursor-pointer">
+                <DropdownMenuSeparator className="bg-border/40" />
+                <DropdownMenuItem onClick={() => setIsDeleteModalOpen(true)} className="gap-2 text-xs font-medium text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer">
                   <Trash2 className="h-3.5 w-3.5" /> Delete Agent
                 </DropdownMenuItem>
               </DropdownMenuContent>
