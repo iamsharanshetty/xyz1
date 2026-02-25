@@ -14,6 +14,7 @@ import { IntegrationButton } from "@/components/agents/IntegrationButton";
 import { YourAgentTabButton } from "@/components/agents/YourAgentTabButton";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
+import { cn } from "@/lib/utils";
 
 interface PageProps {
   params: Promise<{ id: string }>;

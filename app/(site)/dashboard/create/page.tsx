@@ -399,83 +399,183 @@ function CreateAgentPageContent() {
     }
   };
 
+  const [customPersona, setCustomPersona] = React.useState({
+    roleName: "",
+    tone: "professional",
+    keyTopics: "",
+    specialInstructions: "",
+  });
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] animate-in fade-in duration-500">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] animate-in fade-in duration-500 py-10">
 
       {/* Step 1: Input */}
       {step === "input" && (
         <div className="w-full max-w-2xl space-y-8 text-center">
-          <div className="space-y-4">
+          <div className="space-y-3">
             <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400">
               Create New Agent
             </h1>
-            <p className="text-lg text-muted-foreground max-w-md mx-auto">
+            <p className="text-base text-muted-foreground max-w-md mx-auto leading-relaxed">
               Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
             </p>
           </div>
 
-          <Card className="border-purple-500/20 shadow-2xl shadow-purple-500/20 bg-card/80 backdrop-blur-sm overflow-hidden p-2">
-            <CardContent className="p-8 space-y-8">
-              <div className="space-y-4">
-                <div className="space-y-2 text-left">
-                  <label htmlFor="website-url" className="text-sm font-medium ml-1">
-                    Website URL
-                  </label>
-                  <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors">
-                      <ArrowRight className="h-5 w-5 rotate-[-45deg]" />
-                    </div>
-                    <Input
-                      id="website-url"
-                      placeholder="https://example.com"
-                      value={url}
-                      onChange={(e) => {
-                        setUrl(e.target.value);
-                      }}
-                      className="h-14 pl-12 text-lg bg-white/5 border-white/10 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none !ring-0 !ring-offset-0 focus:border-primary rounded-xl transition-all text-foreground placeholder:text-muted-foreground shadow-none"
-                      disabled={isLoading}
-                      autoFocus
-                    />
+          <Card className="border-purple-500/20 shadow-2xl shadow-purple-500/10 bg-card/80 backdrop-blur-sm overflow-hidden">
+            <CardContent className="p-8 space-y-7">
+
+              {/* Website URL */}
+              <div className="space-y-2 text-left">
+                <label htmlFor="website-url" className="text-sm font-semibold text-foreground ml-1 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+                  Website URL
+                </label>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors">
+                    <ArrowRight className="h-5 w-5 rotate-[-45deg]" />
                   </div>
-                  {/* error display removed */}
-                </div>
-
-
-                <div className="space-y-3 text-left">
-                  <label className="text-sm font-medium ml-1">Agent Personality</label>
-                  <RadioGroup
-                    value={selectedRole}
-                    onValueChange={(value) => setSelectedRole(value as AgentRole)}
-                    className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                  <Input
+                    id="website-url"
+                    placeholder="https://example.com"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    className="h-14 pl-12 text-base bg-secondary/50 border-border/60 focus-visible:ring-0 focus-visible:ring-offset-0 !ring-0 focus:border-primary/60 rounded-xl transition-all placeholder:text-muted-foreground"
                     disabled={isLoading}
-                  >
-                    {AGENT_ROLES.map((role) => (
+                    autoFocus
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground ml-1">We'll crawl and index up to 100 pages from this domain.</p>
+              </div>
+
+              {/* Agent Personality */}
+              <div className="space-y-3 text-left">
+                <label className="text-sm font-semibold text-foreground ml-1 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block" />
+                  Agent Personality
+                </label>
+                <RadioGroup
+                  value={selectedRole}
+                  onValueChange={(value) => setSelectedRole(value as AgentRole)}
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  disabled={isLoading}
+                >
+                  {AGENT_ROLES.map((role) => {
+                    const icons: Record<string, React.ReactNode> = {
+                      sales: <Sparkles className="w-4 h-4" />,
+                      support: <Bot className="w-4 h-4" />,
+                      custom: <Sparkles className="w-4 h-4" />,
+                    };
+                    return (
                       <label
                         key={role.id}
                         htmlFor={role.id}
                         className={cn(
-                          "relative flex items-center space-x-3 rounded-xl border border-purple-500/20 p-4 cursor-pointer transition-all duration-200 hover:border-purple-500/40 hover:bg-purple-500/5",
-                          selectedRole === role.id ? "border-purple-500 bg-purple-500/10 ring-1 ring-purple-500" : "bg-card"
+                          "relative flex flex-col gap-2 rounded-xl border p-4 cursor-pointer transition-all duration-200 hover:border-purple-500/50 hover:bg-purple-500/5 select-none",
+                          selectedRole === role.id
+                            ? "border-purple-500 bg-purple-500/10 ring-1 ring-purple-500/50 shadow-lg shadow-purple-500/10"
+                            : "border-border/50 bg-card"
                         )}
                       >
                         <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
-                        <div className={cn("flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-colors",
-                          selectedRole === role.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
-                        )}>
-                          <Bot className="w-5 h-5" />
+                        <div className="flex items-center gap-2.5">
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0",
+                            selectedRole === role.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
+                          )}>
+                            {icons[role.id] || <Bot className="w-4 h-4" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-sm text-foreground leading-tight">{role.label}</p>
+                          </div>
+                          {selectedRole === role.id && (
+                            <div className="w-4 h-4 rounded-full bg-primary flex items-center justify-center shrink-0">
+                              <Check className="w-2.5 h-2.5 text-white" />
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <p className="font-semibold text-foreground">{role.label}</p>
-                          <p className="text-xs text-muted-foreground">{role.description}</p>
-                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">{role.description}</p>
                       </label>
-                    ))}
-                  </RadioGroup>
-                </div>
+                    );
+                  })}
+                </RadioGroup>
+
+                {/* Custom Persona Expansion Panel */}
+                {selectedRole === "custom" && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.3, ease: "easeOut" }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-3 rounded-xl border border-purple-500/20 bg-purple-500/5 p-5 space-y-4">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Sparkles className="w-4 h-4 text-purple-400" />
+                        <p className="text-sm font-semibold text-purple-400">Configure your custom persona</p>
+                      </div>
+
+                      {/* Role / Job Title */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-muted-foreground">What role should this agent play?</label>
+                        <Input
+                          placeholder="e.g. Real Estate Advisor, Fitness Coach, Legal Assistant..."
+                          value={customPersona.roleName}
+                          onChange={(e) => setCustomPersona(p => ({ ...p, roleName: e.target.value }))}
+                          className="h-10 text-sm bg-background/50 border-border/60 focus:border-purple-500/50 rounded-lg"
+                        />
+                      </div>
+
+                      {/* Tone */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-muted-foreground">Preferred communication tone</label>
+                        <div className="flex flex-wrap gap-2">
+                          {["Professional", "Friendly", "Casual", "Formal", "Empathetic", "Concise"].map((t) => (
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => setCustomPersona(p => ({ ...p, tone: t.toLowerCase() }))}
+                              className={cn(
+                                "px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
+                                customPersona.tone === t.toLowerCase()
+                                  ? "bg-purple-500/15 text-purple-400 border-purple-500/40"
+                                  : "bg-background/50 border-border/50 text-muted-foreground hover:border-purple-500/30 hover:text-foreground"
+                              )}
+                            >
+                              {t}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Key Topics */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-muted-foreground">Key topics this agent should specialise in</label>
+                        <Input
+                          placeholder="e.g. property listings, mortgage advice, market trends..."
+                          value={customPersona.keyTopics}
+                          onChange={(e) => setCustomPersona(p => ({ ...p, keyTopics: e.target.value }))}
+                          className="h-10 text-sm bg-background/50 border-border/60 focus:border-purple-500/50 rounded-lg"
+                        />
+                      </div>
+
+                      {/* Special Instructions */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-muted-foreground">Any special instructions or rules? <span className="opacity-60">(optional)</span></label>
+                        <textarea
+                          rows={3}
+                          placeholder="e.g. Always recommend booking a consultation. Never discuss competitor products..."
+                          value={customPersona.specialInstructions}
+                          onChange={(e) => setCustomPersona(p => ({ ...p, specialInstructions: e.target.value }))}
+                          className="w-full rounded-lg border border-border/60 bg-background/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-purple-500/50 resize-none transition-colors"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
               </div>
 
               <Button
-                className="w-full h-14 text-lg font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01]"
+                className="w-full h-13 text-base font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] mt-2"
                 onClick={handleStart}
                 disabled={isLoading}
               >
@@ -492,8 +592,7 @@ function CreateAgentPageContent() {
             </CardContent>
           </Card>
         </div>
-      )
-      }
+      )}
 
       {/* Step 2: Generating */}
       {
@@ -594,7 +693,11 @@ function CreateAgentPageContent() {
                         name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
                         websiteUrl: url,
                         role: selectedRole,
-                        settings: { tone: "helpful" },
+                        settings: {
+                          tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
+                          ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
+                          ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
+                        },
                       });
 
                       if (res.success && res.agentId) {
@@ -706,7 +809,9 @@ function CreateAgentPageContent() {
                           websiteUrl: url,
                           role: selectedRole,
                           settings: {
-                            tone: "helpful",
+                            tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
+                            ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
+                            ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
                           },
                         });
 
