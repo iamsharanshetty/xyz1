@@ -6,7 +6,7 @@ import { Footer } from "@/components/Footer"
 
 export default function PricingPage() {
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col transition-colors selection:bg-purple-500/30">
+        <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors selection:bg-purple-500/30">
             <Navbar />
             <main className="flex-1">
                 <Pricing />
