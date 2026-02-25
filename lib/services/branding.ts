@@ -17,9 +17,23 @@ export interface BrandingData {
 
 /** Supported Google Font names we offer in the editor */
 const KNOWN_GOOGLE_FONTS = [
+    // Sans Serif (Clean, Modern)
     'Inter', 'Roboto', 'Poppins', 'Outfit', 'Lato', 'Montserrat', 'Open Sans',
-    'Nunito', 'Raleway', 'Playfair Display', 'Merriweather', 'Space Grotesk',
-    'DM Sans', 'Plus Jakarta Sans', 'Figtree',
+    'Nunito', 'Raleway', 'DM Sans', 'Plus Jakarta Sans', 'Figtree', 'Manrope',
+    'Lexend', 'Urbanist', 'Josefin Sans', 'Quicksand', 'Libre Franklin', 'Work Sans',
+
+    // Serif (Premium, Elegant)
+    'Playfair Display', 'Merriweather', 'Lora', 'Cormorant Garamond', 'Cinzel',
+    'Libre Baskerville', 'EB Garamond', 'Cardo', 'Crimson Text', 'Spectral',
+    'Old Standard TT', 'Baskervville',
+
+    // Display & Decorative
+    'Space Grotesk', 'Syncopate', 'Bebas Neue', 'Oswald',
+
+    // Script (Calligraphy, Handwritten)
+    'Pacifico', 'Dancing Script', 'Great Vibes', 'Allura', 'Alex Brush',
+    'Sacramento', 'Satisfy', 'Yellowtail', 'Marck Script', 'Damion', 'Cookie',
+    'Parisienne', 'Pinyon Script', 'Rochester', 'Petit Formal Script'
 ];
 
 // ── Regex helpers ─────────────────────────────────────────────────────────────
@@ -61,6 +75,20 @@ function linkHref(html: string, rel: string): string | undefined {
     );
     const m = html.match(re);
     return (m?.[1] ?? m?.[2])?.trim();
+}
+
+/** Decode common HTML entities */
+function decodeHTMLEntities(text: string): string {
+    if (!text) return "";
+    return text
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&apos;/g, "'")
+        .replace(/&#x27;/g, "'")
+        .replace(/&nbsp;/g, ' ');
 }
 
 /** Extract CSS custom properties from :root / html {} blocks */
@@ -130,94 +158,162 @@ function rgbToHex(match: string): string | null {
 export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
     if (!url.startsWith('http')) url = `https://${url}`;
 
-    try {
-        const res = await fetch(url, {
+    const doFetch = async () => {
+        return fetch(url, {
             headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+                'Accept-Language': 'en-US,en;q=0.9',
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache',
             },
-            signal: AbortSignal.timeout(10000),
+            signal: AbortSignal.timeout(15000),
             next: { revalidate: 3600 },
         });
+    };
 
-        if (!res.ok) return {};
+    try {
+        let res;
+        try {
+            res = await doFetch();
+        } catch (e: any) {
+            if (e.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' || e.message?.includes('certificate')) {
+                console.log("SSL verification failed, retrying with unauthorized allowed...");
+                const original = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+                process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+                try {
+                    res = await doFetch();
+                } finally {
+                    process.env.NODE_TLS_REJECT_UNAUTHORIZED = original;
+                }
+            } else {
+                throw e;
+            }
+        }
+
+        if (!res.ok) {
+            console.warn(`Branding fetch failed with status: ${res.status} ${res.statusText}`);
+            return {};
+        }
 
         let html = await res.text();
         const data: BrandingData = {};
 
-        // 1. Meta Discovery
-        data.title = metaProp(html, 'og:title') ?? metaName(html, 'title') ?? html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
-        data.description = metaProp(html, 'og:description') ?? metaName(html, 'description');
+        // 1. CSS Discovery (Linked files)
+        const cssLinks = html.match(/<link[^>]+rel=["']stylesheet["'][^>]*href=["']([^"']+)["']/gi) || [];
+        const externalStyles: string[] = [];
+        for (const link of cssLinks.slice(0, 3)) { // Check top 3 CSS files
+            const match = link.match(/href=["']([^"']+)["']/i);
+            if (match) {
+                const absoluteCssUrl = resolve(match[1], url);
+                if (absoluteCssUrl) {
+                    try {
+                        const cssRes = await fetch(absoluteCssUrl, {
+                            headers: { 'User-Agent': 'Mozilla/5.0' },
+                            signal: AbortSignal.timeout(5000)
+                        });
+                        if (cssRes.ok) externalStyles.push(await cssRes.text());
+                    } catch { /* ignore css fetch errors */ }
+                }
+            }
+        }
+        const combinedStyles = html + "\n" + externalStyles.join("\n");
 
-        // 2. DNA Color Extraction (Multi-Vector)
-        const cssVars = extractCSSVars(html);
+        // 2. Meta Discovery
+        const rawTitle = metaProp(html, 'og:title') ?? metaName(html, 'title') ?? html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
+        data.title = rawTitle ? decodeHTMLEntities(rawTitle) : undefined;
+
+        const rawDesc = metaProp(html, 'og:description') ?? metaName(html, 'description');
+        data.description = rawDesc ? decodeHTMLEntities(rawDesc) : undefined;
+
+        // 3. DNA Color Extraction (Multi-Vector)
+        const cssVars = extractCSSVars(combinedStyles);
         let primaryColor =
             metaName(html, 'theme-color') ??
             cssVars['--primary'] ??
             cssVars['--brand'] ??
             cssVars['--accent'] ??
-            cssVars['--main-color'];
+            cssVars['--main-color'] ??
+            cssVars['--primary-color'] ??
+            cssVars['--brand-primary'];
 
         if (!primaryColor || !isHex(primaryColor)) {
             // Find ALL hex and rgb colors
-            const hexMatches = html.match(/#[0-9a-fA-F]{3,6}(?=[;'"\s!\}])/g) || [];
-            const rgbMatches = html.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/g) || [];
+            const hexMatches = combinedStyles.match(/#[0-9a-fA-F]{3,6}(?=[;'"\s!\}])/g) || [];
+            const rgbMatches = combinedStyles.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/g) || [];
+            const gradMatches = combinedStyles.match(/linear-gradient\([^)]+\)/gi) || [];
 
             const allPossibleColors = [
                 ...hexMatches.map(h => normaliseHex(h).toUpperCase()),
                 ...rgbMatches.map(r => rgbToHex(r)).filter(Boolean) as string[]
             ];
 
+            // Extract colors from gradients
+            gradMatches.forEach(g => {
+                const innerHex = g.match(/#[0-9a-fA-F]{3,6}/g) || [];
+                innerHex.forEach(h => allPossibleColors.push(normaliseHex(h).toUpperCase()));
+                const innerRgb = g.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/g) || [];
+                innerRgb.forEach(r => {
+                    const h = rgbToHex(r);
+                    if (h) allPossibleColors.push(h.toUpperCase());
+                });
+            });
+
+            const commonFrameworkColors = new Set(['#2563EB', '#3B82F6', '#1D4ED8', '#1E40AF', '#111827', '#374151', '#4B5563', '#9CA3AF', '#D1D5DB', '#E5E7EB', '#F3F4F6', '#F9FAFB', '#FFFFFF', '#000000']);
             const scores: Record<string, number> = {};
 
             allPossibleColors.forEach(h => {
                 const l = getLightness(h);
                 const s = getSaturation(h);
+                const isCommon = commonFrameworkColors.has(h);
 
                 // 1. Primary Candidates: Vibrant Brand Range
                 if (l > 15 && l < 235 && s > 0.1) {
-                    // Huge weight on saturation for Primary
-                    const saliency = (s * s * s * 30) + 1;
-                    scores[h] = (scores[h] || 0) + saliency;
+                    let weight = (s * s * s * 30) + 1;
+                    if (isCommon) weight *= 0.1; // Penalise common framework colors
+                    scores[h] = (scores[h] || 0) + weight;
                 }
 
-                // 2. Secondary Candidates: Can be neutral (White/Light Gray)
-                // If it's very light (L > 230), we track it as a secondary potential
-                if (l > 230) {
-                    scores[h] = (scores[h] || 0) + 0.5; // Lower base score for neutrals
+                // 2. Secondary Candidates
+                if (l > 230 && !isCommon) {
+                    scores[h] = (scores[h] || 0) + 0.5;
                 }
             });
 
-            // Contextual Boost: Look for colors in typical brand locations
-            const brandPatterns = [
-                /class=[^>]+primary[^>]+style=[^>]+#([0-9a-fA-F]{3,6})/gi,
-                /class=[^>]+brand[^>]+style=[^>]+#([0-9a-fA-F]{3,6})/gi,
-                /id=[^>]+logo[^>]+style=[^>]+#([0-9a-fA-F]{3,6})/gi,
-                /background-color:\s*#([0-9a-fA-F]{3,6})/gi,
-                /fill=["']#([0-9a-fA-F]{3,6})["']/gi, // SVG logos
-                /color:\s*#([0-9a-fA-F]{3,6})/gi // Text colors can be brand colors too
+            // Contextual Boost - MUCH higher weights for specific locations
+            const highValuePatterns = [
+                { re: /\.(?:brand|navbar|primary|btn-primary|accent)[^{]*\{[^}]*(?:background|color|border)[^:]*:\s*#([0-9a-fA-F]{3,6})/gi, weight: 100 },
+                { re: /#(?:brand|header|logo|nav)[^{]*\{[^}]*(?:background|color|border)[^:]*:\s*#([0-9a-fA-F]{3,6})/gi, weight: 100 },
+                { re: /background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/gi, weight: 20 },
+                { re: /linear-gradient\([^)]+#([0-9a-fA-F]{3,6})/gi, weight: 50 },
+                { re: /fill=["']#([0-9a-fA-F]{3,6})["']/gi, weight: 80 }, // SVGs are often brand colors
+                { re: /stroke=["']#([0-9a-fA-F]{3,6})["']/gi, weight: 40 }
             ];
 
-            brandPatterns.forEach(re => {
+            highValuePatterns.forEach(({ re, weight }) => {
                 let m: RegExpExecArray | null;
-                while ((m = re.exec(html)) !== null) {
+                while ((m = re.exec(combinedStyles)) !== null) {
                     const h = normaliseHex("#" + m[1]).toUpperCase();
-                    if (scores[h]) scores[h] *= 12; // Even bigger boost
+                    if (scores[h]) scores[h] *= weight;
+                    else if (isHex(h)) scores[h] = weight;
                 }
             });
 
             const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+            // console.log("Top colors found:", sorted.slice(0, 10));
 
             if (sorted.length > 0) {
-                // Pick the most "Brand-like" color as primary (highest score)
-                // BUT if the top score is a neutral, pick the next vibrant one for primary
-                const firstVibrant = sorted.find(([color]) => getSaturation(color) > 0.15 && getLightness(color) < 220);
+                // Prefer a vibrant color as primary if possible, but don't skip very high-scored ones
+                // Increased lightness threshold to 235 to catch bright gold/vibrants
+                const firstVibrant = sorted.slice(0, 5).find(([color, score]) =>
+                    getSaturation(color) > 0.15 && getLightness(color) < 240 && getLightness(color) > 15
+                );
                 primaryColor = firstVibrant ? firstVibrant[0] : sorted[0][0];
 
-                // Pick a secondary that has high contrast from primary
+                // For secondary, look for contrast OR another high-scored color
                 const second = sorted.find(([color]) =>
                     color !== primaryColor &&
-                    Math.abs(getLightness(color) - getLightness(primaryColor as string)) > 50
+                    (Math.abs(getLightness(color) - getLightness(primaryColor as string)) > 60 || getSaturation(color) > 0.3)
                 );
                 if (second) data.secondaryColor = second[0];
             }
@@ -227,7 +323,20 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
             data.primaryColor = normaliseHex(primaryColor);
         }
 
-        // 3. Logo Discovery
+        // 4. Background Discovery
+        const bodyBgMatch = combinedStyles.match(/body\s*\{[^}]*background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/i) ??
+            html.match(/<body[^>]+style=[^>]*background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/i);
+
+        if (bodyBgMatch) {
+            data.backgroundColor = normaliseHex("#" + bodyBgMatch[1]);
+        } else {
+            const bgVar = cssVars['--background'] ?? cssVars['--bg-color'] ?? cssVars['--body-bg'] ?? cssVars['--site-bg'];
+            if (bgVar && isHex(bgVar)) {
+                data.backgroundColor = normaliseHex(bgVar);
+            }
+        }
+
+        // 5. Logo Discovery
         const appleIcon = linkHref(html, 'apple-touch-icon');
         const icon = linkHref(html, 'icon') ?? linkHref(html, 'shortcut icon');
         const ogImage = metaProp(html, 'og:image');
@@ -237,17 +346,36 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
             resolve(icon, url) ??
             resolve(ogImage, url);
 
-        // 4. Font Discovery
-        const gfMatch = html.match(/fonts\.googleapis\.com\/css[^"']+family=([^&"'|]+)/i);
-        if (gfMatch) {
-            const raw = decodeURIComponent(gfMatch[1]).split(':')[0].replace(/\+/g, ' ').trim();
-            if (KNOWN_GOOGLE_FONTS.some(f => f.toLowerCase() === raw.toLowerCase())) {
-                data.fontFamily = raw;
+        // 6. Font Discovery
+        // More robust Google Font detection
+        const fontLinks = combinedStyles.match(/family=([^&"'|:]+)/gi) || [];
+        for (const link of fontLinks) {
+            const raw = decodeURIComponent(link.split('=')[1]).replace(/\+/g, ' ').trim();
+            const cleanName = raw.split(',')[0].replace(/['"]/g, '');
+            const known = KNOWN_GOOGLE_FONTS.find(f => f.toLowerCase() === cleanName.toLowerCase());
+            if (known) {
+                data.fontFamily = known;
+                break;
+            }
+        }
+
+        if (!data.fontFamily) {
+            // Check body font-family more carefully
+            const fontRe = /font-family:\s*['"]?([^,'";}]+)/gi;
+            let m;
+            while ((m = fontRe.exec(combinedStyles)) !== null) {
+                const raw = m[1].trim().replace(/['"]/g, '');
+                const known = KNOWN_GOOGLE_FONTS.find(f => f.toLowerCase() === raw.toLowerCase());
+                if (known) {
+                    data.fontFamily = known;
+                    break;
+                }
             }
         }
 
         return data;
     } catch (err) {
+        console.error("Branding fetch error:", err);
         return {};
     }
 }

@@ -34,6 +34,7 @@ export interface AgentProps {
   conversations: string;
   lastActive: string;
   tags: string[];
+  logoUrl?: string;
 }
 
 export function AgentCard({ agent }: { agent: AgentProps }) {
@@ -90,9 +91,15 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
           {/* Header */}
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-violet-600/10 flex items-center justify-center text-primary font-bold text-lg shrink-0">
-                {agent.name.substring(0, 1)}
-              </div>
+              {agent.logoUrl ? (
+                <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-border/50 bg-white p-1 flex items-center justify-center">
+                  <img src={agent.logoUrl} alt={agent.name} className="w-full h-full object-contain" />
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/10 to-violet-600/10 flex items-center justify-center text-primary font-bold text-lg shrink-0">
+                  {agent.name.substring(0, 1)}
+                </div>
+              )}
               <div className="space-y-1 min-w-0">
                 <h3 className="font-bold text-foreground text-lg leading-tight truncate" title={agent.name}>{agent.name}</h3>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">

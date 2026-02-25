@@ -6,12 +6,12 @@ import { AgentWithStats, getAgentsWithStats } from "@/lib/actions/agents";
 import { AgentCard, AgentProps } from "@/components/agents/AgentCard";
 import { EmptyStateCard } from "@/components/agents/EmptyStateCard";
 import { FilterBar } from "@/components/agents/FilterBar";
+import { decodeHTMLEntities } from "@/lib/utils";
 
 // Function to map DB Agent to AgentProps
 function mapAgentToProp(agent: AgentWithStats): AgentProps {
     const settings = (agent.settings as any) || {};
 
-    // Helper for "Relative Time" (Simple version)
     const getRelativeTime = (dateStr: string | null) => {
         if (!dateStr) return "Never";
         const date = new Date(dateStr);
@@ -24,16 +24,32 @@ function mapAgentToProp(agent: AgentWithStats): AgentProps {
         return date.toLocaleDateString();
     };
 
+    const getWebsiteHostname = (url: string | null) => {
+        if (!url) return null;
+        try {
+            const normalized = url.startsWith('http') ? url : 'https://' + url;
+            return new URL(normalized).hostname;
+        } catch {
+            return null;
+        }
+    };
+
+    const hostname = getWebsiteHostname(agent.website_url || settings.url);
+    const logoFallback = hostname ? `https://www.google.com/s2/favicons?domain=${hostname}&sz=128` : undefined;
+    const descFallback = hostname ? `AI-powered representative for ${hostname}.` : "No description provided.";
+    const rawDescription = settings.summary || settings.description || descFallback;
+
     return {
         id: agent.id,
-        name: agent.name,
+        name: decodeHTMLEntities(agent.name),
         type: (agent.role as any) || "Custom",
         status: agent.status,
-        description: settings.summary || settings.description || "No description provided.",
+        description: decodeHTMLEntities(rawDescription),
         website: agent.website_url || settings.url || "unknown",
         conversations: agent.conversations_count.toString(),
         lastActive: getRelativeTime(agent.last_active),
         tags: [agent.role, "AI"],
+        logoUrl: settings.logoUrl || logoFallback,
     };
 }
 
@@ -63,8 +79,6 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
 
         const handleConversationChange = async (payload: any) => {
             console.log('Grid: Conversation change detected', payload);
-            // Re-fetch all agents with stats to keep it simple and accurate
-            // (Alternative: manually increment the specific agent's count)
             try {
                 const updatedAgents = await getAgentsWithStats();
                 setAgents(updatedAgents);
@@ -103,17 +117,13 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
 
         // Status Filter
         if (statusFilter) {
-            // Note: DB status is lowercase 'running', 'paused', 'active', 'archived', 'draft'
-            // statusFilter values: "Running", "Paused", "Draft"
             const dbStatus = statusFilter.toLowerCase();
-            // Handle mapping if needed. 'Running' matches 'active' or 'running'
             if (statusFilter === "Running") {
                 result = result.filter(a => a.status === 'running' || a.status === 'active');
             } else {
                 result = result.filter(a => a.status === dbStatus);
             }
         } else {
-            // Default: Hide archived agents
             result = result.filter(a => a.status !== 'archived');
         }
 
