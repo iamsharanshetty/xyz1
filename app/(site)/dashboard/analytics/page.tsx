@@ -31,9 +31,9 @@ export default async function AnalyticsPage() {
     }
 
     return (
-        <div className="p-8">
-            <div className="mb-8">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground">Analytics</h1>
+        <div className="space-y-8 animate-in fade-in duration-500">
+            <div className="mb-6 md:mb-8">
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">Analytics</h1>
                 <p className="text-muted-foreground mt-2">
                     Real-time insights and performance metrics
                 </p>

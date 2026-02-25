@@ -70,10 +70,10 @@ export default async function DashboardLayout({
             {/* Main Content */}
             <div className="flex-1 md:ml-72 flex flex-col min-h-screen bg-background transition-colors">
                 {/* Header */}
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border/50 px-8 py-4 flex items-center justify-between transition-colors">
-                    <div className="md:hidden flex items-center gap-4">
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border/50 px-4 md:px-8 py-3 md:py-4 flex items-center justify-between transition-colors">
+                    <div className="md:hidden flex items-center gap-2">
                         <MobileNav />
-                        <span className="font-bold text-lg dark:text-white">Alenta AI</span>
+                        <span className="font-bold text-base dark:text-white truncate max-w-[100px]">Alenta AI</span>
                     </div>
 
                     {/* Left side of header (Page Title) */}
@@ -82,8 +82,10 @@ export default async function DashboardLayout({
                     </div>
 
                     {/* Right side: User & Company */}
-                    <div className="flex items-center gap-4 ml-auto">
-                        <ThemeToggle />
+                    <div className="flex items-center gap-2 md:gap-4 ml-auto">
+                        <div className="hidden sm:block">
+                            <ThemeToggle />
+                        </div>
 
                         <TeamSwitcher
                             initialOrganization={initialOrganization}
@@ -100,7 +102,7 @@ export default async function DashboardLayout({
                     </div>
                 </header>
 
-                <main className="flex-1 p-8">
+                <main className="flex-1 p-4 md:p-8">
                     {children}
                 </main>
             </div>

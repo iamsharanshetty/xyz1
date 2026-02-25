@@ -16,7 +16,7 @@ export interface BrandingData {
 }
 
 /** Supported Google Font names we offer in the editor */
-const KNOWN_GOOGLE_FONTS = [
+export const KNOWN_GOOGLE_FONTS = [
     // Sans Serif (Clean, Modern)
     'Inter', 'Roboto', 'Poppins', 'Outfit', 'Lato', 'Montserrat', 'Open Sans',
     'Nunito', 'Raleway', 'DM Sans', 'Plus Jakarta Sans', 'Figtree', 'Manrope',
@@ -34,6 +34,13 @@ const KNOWN_GOOGLE_FONTS = [
     'Pacifico', 'Dancing Script', 'Great Vibes', 'Allura', 'Alex Brush',
     'Sacramento', 'Satisfy', 'Yellowtail', 'Marck Script', 'Damion', 'Cookie',
     'Parisienne', 'Pinyon Script', 'Rochester', 'Petit Formal Script'
+];
+
+export const SCRIPT_FONTS = [
+    'Pacifico', 'Dancing Script', 'Great Vibes', 'Allura', 'Alex Brush',
+    'Sacramento', 'Satisfy', 'Yellowtail', 'Marck Script', 'Damion', 'Cookie',
+    'Parisienne', 'Pinyon Script', 'Rochester', 'Petit Formal Script',
+    'Bebas Neue', 'Syncopate' // Display fonts that are hard to read as body text
 ];
 
 // ── Regex helpers ─────────────────────────────────────────────────────────────

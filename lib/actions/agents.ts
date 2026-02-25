@@ -629,6 +629,32 @@ export async function updateAgentSettings(
 }
 
 /**
+ * Sync agent branding from its website URL
+ */
+export async function syncAgentBrandingAction(agentId: string) {
+  try {
+    const supabase = await createClient();
+    const { data: agent, error: fetchError } = await supabase
+      .from("agents")
+      .select("website_url")
+      .eq("id", agentId)
+      .single();
+
+    if (fetchError || !agent?.website_url) {
+      return { success: false, error: "No website URL found for this agent" };
+    }
+
+    const { fetchWebsiteBranding } = await import("@/lib/services/branding");
+    const branding = await fetchWebsiteBranding(agent.website_url);
+
+    return { success: true, branding };
+  } catch (error: any) {
+    logger.error("Error syncing branding", { error: error.message });
+    return { success: false, error: error.message };
+  }
+}
+
+/**
  * Update agent name, role, and settings together
  */
 export async function updateAgent(

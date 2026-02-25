@@ -21,9 +21,11 @@ import {
     Plus,
     Eye,
     RotateCcw,
-    Bot
+    Bot,
+    Sparkles
 } from "lucide-react"
-import { updateAgentSettings } from "@/lib/actions/agents"
+import { updateAgentSettings, syncAgentBrandingAction } from "@/lib/actions/agents"
+import { KNOWN_GOOGLE_FONTS } from "@/lib/services/branding"
 import { showError, showSuccess } from "@/lib/utils/notifications"
 import { isValidHex } from "@/lib/utils/colors"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/Tooltip"
@@ -127,6 +129,7 @@ export function AgentInterface({ agent }: { agent: any }) {
     const [headerStyle, setHeaderStyle] = useState<HeaderStyle>("glassmorphism");
     const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
     const [newQuestion, setNewQuestion] = useState("");
+    const [isSyncing, setIsSyncing] = useState(false);
 
     // Sync state with props when agent changes (e.g. after router.refresh())
     useEffect(() => {
@@ -190,6 +193,32 @@ export function AgentInterface({ agent }: { agent: any }) {
         return () => observer.disconnect();
     }, []);
 
+    async function handleSyncBranding() {
+        setIsSyncing(true);
+        try {
+            const result = await syncAgentBrandingAction(agent.id);
+            if (result.success && result.branding) {
+                const b = result.branding;
+                if (b.primaryColor) setPrimaryColor(b.primaryColor);
+                if (b.secondaryColor) setSecondaryColor(b.secondaryColor);
+                if (b.fontFamily) setFontFamily(b.fontFamily);
+                if (b.logoUrl) setLogoUrl(b.logoUrl);
+
+                // Prettify name if possible
+                const { formatAgentName } = await import("@/lib/utils");
+                if (b.title) setDisplayName(formatAgentName(b.title));
+
+                showSuccess("Branding synced from website!");
+            } else {
+                showError(result.error || "Failed to sync branding");
+            }
+        } catch (error: any) {
+            showError(error.message || "Sync failed");
+        } finally {
+            setIsSyncing(false);
+        }
+    }
+
     async function handleSave() {
         setIsSaving(true);
         try {
@@ -222,34 +251,38 @@ export function AgentInterface({ agent }: { agent: any }) {
         setShowResetConfirm(false);
         setIsSaving(true);
 
-        // Immediate local state update for snappy UI
-        setDisplayName(agent.name);
-        setWelcomeMessage("");
-        setLogoUrl("");
-        setPrimaryColor("#6366f1");
-        setSecondaryColor("#8b5cf6");
-        setBackgroundColor("");
-        setFontFamily("Inter");
-        setBubbleShape("rounded");
-        setHeaderStyle("glassmorphism");
-        setSuggestedQuestions([]);
-
         try {
-            const result = await updateAgentSettings(agent.id, {
-                displayName: agent.name,
+            const result = await syncAgentBrandingAction(agent.id);
+            let b = result.success ? result.branding : null;
+
+            const { formatAgentName } = await import("@/lib/utils");
+
+            // Update local state
+            setDisplayName(b?.title ? formatAgentName(b.title) : agent.name);
+            setWelcomeMessage("");
+            setLogoUrl(b?.logoUrl || "");
+            setPrimaryColor(b?.primaryColor || "#6366f1");
+            setSecondaryColor(b?.secondaryColor || "#8b5cf6");
+            setBackgroundColor(b?.backgroundColor || "");
+            setFontFamily(b?.fontFamily || "Inter");
+            setBubbleShape("rounded");
+            setHeaderStyle("glassmorphism");
+            setSuggestedQuestions([]);
+
+            await updateAgentSettings(agent.id, {
+                displayName: b?.title ? formatAgentName(b.title) : agent.name,
                 welcomeMessage: "",
-                logoUrl: "",
-                primaryColor: "#6366f1",
-                secondaryColor: "#8b5cf6",
-                backgroundColor: "",
-                fontFamily: "Inter",
+                logoUrl: b?.logoUrl || "",
+                primaryColor: b?.primaryColor || "#6366f1",
+                secondaryColor: b?.secondaryColor || "#8b5cf6",
+                backgroundColor: b?.backgroundColor || "",
+                fontFamily: b?.fontFamily || "Inter",
                 chatBubbleShape: "rounded",
                 headerStyle: "glassmorphism",
                 suggestedQuestions: [],
             });
 
-            if (result.error) throw new Error(result.error);
-            showSuccess("Settings reset to factory defaults");
+            showSuccess(b ? "Settings reset to website branding" : "Settings reset to factory defaults");
             router.refresh();
         } catch (error: any) {
             showError(error.message || "Reset failed");
@@ -292,21 +325,21 @@ export function AgentInterface({ agent }: { agent: any }) {
     }
 
     return (
-        <div className="flex flex-col gap-12 pb-24 font-['Helvetica_Neue',Helvetica,Arial,sans-serif]">
+        <div className="flex flex-col gap-8 md:gap-12 pb-12 md:pb-24 font-['Helvetica_Neue',Helvetica,Arial,sans-serif]">
             {/* ── Top Section: Landscape Live Replica ────────────────────── */}
-            <div className="space-y-6">
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 px-2">
+            <div className="space-y-4 md:space-y-6">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 px-2">
                     <div className="space-y-1">
-                        <h3 className="text-3xl font-black tracking-tight">
-                            DESKTOP PREVIEW
+                        <h3 className="text-xl md:text-3xl font-black tracking-tight">
+                            LIVE PREVIEW
                         </h3>
                         <p className="text-sm text-muted-foreground font-medium">
-                            An exact live replica of the agent interface in landscape mode.
+                            An exact live replica of the agent interface.
                         </p>
                     </div>
-                    <div className="bg-primary/10 border border-primary/30 px-4 py-2 rounded-2xl flex items-center gap-3">
-                        <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_12px_rgba(34,197,94,0.6)]" />
-                        <span className="text-xs font-black uppercase tracking-tighter text-primary">Live Edge Sync Active</span>
+                    <div className="bg-primary/10 border border-primary/30 px-3 md:px-4 py-1.5 md:py-2 rounded-2xl flex items-center gap-2 md:gap-3">
+                        <div className="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_12px_rgba(34,197,94,0.6)]" />
+                        <span className="text-xs font-black uppercase tracking-tighter text-primary">Live Sync Active</span>
                     </div>
                 </div>
 
@@ -367,15 +400,41 @@ export function AgentInterface({ agent }: { agent: any }) {
                     {/* Identity Card */}
                     <Card className="border-border/40 bg-background/50 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2">
-                                <MessageSquare className="w-5 h-5 text-blue-400" />
-                                Agent Identity
-                            </CardTitle>
-                            <CardDescription>Configure how your agent presents itself.</CardDescription>
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        <MessageSquare className="w-5 h-5 text-blue-400" />
+                                        Agent Identity
+                                    </CardTitle>
+                                    <CardDescription>Configure how your agent presents itself.</CardDescription>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="rounded-xl gap-2 text-muted-foreground hover:text-primary transition-colors"
+                                    onClick={handleSyncBranding}
+                                    disabled={isSyncing}
+                                >
+                                    <Sparkles className="w-3.5 h-3.5" />
+                                    <span className="text-[11px] font-bold uppercase tracking-tight">Auto-Fill</span>
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
-                                <Label htmlFor="display-name">Display Name</Label>
+                                <Label htmlFor="display-name" className="flex items-center justify-between px-1">
+                                    Display Name
+                                    <button
+                                        onClick={async () => {
+                                            const { formatAgentName } = await import("@/lib/utils");
+                                            setDisplayName(formatAgentName(displayName));
+                                        }}
+                                        className="text-[10px] font-bold uppercase tracking-widest text-primary/40 hover:text-primary transition-colors flex items-center gap-1"
+                                    >
+                                        <Sparkles className="w-2.5 h-2.5" />
+                                        Prettify
+                                    </button>
+                                </Label>
                                 <Input
                                     id="display-name"
                                     value={displayName}
@@ -503,11 +562,29 @@ export function AgentInterface({ agent }: { agent: any }) {
                 <div className="space-y-8">
                     <Card className="border-border/40 bg-background/50 backdrop-blur-sm">
                         <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2">
-                                <Palette className="w-5 h-5 text-pink-400" />
-                                Visual Theme
-                            </CardTitle>
-                            <CardDescription>Customize the appearance of your agent's interface.</CardDescription>
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        <Palette className="w-5 h-5 text-pink-400" />
+                                        Visual Theme
+                                    </CardTitle>
+                                    <CardDescription>Customize the appearance of your agent's interface.</CardDescription>
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="rounded-xl gap-2 border-primary/20 hover:border-primary/40 text-primary"
+                                    onClick={handleSyncBranding}
+                                    disabled={isSyncing}
+                                >
+                                    {isSyncing ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                        <Wand2 className="w-3.5 h-3.5" />
+                                    )}
+                                    Sync from Website
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent className="space-y-10">
                             {/* Color Inputs */}
@@ -546,11 +623,11 @@ export function AgentInterface({ agent }: { agent: any }) {
                                             </div>
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="Inter">Inter (Default)</SelectItem>
-                                            <SelectItem value="Roboto">Roboto</SelectItem>
-                                            <SelectItem value="Outfit">Outfit</SelectItem>
-                                            <SelectItem value="Montserrat">Montserrat</SelectItem>
-                                            <SelectItem value="Playfair Display">Playfair Display</SelectItem>
+                                            <div className="max-h-[300px] overflow-y-auto">
+                                                {KNOWN_GOOGLE_FONTS.map(font => (
+                                                    <SelectItem key={font} value={font}>{font}</SelectItem>
+                                                ))}
+                                            </div>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -599,7 +676,7 @@ export function AgentInterface({ agent }: { agent: any }) {
             </div>
 
             {/* ── Action Buttons ────────────────────────────────────────────── */}
-            <div className="mt-12 pt-8 border-t border-border/40 flex flex-col sm:flex-row items-center justify-center gap-6">
+            <div className="mt-6 md:mt-12 pt-6 md:pt-8 border-t border-border/40 flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-6">
                 <Button
                     variant="ghost"
                     onClick={handleReset}
@@ -614,7 +691,7 @@ export function AgentInterface({ agent }: { agent: any }) {
                     variant="default"
                     onClick={handleSave}
                     disabled={isSaving}
-                    className="rounded-[20px] px-12 h-14 text-sm font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all w-full sm:w-auto min-w-[240px]"
+                    className="rounded-2xl px-12 h-14 text-sm font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all w-full sm:w-auto min-w-[240px]"
                     style={{
                         background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
                         boxShadow: '0 10px 40px -10px rgba(99, 102, 241, 0.5)'

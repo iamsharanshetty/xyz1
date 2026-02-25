@@ -257,9 +257,9 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                         <CardContent className="space-y-4">
                             <div className="space-y-2">
                                 <Label htmlFor="kb-url">Website URL</Label>
-                                <div className="flex gap-2">
+                                <div className="flex flex-col sm:flex-row gap-2">
                                     <div className="relative flex-1">
-                                        <Globe className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <Globe className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                         <Input
                                             id="kb-url"
                                             placeholder="https://example.com"
@@ -268,7 +268,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                                             className="pl-9"
                                         />
                                     </div>
-                                    <Button onClick={handleIngest} disabled={isIngesting || !kbUrl}>
+                                    <Button onClick={handleIngest} disabled={isIngesting || !kbUrl} className="shrink-0">
                                         {isIngesting ? (
                                             <>
                                                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -400,7 +400,7 @@ function ScrapedPagesCard({
 
     return (
         <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <div className="flex items-center gap-2">
                         <CardTitle>{title}</CardTitle>
@@ -413,7 +413,7 @@ function ScrapedPagesCard({
                     </div>
                     <CardDescription>{description}</CardDescription>
                 </div>
-                <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
+                <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading} className="self-start sm:self-center shrink-0">
                     <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                     Refresh
                 </Button>
@@ -449,7 +449,7 @@ function ScrapedPagesCard({
                         </p>
                     </div>
                 ) : (
-                    <div className="rounded-xl border border-border/40 overflow-hidden bg-background/30 backdrop-blur-sm">
+                    <div className="rounded-xl border border-border/40 overflow-hidden overflow-x-auto bg-background/30 backdrop-blur-sm">
                         <ScrollArea className="h-[400px]">
                             <Table>
                                 <TableHeader>

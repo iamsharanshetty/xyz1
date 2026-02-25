@@ -13,7 +13,7 @@ import {
 import { NeonButton } from "@/components/ui/NeonButton"
 import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
-import { cn, decodeHTMLEntities } from "@/lib/utils"
+import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { useTheme } from "next-themes"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TextLoop } from "@/components/ui/TextLoop"
@@ -22,6 +22,7 @@ import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex } from "@/lib/utils/colors"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
+import { SCRIPT_FONTS } from "@/lib/services/branding"
 
 type BubbleShape = 'rounded' | 'pill' | 'sharp'
 type HeaderStyle = 'glassmorphism' | 'gradient' | 'flat'
@@ -52,15 +53,22 @@ const BUBBLE_RADIUS: Record<BubbleShape, string> = {
 
 /** Load a Google Font by name dynamically */
 function GoogleFontLoader({ font }: { font: string }) {
+    const fonts = ["Inter", "Playfair Display", "Lora"];
+    if (font && !fonts.includes(font)) fonts.push(font);
+
+    const importString = fonts
+        .map(f => `family=${encodeURIComponent(f)}:wght@300;400;500;600;700;800;900`)
+        .join('&');
+
     return (
-        <style>{`@import url('https://fonts.googleapis.com/css2?family=${encodeURIComponent(font)}:wght@300;400;500;600;700;800;900&display=swap');`}</style>
+        <style>{`@import url('https://fonts.googleapis.com/css2?${importString}&display=swap');`}</style>
     )
 }
 
 /** Premium Noise Texture */
 function TextureOverlay() {
     return (
-        <div className="absolute inset-0 pointer-events-none opacity-[0.012] mix-blend-overlay z-[2] select-none scale-[2]">
+        <div className="absolute inset-0 pointer-events-none opacity-[0.012] mix-blend-overlay z-[2] select-none scale-[2] hidden md:block">
             <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
                 <filter id="noiseFilter">
                     <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="4" stitchTiles="stitch" />
@@ -205,11 +213,20 @@ function AgentChatContent({
 
     const bubbleRadius = BUBBLE_RADIUS[chatBubbleShape]
 
+    const isScriptFont = fontFamily ? SCRIPT_FONTS.some(f => f.toLowerCase() === fontFamily.toLowerCase()) : false
+    const baseFontFamily = "-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif"
+
+    // For script fonts, we use a beautiful Serif for the "Welcome to" part to avoid the blobby look
+    const headingBaseFontFamily = isScriptFont ? "'Playfair Display', 'Lora', serif" : baseFontFamily
+    const brandFontFamily = fontFamily ? `'${fontFamily}', ${baseFontFamily}` : baseFontFamily
+
+    const formattedName = formatAgentName(agentName)
+
     return (
         <div
             className={cn("flex flex-col h-full relative overflow-hidden", isPreview ? "rounded-none shadow-none" : "shadow-none")}
             style={{
-                fontFamily: fontFamily ? `'${fontFamily}', -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif` : undefined,
+                fontFamily: isScriptFont ? baseFontFamily : brandFontFamily,
                 backgroundColor: theme.backgroundColor || '#030406',
             }}
         >
@@ -229,14 +246,14 @@ function AgentChatContent({
             <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
                 <div
                     className={cn(
-                        "absolute -top-[20%] -left-[10%] w-[90%] h-[90%] rounded-full blur-[130px] transition-opacity duration-500",
+                        "absolute -top-[20%] -left-[10%] w-[90%] h-[90%] rounded-full blur-[60px] md:blur-[130px] transition-opacity duration-500",
                         currentTheme === 'light' ? "opacity-10" : "opacity-30"
                     )}
                     style={{ background: `radial-gradient(circle, ${theme.primaryColor} 0%, transparent 70%)` }}
                 />
                 <div
                     className={cn(
-                        "absolute -bottom-[20%] -right-[10%] w-[70%] h-[70%] rounded-full blur-[120px] transition-opacity duration-500",
+                        "absolute -bottom-[20%] -right-[10%] w-[70%] h-[70%] rounded-full blur-[50px] md:blur-[120px] transition-opacity duration-500",
                         currentTheme === 'light' ? "opacity-5" : "opacity-15"
                     )}
                     style={{ background: `radial-gradient(circle, ${theme.secondaryColor} 0%, transparent 70%)` }}
@@ -244,7 +261,7 @@ function AgentChatContent({
 
                 {/* Secondary brand color anchor (e.g. White for Noble Auto) */}
                 <div
-                    className="absolute bottom-[10%] left-[5%] w-[40%] h-[40%] rounded-full opacity-[0.03] blur-[150px]"
+                    className="absolute bottom-[10%] left-[5%] w-[40%] h-[40%] rounded-full opacity-[0.03] blur-[80px] md:blur-[150px]"
                     style={{ background: theme.secondaryColor }}
                 />
             </div>
@@ -310,8 +327,8 @@ function AgentChatContent({
                             )}
                         </div>
                         <div className="flex flex-col h-full justify-center">
-                            <h2 className="text-[16px] font-black tracking-tight leading-none" style={{ color: theme.textColor }}>
-                                {agentName || 'AI Assistant'}
+                            <h2 className="text-[16px] font-black tracking-tight leading-none" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
+                                {formattedName || 'AI Assistant'}
                             </h2>
                         </div>
                     </div>
@@ -327,6 +344,7 @@ function AgentChatContent({
                                 style={{
                                     background: currentTheme === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
                                     borderColor: currentTheme === 'light' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)',
+                                    fontFamily: baseFontFamily,
                                 }}
                             >
                                 <Globe className="w-3.5 h-3.5" style={{ color: theme.textColor }} />
@@ -346,7 +364,7 @@ function AgentChatContent({
             </header>
 
             <main className={cn(
-                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-36 pb-40",
+                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-28 md:pt-36 pb-32 md:pb-40",
                 messages.length === 0 ? "justify-center" : "justify-start"
             )}>
                 <AnimatePresence mode="wait">
@@ -355,23 +373,31 @@ function AgentChatContent({
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="max-w-3xl w-full mx-auto px-8 text-center space-y-10"
+                            className="max-w-3xl w-full mx-auto px-4 md:px-8 text-center space-y-8 md:space-y-10"
                         >
 
-                            <div className="space-y-6">
+                            <div className="space-y-4 md:space-y-6">
                                 <h1 className={cn(
-                                    "font-[1000] tracking-[-0.05em] leading-tight flex flex-col items-center gap-2 overflow-visible text-4xl md:text-7xl text-center transition-all duration-500",
-                                    currentTheme === 'light' ? "drop-shadow-[0_4px_15px_rgba(0,0,0,0.1)]" : "drop-shadow-[0_4px_30px_rgba(0,0,0,0.5)]"
-                                )} style={{ color: theme.textColor }}>
-                                    <span className="whitespace-nowrap px-4">
-                                        {welcomeMessage || `Welcome to ${agentName}`}
+                                    "tracking-tight leading-[1.1] flex flex-col items-center gap-0 overflow-visible text-3xl md:text-7xl text-center transition-all duration-500",
+                                    isScriptFont ? "font-[400]" : "font-[900]",
+                                    currentTheme === 'light' ? "drop-shadow-[0_2px_10px_rgba(0,0,0,0.05)]" : "drop-shadow-[0_4px_30px_rgba(0,0,0,0.3)]"
+                                )} style={{ color: theme.textColor, fontFamily: headingBaseFontFamily }}>
+                                    <span className="opacity-70 text-lg md:text-4xl font-medium italic translate-y-2">
+                                        Welcome to
                                     </span>
-                                    <span className="rounded-full opacity-60 shadow-lg w-24 h-1.5 mt-6 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
+                                    <span className="px-4 text-4xl md:text-8xl break-words max-w-full" style={{
+                                        fontFamily: brandFontFamily,
+                                        fontWeight: isScriptFont ? 400 : 900,
+                                        letterSpacing: isScriptFont ? '0.01em' : '-0.03em'
+                                    }}>
+                                        {formattedName}
+                                    </span>
+                                    <span className="rounded-full opacity-60 shadow-lg w-16 md:w-24 h-1 md:h-1.5 mt-4 md:mt-6 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
                                 </h1>
                                 <p className={cn(
-                                    "max-w-xl mx-auto font-medium leading-relaxed tracking-tight text-xl md:text-2xl transition-all duration-500",
+                                    "max-w-xl mx-auto font-medium leading-relaxed tracking-tight text-lg md:text-2xl transition-all duration-500 px-4",
                                     currentTheme === 'light' ? "" : "drop-shadow-lg"
-                                )} style={{ color: theme.mutedTextColor }}>
+                                )} style={{ color: theme.mutedTextColor, fontFamily: baseFontFamily }}>
                                     I am your personal AI assistant. How can I facilitate your experience today?
                                 </p>
                             </div>
@@ -389,6 +415,7 @@ function AgentChatContent({
                                         boxShadow: currentTheme === 'light'
                                             ? '0 20px 50px rgba(0,0,0,0.06)'
                                             : `0 20px 60px ${hexWithAlpha(theme.primaryColor, 0.2)}`,
+                                        fontFamily: baseFontFamily,
                                     }}
                                 >
                                     <PromptInput
@@ -405,7 +432,7 @@ function AgentChatContent({
                                                 placeholder=""
                                             />
                                             {!input && (
-                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4 }}>
+                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
                                                     <TextLoop interval={3}>
                                                         {[
                                                             `Direct Request to ${agentName}...`,
@@ -466,7 +493,7 @@ function AgentChatContent({
 
                         </motion.div>
                     ) : (
-                        <div className="flex-1 overflow-y-auto scrollbar-hide px-6">
+                        <div className="flex-1 overflow-y-auto scrollbar-hide px-3 md:px-6">
                             <div className="max-w-4xl w-full mx-auto space-y-10 pb-12 pt-4">
                                 {messages.map((m) => (
                                     <motion.div
@@ -498,11 +525,13 @@ function AgentChatContent({
                                                 style={m.role === 'user' ? {
                                                     background: theme.accentGradient,
                                                     color: theme.userBubbleText,
+                                                    fontFamily: baseFontFamily,
                                                 } : {
                                                     background: hexWithAlpha(theme.surfaceColor, 0.85),
                                                     backdropFilter: 'blur(25px) saturate(160%)',
                                                     border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
                                                     color: theme.textColor,
+                                                    fontFamily: baseFontFamily,
                                                 }}
                                             >
                                                 {m.role === 'assistant' ? (

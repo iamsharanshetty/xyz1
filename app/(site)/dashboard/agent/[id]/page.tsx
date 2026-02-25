@@ -34,42 +34,47 @@ export default async function AgentDetailsPage({ params }: PageProps) {
 
       <div className="space-y-6 animate-in fade-in duration-500">
         {/* Header / Nav */}
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard/previous-agents">
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-          </Link>
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              {agent.name}
-              <Badge
-                variant="outline"
-                className={
-                  agent.status === "active" || agent.status === "running"
-                    ? "bg-green-500/10 text-green-600 border-green-500/20"
-                    : "bg-gray-100 text-gray-500"
-                }
-              >
-                {agent.status}
-              </Badge>
-            </h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard/previous-agents">
+              <Button variant="ghost" size="icon" className="rounded-full h-9 w-9">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2 truncate">
+                <span className="truncate">{agent.name}</span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-[10px] sm:text-xs",
+                    agent.status === "active" || agent.status === "running"
+                      ? "bg-green-500/10 text-green-600 border-green-500/20"
+                      : "bg-gray-100 text-gray-500"
+                  )}
+                >
+                  {agent.status}
+                </Badge>
+              </h1>
+            </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 self-end sm:self-auto">
             <IntegrationButton agent={agent} />
           </div>
         </div>
 
         {/* Custom tab bar — "Your Agent" navigates away, others are real tabs */}
         <Tabs defaultValue="settings" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 max-w-[650px]">
-            {/* "Your Agent" — navigates to the full-screen preview page */}
-            <YourAgentTabButton agentId={id} />
+          <div className="w-full overflow-x-auto pb-1 scrollbar-hide">
+            <TabsList className="flex w-max sm:grid sm:w-full sm:grid-cols-4 sm:max-w-[650px] min-w-full bg-muted/30">
+              {/* "Your Agent" — navigates to the full-screen preview page */}
+              <YourAgentTabButton agentId={id} />
 
-            <TabsTrigger value="settings">Settings</TabsTrigger>
-            <TabsTrigger value="knowledge-base">Knowledge Base</TabsTrigger>
-            <TabsTrigger value="interface">Interface</TabsTrigger>
-          </TabsList>
+              <TabsTrigger value="settings" className="px-6 md:px-8">Settings</TabsTrigger>
+              <TabsTrigger value="knowledge-base" className="px-6 md:px-8">Knowledge Base</TabsTrigger>
+              <TabsTrigger value="interface" className="px-6 md:px-8">Interface</TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* Settings tab (default) */}
           <TabsContent value="settings" className="space-y-6 focus-visible:outline-none">
