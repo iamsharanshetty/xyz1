@@ -206,18 +206,23 @@ export default function OnboardingFlowPage() {
     };
 
     const handleBack = () => {
+        if (currentStep === 0) {
+            router.back();
+            return;
+        }
+
         // Back needs to reverse the logic too
         const getPrevStep = (current: number, currentAnswers: Record<string, string>) => {
             let prev = current - 1;
             while (prev >= 0) {
                 const q = ONBOARDING_QUESTIONS[prev];
-                if (q.id === 'team_name') {
-                    if (currentAnswers['usage_type'] !== 'For my team (Organization)') {
-                        prev--;
-                        continue;
-                    }
+                // Conditional Logic: Skip 'team_name' going backwards if 'usage_type' is NOT Team
+                if (q.id === 'team_name' && currentAnswers['usage_type'] !== 'For my team (Organization)') {
+                    prev--;
+                    continue;
                 }
-                return prev;
+                // Valid step found
+                break;
             }
             return prev;
         };
@@ -398,8 +403,8 @@ export default function OnboardingFlowPage() {
                     <Button
                         variant="ghost"
                         onClick={handleBack}
-                        disabled={currentStep === 0 || loading}
-                        className={cn("text-muted-foreground hover:text-foreground pl-0 hover:bg-transparent", currentStep === 0 && "opacity-0 pointer-events-none")}
+                        disabled={loading}
+                        className="text-muted-foreground hover:text-foreground pl-0 hover:bg-transparent"
                     >
                         <ArrowLeft className="w-4 h-4 mr-2" />
                         Back

@@ -279,7 +279,7 @@ export function ChatWidget({
         <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 h-[84px] shrink-0">
           <form onSubmit={handleSubmit} className="flex items-center gap-2">
             <input
-              className="flex-1 bg-slate-100 dark:bg-slate-800 p-3 rounded-full text-sm outline-none focus:ring-2 focus:ring-blue-500/50 dark:text-white transition-all pl-4"
+              className="flex-1 bg-slate-100 dark:bg-slate-800 p-3 rounded-full text-sm outline-none focus:ring-2 focus:ring-blue-500/50 text-slate-900 dark:text-white transition-all pl-4"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type a message..."
