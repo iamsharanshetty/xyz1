@@ -603,11 +603,12 @@ function AgentChatContent({
                             >
                                 <div className="relative flex-1 flex items-center min-h-[36px] px-4">
                                     <PromptInputTextarea
-                                        className="text-base py-1.5 px-3 z-10 bg-transparent text-white placeholder:text-white/20 border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                        className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                        style={{ color: theme.textColor }}
                                         placeholder=""
                                     />
                                     {!input && (
-                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase">
+                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
                                             <TextLoop interval={4}>
                                                 {[
                                                     `Direct Request to ${agentName}...`,

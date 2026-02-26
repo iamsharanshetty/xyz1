@@ -107,7 +107,7 @@ function CreateAgentPageContent() {
             const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
             setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
 
-            if (newData.status === 'completed') {
+            if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
               setRealProgress(100);
               setProgressIndex(PROGRESS_STEPS.length - 1);
               setIsLoading(false);
@@ -206,9 +206,9 @@ function CreateAgentPageContent() {
             });
           }
 
-          if (status === "completed") {
-            // ✅ Job finished successfully
-            console.log("Job completed successfully:", jobResult);
+          if (status === "completed" || (status === "running" && pagesProcessed > 0 && pagesProcessed >= pagesScraped)) {
+            // ✅ Job finished successfully or all scraped pages are processed
+            console.log("Job completed or fully processed:", jobResult);
 
             // Stop polling
             if (pollingIntervalRef.current) {
@@ -223,7 +223,7 @@ function CreateAgentPageContent() {
             await new Promise((resolve) => setTimeout(resolve, 1000));
 
             // Store analysis results
-            setAnalysisResult(result.data.result);
+            setAnalysisResult(result.data.result || { success: true, pages: pagesProcessed });
 
             // Move to settings step
             setStep("settings");
@@ -477,23 +477,17 @@ function CreateAgentPageContent() {
                         )}
                       >
                         <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
-                        <div className="flex items-center gap-2.5">
-                          <div className={cn(
-                            "w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0",
-                            selectedRole === role.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
-                          )}>
-                            {icons[role.id] || <Bot className="w-4 h-4" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-foreground leading-tight">{role.label}</p>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0 pr-2">
+                            <p className="font-semibold text-[15px] text-foreground leading-tight">{role.label}</p>
                           </div>
                           {selectedRole === role.id && (
-                            <div className="w-4 h-4 rounded-full bg-primary flex items-center justify-center shrink-0">
-                              <Check className="w-2.5 h-2.5 text-white" />
+                            <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0 mt-0.5">
+                              <Check className="w-3 h-3 text-white" />
                             </div>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground leading-relaxed">{role.description}</p>
+                        <p className="text-[13px] text-muted-foreground leading-relaxed mt-1">{role.description}</p>
                       </label>
                     );
                   })}
