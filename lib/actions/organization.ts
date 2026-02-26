@@ -102,12 +102,8 @@ export async function getUserOrganizations(user?: any) {
         .in("id", limitedOrgIds);
 
     if (orgError) {
-        console.error("[getUserOrganizations] Organization fetch error:", {
-            message: orgError.message,
-            code: orgError.code,
-            details: orgError.details,
-            hint: orgError.hint
-        });
+        console.error("[getUserOrganizations] Organization fetch error (Full Event):", orgError);
+        console.error("[getUserOrganizations] Organization fetch error (Stringified):", JSON.stringify(orgError));
         return [];
     }
 
