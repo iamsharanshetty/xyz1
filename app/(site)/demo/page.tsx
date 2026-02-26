@@ -10,7 +10,6 @@ export const metadata = {
     title: "Request a Demo | Alenta AI",
     description: "Get a personalized walkthrough of Alenta AI and see how to convert more visitors.",
 };
-
 import { DemoForm } from "./DemoForm";
 
 export default function DemoPage() {
@@ -47,7 +46,7 @@ export default function DemoPage() {
                                         </div>
                                         <div className="space-y-1">
                                             <h4 className="font-semibold text-lg">Instant Deployment Showcase</h4>
-                                            <p className="text-muted-foreground">Watch us train an AI representative on your exact website content in less than 60 seconds.</p>
+                                            <p className="text-muted-foreground">Watch us train an AI representative on your website content in less than 60 seconds.</p>
                                         </div>
                                     </div>
 
