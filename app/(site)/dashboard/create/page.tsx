@@ -674,8 +674,8 @@ function CreateAgentPageContent() {
                 </div>
               </CardContent>
 
-              {/* ✅ NEW: Proceed Anyway Button - Show if 3-4 pages scraped/processed or >3% progress */}
-              {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1) || realProgress >= 3) && (
+              {/* ✅ NEW: Proceed Anyway Button - Show if 3-4 pages scraped/processed */}
+              {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1)) && (
                 <Button
                   onClick={async () => {
                     // Logic to proceed with partial data
