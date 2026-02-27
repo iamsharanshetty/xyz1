@@ -433,15 +433,9 @@ function AgentChatContent({
                                             />
                                             {!input && (
                                                 <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
-                                                    <TextLoop interval={3}>
-                                                        {[
-                                                            `Direct Request to ${agentName}...`,
-                                                            "Check available slots",
-                                                            "Corporate service inquiries",
-                                                        ].map((text) => (
-                                                            <span key={text} className="block truncate">{text}</span>
-                                                        ))}
-                                                    </TextLoop>
+                                                    <ClientTextLoop
+                                                        agentName={agentName}
+                                                    />
                                                 </div>
                                             )}
                                         </div>
@@ -609,15 +603,9 @@ function AgentChatContent({
                                     />
                                     {!input && (
                                         <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
-                                            <TextLoop interval={4}>
-                                                {[
-                                                    `Direct Request to ${agentName}...`,
-                                                    "Check available slots",
-                                                    "Corporate service inquiries",
-                                                ].map((text) => (
-                                                    <span key={text} className="block truncate">{text}</span>
-                                                ))}
-                                            </TextLoop>
+                                            <ClientTextLoop
+                                                agentName={agentName}
+                                            />
                                         </div>
                                     )}
                                 </div>
@@ -648,5 +636,21 @@ function AgentChatContent({
                 </footer>
             )}
         </div>
+    )
+}
+function ClientTextLoop({ agentName }: { agentName: string }) {
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => setMounted(true), [])
+    if (!mounted) return null
+    return (
+        <TextLoop interval={3}>
+            {[
+                `Direct Request to ${agentName}...`,
+                "Check available slots",
+                "Corporate service inquiries",
+            ].map((text) => (
+                <span key={text} className="block truncate">{text}</span>
+            ))}
+        </TextLoop>
     )
 }

@@ -157,7 +157,7 @@ export async function GET(
       } else {
         // Fallback to basic progress estimation
         if (status === "running") {
-          progress = 10; // Show some progress when running
+          progress = 0; // Don't artificially inflate progress
         } else if (status === "completed") {
           progress = 100;
         }
@@ -166,7 +166,7 @@ export async function GET(
       // Fallback if database query fails
       logger.warn("Failed to fetch real progress, using fallback", { error });
       if (status === "running") {
-        progress = 10;
+        progress = 0;
       } else if (status === "completed") {
         progress = 100;
       }
@@ -229,7 +229,7 @@ export async function DELETE(
       await supabase
         .from('scraping_progress')
         .update({
-          status: 'canceled',
+          status: 'failed',
           updated_at: new Date().toISOString(),
           error: 'Job canceled by user'
         })
