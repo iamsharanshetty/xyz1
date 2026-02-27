@@ -20,7 +20,7 @@ import { TextLoop } from "@/components/ui/TextLoop"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
-import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex } from "@/lib/utils/colors"
+import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex, hexToHsl } from "@/lib/utils/colors"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
 
@@ -167,7 +167,17 @@ function AgentChatContent({
         return () => { cancelled = true }
     }, [agentUrl])
 
+    // Detect if the website's own background is a light color (e.g. beige, cream, white)
+    const isLightBg = (() => {
+        if (!bgColor) return false;
+        try {
+            const [, , l] = hexToHsl(bgColor);
+            return l > 60;
+        } catch { return false; }
+    })();
+
     const theme = generateTheme(primaryColor || '#6366f1', {
+        // Light mode toggle — always use white bg + dark text
         ...(currentTheme === 'light' ? {
             backgroundColor: '#ffffff',
             surfaceColor: '#f8fafc',
@@ -176,7 +186,16 @@ function AgentChatContent({
             glassColor: 'rgba(255,255,255,0.8)',
             borderColor: 'rgba(0,0,0,0.1)',
         } : {
+            // Apply the website's actual background color (works for both light AND dark sites)
             ...(bgColor ? { backgroundColor: bgColor } : {}),
+            // If the website has a light background (beige/cream/white), adapt text + surfaces for readability
+            ...(bgColor && isLightBg ? {
+                textColor: '#1a1a1a',
+                mutedTextColor: 'rgba(0,0,0,0.5)',
+                surfaceColor: darkenHex(bgColor, 5),
+                glassColor: hexWithAlpha(bgColor, 0.85),
+                borderColor: 'rgba(0,0,0,0.1)',
+            } : {}),
         }),
         ...(secondaryColor ? { secondaryColor } : {}),
     })
@@ -327,7 +346,7 @@ function AgentChatContent({
                             )}
                         </div>
                         <div className="flex flex-col h-full justify-center">
-                            <h2 className="text-[16px] font-black tracking-tight leading-none" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
+                            <h2 className="text-[16px] font-black tracking-tight leading-none truncate max-w-[150px] md:max-w-[300px]" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
                                 {formattedName || 'AI Assistant'}
                             </h2>
                         </div>
@@ -385,10 +404,11 @@ function AgentChatContent({
                                     <span className="opacity-70 text-lg md:text-4xl font-medium italic translate-y-2">
                                         Welcome to
                                     </span>
-                                    <span className="px-4 text-4xl md:text-8xl break-words max-w-full" style={{
+                                    <span className="px-4 text-4xl md:text-8xl break-keep max-w-full text-balance" style={{
                                         fontFamily: brandFontFamily,
                                         fontWeight: isScriptFont ? 400 : 900,
-                                        letterSpacing: isScriptFont ? '0.01em' : '-0.03em'
+                                        letterSpacing: isScriptFont ? '0.01em' : '-0.03em',
+                                        lineHeight: 1.2
                                     }}>
                                         {formattedName}
                                     </span>

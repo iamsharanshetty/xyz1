@@ -25,7 +25,7 @@ export function rgbToHex(r: number, g: number, b: number): string {
     return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 }
 
-function hexToHsl(hex: string): [number, number, number] {
+export function hexToHsl(hex: string): [number, number, number] {
     let [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
     let h = 0, s = 0;

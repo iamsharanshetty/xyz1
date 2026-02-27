@@ -84,10 +84,10 @@ export const config = {
   },
 
   scraping: {
-    httpTimeout: 20000,
-    browserTimeout: 20000,
-    pageWaitTime: 5000,
-    retryAttempts: 3,
+    httpTimeout: 15000,
+    browserTimeout: 12000,  // Reduced: 20s was wasting too much time on slow pages
+    pageWaitTime: 3000,
+    retryAttempts: 2,
   },
 
   intentDetection: {

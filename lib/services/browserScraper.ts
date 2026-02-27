@@ -170,6 +170,22 @@ export class BrowserScraper {
           "--no-sandbox",
           "--disable-setuid-sandbox",
           "--disable-dev-shm-usage",
+          "--disable-gpu",                         // No GPU in Trigger.dev containers
+          "--disable-extensions",                  // No extensions needed
+          "--disable-background-networking",        // Cut background network calls
+          "--disable-default-apps",
+          "--disable-sync",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--mute-audio",
+          "--disable-audio-output",
+          "--disable-hang-monitor",
+          "--disable-prompt-on-repost",
+          "--disable-background-timer-throttling",
+          "--disable-renderer-backgrounding",
+          "--disable-features=TranslateUI",
+          "--metrics-recording-only",
+          "--safebrowsing-disable-auto-update",
         ],
       });
 
@@ -193,70 +209,42 @@ export class BrowserScraper {
    */
   private async configurePage(page: Page): Promise<void> {
     await page.setBypassCSP(true);
-    await page.setViewport({ width: 1920, height: 1080 });
+    await page.setViewport({ width: 1280, height: 800 });
     const userAgent = getRandomUserAgent();
     await page.setUserAgent(userAgent);
 
+    // Single consolidated evaluateOnNewDocument call (was 5 separate calls)
     await page.evaluateOnNewDocument(() => {
-      Object.defineProperty(navigator, "webdriver", {
-        get: () => false,
-      });
-    });
+      Object.defineProperty(navigator, 'webdriver', { get: () => false });
+      Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
+      Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
+      Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 4 });
+      Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 });
 
-    await page.evaluateOnNewDocument(() => {
-      (window.navigator as any).chrome = {
-        runtime: {},
-      };
-    });
+      (window as any).chrome = { runtime: {}, loadTimes: function () { }, csi: function () { }, app: {} };
 
-    // Advanced stealth overrides
-    await page.evaluateOnNewDocument(() => {
-      // Mask webdriver
-      Object.defineProperty(navigator, 'webdriver', {
-        get: () => false,
-      });
-
-      // Mask languages
-      Object.defineProperty(navigator, 'languages', {
-        get: () => ['en-US', 'en'],
-      });
-
-      // Mask plugins
-      Object.defineProperty(navigator, 'plugins', {
-        get: () => [1, 2, 3, 4, 5],
-      });
-
-      // Mock chrome object
-      (window as any).chrome = {
-        runtime: {},
-        loadTimes: function () { },
-        csi: function () { },
-        app: {}
-      };
-
-      // Mask permissions
       const originalQuery = window.navigator.permissions.query;
-      (window.navigator.permissions as any).query = (parameters: any) => (
-        parameters.name === 'notifications' ?
-          Promise.resolve({ state: Notification.permission }) :
-          originalQuery(parameters)
-      );
-
-      // Mask Hardware Concurrency
-      Object.defineProperty(navigator, 'hardwareConcurrency', {
-        get: () => 4,
-      });
-
-      // Mask Device Memory
-      Object.defineProperty(navigator, 'deviceMemory', {
-        get: () => 8,
-      });
+      (window.navigator.permissions as any).query = (parameters: any) =>
+        parameters.name === 'notifications'
+          ? Promise.resolve({ state: Notification.permission })
+          : originalQuery(parameters);
     });
 
     await page.setExtraHTTPHeaders({
       ...STANDARD_HEADERS,
       "User-Agent": userAgent,
       "Referer": "https://www.google.com/",
+    });
+
+    // Block resources that are irrelevant for text scraping — major speed win
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      const resourceType = req.resourceType();
+      if (['image', 'stylesheet', 'font', 'media', 'imageset'].includes(resourceType)) {
+        req.abort();
+      } else {
+        req.continue();
+      }
     });
   }
 
@@ -295,10 +283,10 @@ export class BrowserScraper {
 
         if (content.includes('sgcaptcha') || content.includes('verify you are a human') || title.includes('Robot')) {
           logger.info("Detected protection page, attempting quick reload...", { url });
-          await new Promise(resolve => setTimeout(resolve, 2000));
+          await new Promise(resolve => setTimeout(resolve, 1000));
 
           try {
-            await page.reload({ waitUntil: "domcontentloaded", timeout: 10000 });
+            await page.reload({ waitUntil: "domcontentloaded", timeout: 5000 });
           } catch (reloadError) {
             logger.warn("Reload failed or timed out", { url });
           }
@@ -325,17 +313,18 @@ export class BrowserScraper {
 
       // Only wait for content selectors if navigation succeeded (page context is valid)
       if (navigationSucceeded) {
+        // Race: resolve as soon as any meaningful content appears (max 2s)
         await Promise.race([
-          page.waitForSelector("#root > *", { timeout: 5000 }).catch(() => null),
-          page.waitForSelector("main", { timeout: 5000 }).catch(() => null),
+          page.waitForSelector("#root > *", { timeout: 2000 }).catch(() => null),
+          page.waitForSelector("main", { timeout: 2000 }).catch(() => null),
           page.waitForFunction("document.body.innerText.length > 200", {
-            timeout: 5000,
+            timeout: 2000,
           }).catch(() => null),
-          new Promise((resolve) => setTimeout(resolve, 3000)),
+          new Promise((resolve) => setTimeout(resolve, 2000)),
         ]);
 
-        // Short wait for any lazy-loaded content
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        // Minimal wait for lazy-loaded content
+        await new Promise((resolve) => setTimeout(resolve, 500));
       }
 
       // Safely get HTML — page might be in a partial/destroyed state
@@ -521,15 +510,12 @@ export class BrowserScraper {
     try {
       await this.initBrowser();
 
-      const CONCURRENCY = 4; // Conservative concurrency to avoid overwhelming slow servers
+      const CONCURRENCY = 6; // Increased from 4: more parallelism to offset page timeouts
       const activeTasks = new Set<Promise<void>>();
       let aborted = false; // Signal in-flight tasks to stop when we have enough pages
 
       const processUrl = async (url: string) => {
         try {
-          // Small fixed delay to avoid hammering the server
-          await new Promise(resolve => setTimeout(resolve, 300));
-
           // Bail out early if we already have enough pages (set by another concurrent task)
           if (aborted || pages.length >= this.maxPages) {
             return;
@@ -562,8 +548,10 @@ export class BrowserScraper {
                 }
 
                 if (pages.length < this.maxPages) {
-                  for (const link of page.links) {
-                    if (!inQueue.has(link) && !this.visited.has(link)) {
+                  for (const rawLink of page.links) {
+                    // Strip hash fragments — e.g. '/#SECTION' is the same page as '/'
+                    const link = rawLink.split('#')[0];
+                    if (link && !inQueue.has(link) && !this.visited.has(link)) {
                       const priority = this.getUrlPriority(link);
                       queue.enqueue(link, priority);
                       inQueue.add(link);
@@ -607,7 +595,16 @@ export class BrowserScraper {
 
       // Wait for any still-running tasks to finish cleanly
       if (activeTasks.size > 0) {
-        await Promise.allSettled(activeTasks);
+        if (aborted) {
+          // Hit page limit — give in-flight tasks 3s max to wrap up, then move on.
+          // Without this cap, each of up to 6 concurrent tasks burns its full 12s timeout.
+          await Promise.race([
+            Promise.allSettled(activeTasks),
+            new Promise(resolve => setTimeout(resolve, 3000)),
+          ]);
+        } else {
+          await Promise.allSettled(activeTasks);
+        }
       }
 
       // No extra wait needed after all pages are processed
