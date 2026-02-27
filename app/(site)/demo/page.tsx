@@ -10,6 +10,8 @@ export const metadata = {
     title: "Request a Demo | Alenta AI",
     description: "Get a personalized walkthrough of Alenta AI and see how to convert more visitors.",
 };
+import { DemoForm } from "./DemoForm";
+
 export default function DemoPage() {
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors selection:bg-primary/30">
@@ -77,52 +79,7 @@ export default function DemoPage() {
                             <div className="absolute -inset-1 bg-gradient-to-br from-primary/20 via-primary/5 to-blue-500/20 rounded-[2.5rem] blur-xl opacity-70" />
 
                             <div className="bg-card/60 backdrop-blur-2xl border border-border/50 p-6 sm:p-10 rounded-3xl shadow-2xl relative">
-                                <div className="mb-8">
-                                    <h2 className="text-2xl font-bold tracking-tight mb-2">Schedule your demo</h2>
-                                    <p className="text-muted-foreground text-sm">Fill out the form below and our team will get back to you within 24 hours.</p>
-                                </div>
-
-                                <form className="space-y-6">
-                                    <div className="grid sm:grid-cols-2 gap-5">
-                                        <div className="space-y-2.5">
-                                            <Label htmlFor="firstName" className="text-sm font-medium">First name <span className="text-destructive">*</span></Label>
-                                            <Input id="firstName" placeholder="John" required className="bg-background/50 border-border/50 focus:bg-background h-11" />
-                                        </div>
-                                        <div className="space-y-2.5">
-                                            <Label htmlFor="lastName" className="text-sm font-medium">Last name <span className="text-destructive">*</span></Label>
-                                            <Input id="lastName" placeholder="Doe" required className="bg-background/50 border-border/50 focus:bg-background h-11" />
-                                        </div>
-                                    </div>
-
-                                    <div className="space-y-2.5">
-                                        <Label htmlFor="email" className="text-sm font-medium">Work email <span className="text-destructive">*</span></Label>
-                                        <Input id="email" type="email" placeholder="john@company.com" required className="bg-background/50 border-border/50 focus:bg-background h-11" />
-                                    </div>
-
-                                    <div className="space-y-2.5">
-                                        <Label htmlFor="website" className="text-sm font-medium">Company website <span className="text-destructive">*</span></Label>
-                                        <Input id="website" type="url" placeholder="https://company.com" required className="bg-background/50 border-border/50 focus:bg-background h-11" />
-                                    </div>
-
-                                    <div className="space-y-2.5">
-                                        <Label htmlFor="goals" className="text-sm font-medium">What are you hoping to achieve?</Label>
-                                        <Textarea
-                                            id="goals"
-                                            placeholder="We want to automate lead capture, reduce support tickets..."
-                                            className="resize-none bg-background/50 border-border/50 focus:bg-background min-h-[100px]"
-                                        />
-                                    </div>
-
-                                    <Button type="submit" className="w-full text-base h-12 rounded-xl group relative overflow-hidden transition-all shadow-md mt-4 font-semibold">
-                                        <span className="relative z-10 flex items-center justify-center gap-2">
-                                            Request My Demo <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                        </span>
-                                    </Button>
-
-                                    <p className="text-xs text-center text-muted-foreground pt-2">
-                                        By requesting a demo, you agree to our Terms of Service & Privacy Policy.
-                                    </p>
-                                </form>
+                                <DemoForm />
                             </div>
                         </div>
 

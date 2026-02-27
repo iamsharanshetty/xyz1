@@ -20,8 +20,8 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
             try {
                 console.log(`Fetching via browser: ${url}`);
                 const response = await page.goto(url, {
-                    waitUntil: 'networkidle2',
-                    timeout: 30000
+                    waitUntil: 'domcontentloaded',
+                    timeout: 15000
                 });
 
                 // If it's a direct XML file, Puppeteer might wrap it in HTML (Chrome XML viewer)
@@ -69,8 +69,13 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
     }
 
     const allUrls = new Set<string>();
+    const MAX_URLS = 1000;
+    let nestedSitemapCount = 0;
+    const MAX_NESTED_SITEMAPS = 5;
 
     for (const sitemapUrl of sitemapsToTry) {
+        if (allUrls.size >= MAX_URLS) break;
+
         try {
             console.log(`Fetching sitemap from ${sitemapUrl}`);
             const data = await fetchContent(sitemapUrl);
@@ -82,17 +87,25 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
             const locRegex = /<loc>(.*?)<\/loc>|&lt;loc&gt;(.*?)&lt;\/loc&gt;/gi;
             let match;
             while ((match = locRegex.exec(data)) !== null) {
+                if (allUrls.size >= MAX_URLS) break;
+
                 const url = (match[1] || match[2] || "").trim();
                 if (!url) continue;
 
                 if (url.endsWith('.xml')) {
+                    if (nestedSitemapCount >= MAX_NESTED_SITEMAPS) {
+                        console.log(`Skipping nested sitemap ${url} (limit of ${MAX_NESTED_SITEMAPS} reached)`);
+                        continue;
+                    }
+                    nestedSitemapCount++;
                     // Recursively fetch nested sitemap (one level deep)
-                    console.log(`Fetching nested sitemap: ${url}`);
+                    console.log(`Fetching nested sitemap (${nestedSitemapCount}/${MAX_NESTED_SITEMAPS}): ${url}`);
                     const nestedData = await fetchContent(url);
                     if (nestedData && typeof nestedData === 'string') {
                         let nestedMatch;
                         const nestedLocRegex = /<loc>(.*?)<\/loc>|&lt;loc&gt;(.*?)&lt;\/loc&gt;/gi;
                         while ((nestedMatch = nestedLocRegex.exec(nestedData)) !== null) {
+                            if (allUrls.size >= MAX_URLS) break;
                             const nestedUrl = (nestedMatch[1] || nestedMatch[2] || "").trim();
                             if (nestedUrl) allUrls.add(nestedUrl);
                         }

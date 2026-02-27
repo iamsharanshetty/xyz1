@@ -374,4 +374,63 @@ export class EmailService {
       return { success: false, error: error.message };
     }
   }
+
+  /**
+   * Send demo request notification
+   */
+  async sendDemoRequestNotification(
+    data: {
+      firstName: string | null;
+      lastName: string | null;
+      email: string | null;
+      website: string | null;
+      goals: string | null;
+    },
+    to: string
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const subject = `🚀 New Demo Request: ${data.firstName} ${data.lastName}`;
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <div style="background: #f9fafb; padding: 30px; border-radius: 10px; border: 1px solid #e5e7eb;">
+              <h2 style="margin-top: 0; color: #2563eb;">New Demo Request Received</h2>
+              <p>A new prospect has requested a demo of Alenta AI.</p>
+              
+              <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+                <tr>
+                  <td style="padding: 10px; border-bottom: 1px solid #eee; width: 150px; font-weight: bold;">Name</td>
+                  <td style="padding: 10px; border-bottom: 1px solid #eee;">${data.firstName} ${data.lastName}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px; border-bottom: 1px solid #eee; font-weight: bold;">Work Email</td>
+                  <td style="padding: 10px; border-bottom: 1px solid #eee;"><a href="mailto:${data.email}">${data.email}</a></td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px; border-bottom: 1px solid #eee; font-weight: bold;">Company Website</td>
+                  <td style="padding: 10px; border-bottom: 1px solid #eee;"><a href="${data.website}">${data.website}</a></td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px; font-weight: bold; vertical-align: top;">Goals/Reasons</td>
+                  <td style="padding: 10px; white-space: pre-wrap;">${data.goals || "Not specified"}</td>
+                </tr>
+              </table>
+            </div>
+          </body>
+        </html>
+      `;
+
+      logger.info("Sending demo request notification email", { to, userEmail: data.email });
+
+      if (this.config.provider === "resend") {
+        return await this.sendWithResend(to, subject, html);
+      } else {
+        return await this.sendWithSMTP(to, subject, html);
+      }
+    } catch (error: any) {
+      logger.error("Error sending demo request notification", { error });
+      return { success: false, error: error.message };
+    }
+  }
 }
