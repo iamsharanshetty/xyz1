@@ -102,7 +102,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       }
     };
 
-    // 🔍 Step 0: Try to fetch sitemap for better discovery
+    // 🔍 Step 0: Try to fetch sitemap via HTTP for fast URL discovery
     let sitemapUrls: string[] = [];
     try {
       const { fetchSitemapUrls } = await import("@/lib/utils/sitemap");
@@ -110,36 +110,8 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     } catch (e) {
       logger.warn("Sitemap fetch failed (likely 403 or network error)", { error: e });
     }
-
-    // 🔍 Fallback: If no URLs found (or fetch failed), try browser-based discovery
-    if (sitemapUrls.length === 0 && (payload.useBrowser || true)) {
-      try {
-        logger.info("Sitemap fetch returned 0 URLs (or failed), trying browser-based discovery...");
-        const sitemapBrowserScraper = new BrowserScraper(
-          payload.url,
-          payload.maxPages,
-          onProgress
-        );
-        sitemapUrls = await sitemapBrowserScraper.discoverSitemapUrls();
-        await sitemapBrowserScraper.closeBrowser();
-
-        if (sitemapUrls.length > 0) {
-          logger.info(`Found ${sitemapUrls.length} URLs in sitemap via browser`);
-          // Update total pages estimate in DB if sitemap has more pages than initial max
-          if (progressRecord && sitemapUrls.length > (payload.maxPages || 50)) {
-            const newTotal = sitemapUrls.length;
-            await supabase
-              .from('scraping_progress')
-              .update({ total_pages: newTotal })
-              .eq('id', progressRecord.id);
-
-            logger.info(`Updated total_pages to ${newTotal} based on browser sitemap`);
-          }
-        }
-      } catch (browserError) {
-        logger.warn("Browser sitemap discovery also failed", { error: browserError });
-      }
-    }
+    // Note: If sitemapUrls is still empty and useBrowser=true, browser-based sitemap
+    // discovery happens inside the useBrowser block below using the SAME browser instance.
 
     const totalEmbeddingsRef = { count: 0 };
     const processedPagesRef = { count: 0 };
@@ -202,12 +174,39 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     await embeddingService.deleteWebsiteEmbeddings(payload.url, supabase);
 
     if (payload.useBrowser) {
+      // ✅ Create ONE browser instance reused for both sitemap discovery AND scraping.
+      // Previously: sitemap discovery closed browser, then scraping opened a SECOND browser (~15s wasted).
       const browserScraper = new BrowserScraper(
         payload.url,
         payload.maxPages,
         onProgress,
-        onPageScraped // Pass real-time callback
+        onPageScraped
       );
+
+      // 🔍 Browser-based sitemap discovery (only if HTTP sitemap failed)
+      if (sitemapUrls.length === 0) {
+        try {
+          logger.info("Sitemap fetch returned 0 URLs, trying browser-based discovery (same browser instance)...");
+          sitemapUrls = await browserScraper.discoverSitemapUrls();
+          // NOTE: Do NOT call closeBrowser() here — the browser stays alive for scraping below
+
+          if (sitemapUrls.length > 0) {
+            logger.info(`Found ${sitemapUrls.length} URLs in sitemap via browser`);
+            if (progressRecord && sitemapUrls.length > (payload.maxPages || 50)) {
+              const newTotal = sitemapUrls.length;
+              await supabase
+                .from('scraping_progress')
+                .update({ total_pages: newTotal })
+                .eq('id', progressRecord.id);
+              logger.info(`Updated total_pages to ${newTotal} based on browser sitemap`);
+            }
+          }
+        } catch (browserError) {
+          logger.warn("Browser sitemap discovery failed, continuing with base URL", { error: browserError });
+        }
+      }
+
+      // 🔍 Main scrape — reuses the already-warm browser from sitemap step
       pages = await browserScraper.scrapeWebsite(sitemapUrls);
       scraperUsed = "puppeteer";
     } else {
@@ -234,9 +233,9 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         p.content && p.content.length > 500 && !isBotProtectionPage(p.content)
       );
 
-      if (!pages || pages.length === 0 || !hasMeaningfulContent) {
+      if ((!pages || pages.length === 0 || !hasMeaningfulContent) && payload.useBrowser) {
         await logger.warn(
-          "Insufficient content found with HTTP scraper, switching to browser..."
+          "Insufficient content found with HTTP scraper, switching to browser since useBrowser is set..."
         );
         const browserScraper = new BrowserScraper(
           payload.url,
@@ -246,6 +245,10 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         );
         pages = await browserScraper.scrapeWebsite(sitemapUrls);
         scraperUsed = "puppeteer";
+      } else if (!pages || pages.length === 0 || !hasMeaningfulContent) {
+        await logger.warn(
+          "Insufficient content found with HTTP scraper, but browser fallback disabled to save memory."
+        );
       }
     }
 

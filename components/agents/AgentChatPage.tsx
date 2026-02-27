@@ -20,7 +20,7 @@ import { TextLoop } from "@/components/ui/TextLoop"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
-import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex } from "@/lib/utils/colors"
+import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex, hexToHsl } from "@/lib/utils/colors"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
 
@@ -167,7 +167,17 @@ function AgentChatContent({
         return () => { cancelled = true }
     }, [agentUrl])
 
+    // Detect if the website's own background is a light color (e.g. beige, cream, white)
+    const isLightBg = (() => {
+        if (!bgColor) return false;
+        try {
+            const [, , l] = hexToHsl(bgColor);
+            return l > 60;
+        } catch { return false; }
+    })();
+
     const theme = generateTheme(primaryColor || '#6366f1', {
+        // Light mode toggle — always use white bg + dark text
         ...(currentTheme === 'light' ? {
             backgroundColor: '#ffffff',
             surfaceColor: '#f8fafc',
@@ -176,7 +186,16 @@ function AgentChatContent({
             glassColor: 'rgba(255,255,255,0.8)',
             borderColor: 'rgba(0,0,0,0.1)',
         } : {
+            // Apply the website's actual background color (works for both light AND dark sites)
             ...(bgColor ? { backgroundColor: bgColor } : {}),
+            // If the website has a light background (beige/cream/white), adapt text + surfaces for readability
+            ...(bgColor && isLightBg ? {
+                textColor: '#1a1a1a',
+                mutedTextColor: 'rgba(0,0,0,0.5)',
+                surfaceColor: darkenHex(bgColor, 5),
+                glassColor: hexWithAlpha(bgColor, 0.85),
+                borderColor: 'rgba(0,0,0,0.1)',
+            } : {}),
         }),
         ...(secondaryColor ? { secondaryColor } : {}),
     })
@@ -327,7 +346,7 @@ function AgentChatContent({
                             )}
                         </div>
                         <div className="flex flex-col h-full justify-center">
-                            <h2 className="text-[16px] font-black tracking-tight leading-none" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
+                            <h2 className="text-[16px] font-black tracking-tight leading-none truncate max-w-[150px] md:max-w-[300px]" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
                                 {formattedName || 'AI Assistant'}
                             </h2>
                         </div>
@@ -364,7 +383,7 @@ function AgentChatContent({
             </header>
 
             <main className={cn(
-                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-28 md:pt-36 pb-32 md:pb-40",
+                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28 pb-20 md:pb-32",
                 messages.length === 0 ? "justify-center" : "justify-start"
             )}>
                 <AnimatePresence mode="wait">
@@ -373,40 +392,51 @@ function AgentChatContent({
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="max-w-3xl w-full mx-auto px-4 md:px-8 text-center space-y-8 md:space-y-10"
+                            className="max-w-2xl w-full mx-auto px-4 md:px-8 text-center space-y-5 md:space-y-6"
                         >
 
-                            <div className="space-y-4 md:space-y-6">
+                            <div className="flex justify-center mb-2">
+                                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white p-3 shadow-xl transform -rotate-2 border border-black/5 flex items-center justify-center">
+                                    {finalLogo ? (
+                                        <img src={finalLogo} alt="" className="w-full h-full object-contain" onError={() => setFaviconError(true)} />
+                                    ) : (
+                                        <Bot className="w-8 h-8" style={{ color: theme.primaryColor }} />
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="space-y-2 md:space-y-3">
                                 <h1 className={cn(
-                                    "tracking-tight leading-[1.1] flex flex-col items-center gap-0 overflow-visible text-3xl md:text-7xl text-center transition-all duration-500",
+                                    "tracking-tight leading-[1.1] flex flex-col items-center gap-0 overflow-visible text-2xl md:text-5xl text-center transition-all duration-500",
                                     isScriptFont ? "font-[400]" : "font-[900]",
                                     currentTheme === 'light' ? "drop-shadow-[0_2px_10px_rgba(0,0,0,0.05)]" : "drop-shadow-[0_4px_30px_rgba(0,0,0,0.3)]"
                                 )} style={{ color: theme.textColor, fontFamily: headingBaseFontFamily }}>
-                                    <span className="opacity-70 text-lg md:text-4xl font-medium italic translate-y-2">
+                                    <span className="opacity-70 text-base md:text-xl font-medium italic translate-y-1">
                                         Welcome to
                                     </span>
-                                    <span className="px-4 text-4xl md:text-8xl break-words max-w-full" style={{
+                                    <span className="px-4 text-3xl md:text-5xl break-keep max-w-full text-balance" style={{
                                         fontFamily: brandFontFamily,
                                         fontWeight: isScriptFont ? 400 : 900,
-                                        letterSpacing: isScriptFont ? '0.01em' : '-0.03em'
+                                        letterSpacing: isScriptFont ? '0.01em' : '-0.02em',
+                                        lineHeight: 1.05
                                     }}>
                                         {formattedName}
                                     </span>
-                                    <span className="rounded-full opacity-60 shadow-lg w-16 md:w-24 h-1 md:h-1.5 mt-4 md:mt-6 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
+                                    <span className="rounded-full opacity-60 shadow-lg w-10 md:w-14 h-1 mt-2 md:mt-3 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
                                 </h1>
                                 <p className={cn(
-                                    "max-w-xl mx-auto font-medium leading-relaxed tracking-tight text-lg md:text-2xl transition-all duration-500 px-4",
+                                    "max-w-lg mx-auto font-medium leading-relaxed tracking-tight text-base md:text-xl transition-all duration-500 px-4",
                                     currentTheme === 'light' ? "" : "drop-shadow-lg"
                                 )} style={{ color: theme.mutedTextColor, fontFamily: baseFontFamily }}>
                                     I am your personal AI assistant. How can I facilitate your experience today?
                                 </p>
                             </div>
 
-                            <div className="max-w-2xl w-full mx-auto">
+                            <div className="max-w-xl w-full mx-auto pt-2">
                                 <div
                                     className={cn(
-                                        "rounded-[32px] overflow-hidden transition-all duration-700 border",
-                                        currentTheme === 'light' ? "shadow-[0_20px_50px_rgba(0,0,0,0.06)]" : "shadow-[0_30px_80px_rgba(0,0,0,0.6)]"
+                                        "rounded-[28px] overflow-hidden transition-all duration-700 border",
+                                        currentTheme === 'light' ? "shadow-[0_15px_40px_rgba(0,0,0,0.06)]" : "shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
                                     )}
                                     style={{
                                         background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' ? 0.9 : 0.7),
@@ -597,15 +627,20 @@ function AgentChatContent({
                             >
                                 <div className="relative flex-1 flex items-center min-h-[36px] px-4">
                                     <PromptInputTextarea
-                                        className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
-                                        style={{ color: theme.textColor }}
+                                        className="text-base py-1.5 px-3 z-10 bg-transparent text-white placeholder:text-white/20 border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
                                         placeholder=""
                                     />
                                     {!input && (
-                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
-                                            <ClientTextLoop
-                                                agentName={agentName}
-                                            />
+                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase">
+                                            <TextLoop interval={4}>
+                                                {[
+                                                    `Direct Request to ${agentName}...`,
+                                                    "Check available slots",
+                                                    "Corporate service inquiries",
+                                                ].map((text) => (
+                                                    <span key={text} className="block truncate">{text}</span>
+                                                ))}
+                                            </TextLoop>
                                         </div>
                                     )}
                                 </div>

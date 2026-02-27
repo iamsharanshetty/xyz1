@@ -184,7 +184,13 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
         try {
             res = await doFetch();
         } catch (e: any) {
-            if (e.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' || e.message?.includes('certificate')) {
+            const isSSLError =
+                e.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+                e.cause?.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+                e.message?.includes('certificate') ||
+                e.cause?.message?.includes('certificate');
+
+            if (isSSLError) {
                 console.log("SSL verification failed, retrying with unauthorized allowed...");
                 const original = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
                 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';

@@ -34,7 +34,13 @@ export function formatAgentName(name: string): string {
   clean = clean.replace(/([0-9])([a-zA-Z])/g, '$1 $2');
 
   // Handle common concatenated words (specific to nail salons or generic)
-  const commonWords = ['Nails', 'Spa', 'Beauty', 'Studio', 'Salon', 'Dental', 'Auto', 'Service', 'Medical', 'Club', 'Group', 'Inc', 'Ltd'];
+  const commonWords = [
+    'Nails', 'Nail', 'Spa', 'Beauty', 'Studio', 'Salon', 'Dental', 'Auto', 'Service',
+    'Medical', 'Club', 'Group', 'Inc', 'Ltd', 'Lounge', 'Clinic', 'Care', 'Center',
+    'Pro', 'Tech', 'Shop', 'Store', 'House', 'Design', 'Art', 'Hair', 'Massage',
+    'Therapy', 'Skin', 'Lash', 'Brows', 'Wax', 'Orange', 'Apple', 'Pizza', 'Burger',
+    'Cafe', 'Coffee', 'Resto', 'Restaurant', 'Boutique', 'Mart', 'Market', 'Creative'
+  ];
   commonWords.forEach(word => {
     const re = new RegExp(`([^\\s])(${word})`, 'gi');
     clean = clean.replace(re, '$1 $2');
