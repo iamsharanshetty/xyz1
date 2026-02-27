@@ -383,7 +383,7 @@ function AgentChatContent({
             </header>
 
             <main className={cn(
-                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-28 md:pt-36 pb-32 md:pb-40",
+                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28 pb-20 md:pb-32",
                 messages.length === 0 ? "justify-center" : "justify-start"
             )}>
                 <AnimatePresence mode="wait">
@@ -392,30 +392,30 @@ function AgentChatContent({
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="max-w-3xl w-full mx-auto px-4 md:px-8 text-center space-y-8 md:space-y-10"
+                            className="max-w-3xl w-full mx-auto px-4 md:px-8 text-center space-y-6 md:space-y-8"
                         >
 
-                            <div className="space-y-4 md:space-y-6">
+                            <div className="space-y-3 md:space-y-4">
                                 <h1 className={cn(
-                                    "tracking-tight leading-[1.1] flex flex-col items-center gap-0 overflow-visible text-3xl md:text-7xl text-center transition-all duration-500",
+                                    "tracking-tight leading-[1.1] flex flex-col items-center gap-0 overflow-visible text-2xl md:text-5xl text-center transition-all duration-500",
                                     isScriptFont ? "font-[400]" : "font-[900]",
                                     currentTheme === 'light' ? "drop-shadow-[0_2px_10px_rgba(0,0,0,0.05)]" : "drop-shadow-[0_4px_30px_rgba(0,0,0,0.3)]"
                                 )} style={{ color: theme.textColor, fontFamily: headingBaseFontFamily }}>
-                                    <span className="opacity-70 text-lg md:text-4xl font-medium italic translate-y-2">
+                                    <span className="opacity-70 text-base md:text-xl font-medium italic translate-y-1">
                                         Welcome to
                                     </span>
-                                    <span className="px-4 text-4xl md:text-8xl break-keep max-w-full text-balance" style={{
+                                    <span className="px-4 text-3xl md:text-6xl break-keep max-w-full text-balance" style={{
                                         fontFamily: brandFontFamily,
                                         fontWeight: isScriptFont ? 400 : 900,
-                                        letterSpacing: isScriptFont ? '0.01em' : '-0.03em',
-                                        lineHeight: 1.2
+                                        letterSpacing: isScriptFont ? '0.01em' : '-0.02em',
+                                        lineHeight: 1.1
                                     }}>
                                         {formattedName}
                                     </span>
-                                    <span className="rounded-full opacity-60 shadow-lg w-16 md:w-24 h-1 md:h-1.5 mt-4 md:mt-6 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
+                                    <span className="rounded-full opacity-60 shadow-lg w-12 md:w-16 h-1 mt-3 md:mt-4 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
                                 </h1>
                                 <p className={cn(
-                                    "max-w-xl mx-auto font-medium leading-relaxed tracking-tight text-lg md:text-2xl transition-all duration-500 px-4",
+                                    "max-w-lg mx-auto font-medium leading-relaxed tracking-tight text-base md:text-xl transition-all duration-500 px-4",
                                     currentTheme === 'light' ? "" : "drop-shadow-lg"
                                 )} style={{ color: theme.mutedTextColor, fontFamily: baseFontFamily }}>
                                     I am your personal AI assistant. How can I facilitate your experience today?
