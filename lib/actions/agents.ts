@@ -3,7 +3,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/utils/logger";
-import type { AgentSettings } from "@/types/agent";
+import type { AgentSettings, Agent } from "@/types/agent";
 import { getDefaultAgentSettings } from "@/types/agent";
 import { revalidatePath } from "next/cache";
 import type { Database } from "@/lib/database.types";
@@ -15,17 +15,6 @@ import { ingestWebsiteHandler } from "@/jobs/ingest-website";
 type AgentRow = Database["public"]["Tables"]["agents"]["Row"];
 type AgentInsert = Database["public"]["Tables"]["agents"]["Insert"];
 type AgentUpdate = Database["public"]["Tables"]["agents"]["Update"];
-
-export interface Agent {
-  id: string;
-  user_id: string;
-  name: string;
-  role: string;
-  status: string;
-  website_url: string;
-  settings: AgentSettings;
-  created_at: string;
-}
 
 export interface AgentWithStats extends Agent {
   conversations_count: number;
@@ -54,13 +43,6 @@ function parseAgentSettings(settings: Json): AgentSettings {
     contextRetrievalCount: settingsObj.contextRetrievalCount,
     matchThreshold: settingsObj.matchThreshold,
     temperature: settingsObj.temperature,
-    maxTokens: settingsObj.maxTokens,
-    // Interface customization
-    displayName: settingsObj.displayName,
-    welcomeMessage: settingsObj.welcomeMessage,
-    primaryColor: settingsObj.primaryColor,
-    logoUrl: settingsObj.logoUrl !== undefined ? settingsObj.logoUrl : "",
-
     webhookEnabled: settingsObj.webhookEnabled,
     webhookUrl: settingsObj.webhookUrl,
     crmEnabled: settingsObj.crmEnabled,
@@ -90,11 +72,13 @@ function rowToAgent(row: AgentRow): Agent {
     id: row.id,
     user_id: row.user_id,
     name: row.name,
-    role: row.role,
-    status: row.status,
+    role: row.role as any,
+    status: row.status as any,
     website_url: row.website_url,
     settings: parseAgentSettings(row.settings),
     created_at: row.created_at,
+    updated_at: row.updated_at || row.created_at,
+    metadata: row.metadata as any,
   };
 }
 
@@ -153,7 +137,7 @@ export async function getAgents(userId?: string, orgId?: string): Promise<Agent[
     // 2. Fetch Agents for this Org (optimized SELECT)
     const { data, error } = await supabase
       .from("agents")
-      .select("id, user_id, name, role, status, settings, created_at, organization_id")
+      .select("id, user_id, name, role, status, settings, created_at, updated_at, website_url, organization_id, metadata")
       .eq("organization_id", resolvedOrgId)
       .order("created_at", { ascending: false })
       .returns<AgentRow[]>();

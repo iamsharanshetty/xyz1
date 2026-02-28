@@ -200,6 +200,8 @@ function AgentChatContent({
         ...(secondaryColor ? { secondaryColor } : {}),
     })
 
+    const isEffectivelyLight = currentTheme === 'light' || (currentTheme === 'dark' && bgColor && isLightBg);
+
     const finalLogo = (() => {
         if (logoUrl && !faviconError) return logoUrl
         if (agentUrl) {
@@ -249,17 +251,18 @@ function AgentChatContent({
                 backgroundColor: theme.backgroundColor || '#030406',
             }}
         >
-            <AnimatedGridPattern
-                numSquares={45}
-                maxOpacity={currentTheme === 'light' ? 0.08 : 0.25}
-                duration={3.5}
-                repeatDelay={0.5}
-                className={cn(
-                    "[mask-image:radial-gradient(1000px_circle_at_center,white,transparent)]",
-                    "inset-x-0 inset-y-[-30%] h-[200%] skew-y-12 opacity-50",
-                )}
-                style={{ color: theme.primaryColor }}
-            />
+            <div className="absolute inset-0 z-0 pointer-events-none" style={{ color: theme.primaryColor }}>
+                <AnimatedGridPattern
+                    numSquares={45}
+                    maxOpacity={currentTheme === 'light' ? 0.08 : 0.25}
+                    duration={3.5}
+                    repeatDelay={0.5}
+                    className={cn(
+                        "[mask-image:radial-gradient(1000px_circle_at_center,white,transparent)]",
+                        "inset-x-0 inset-y-[-30%] h-[200%] skew-y-12 opacity-50",
+                    )}
+                />
+            </div>
 
             {/* Atmospheric Brand DNA Layer - Deep depth and brand warmth */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
@@ -371,13 +374,15 @@ function AgentChatContent({
                             </a>
                         )}
                         <div className="w-[1px] h-6 mx-1 hidden sm:block" style={{ backgroundColor: currentTheme === 'light' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)' }} />
-                        <ThemeToggle
-                            className="w-10 h-10 rounded-2xl backdrop-blur-md transition-all flex items-center justify-center shrink-0"
+                        <div
                             style={{
                                 background: currentTheme === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
                                 color: theme.mutedTextColor
                             }}
-                        />
+                            className="rounded-2xl shrink-0"
+                        >
+                            <ThemeToggle className="w-10 h-10 rounded-2xl backdrop-blur-md transition-all flex items-center justify-center shrink-0" />
+                        </div>
                     </div>
                 </nav>
             </header>
@@ -389,6 +394,7 @@ function AgentChatContent({
                 <AnimatePresence mode="wait">
                     {messages.length === 0 ? (
                         <motion.div
+                            key="empty-state"
                             initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.8, ease: "easeOut" }}
@@ -517,7 +523,13 @@ function AgentChatContent({
 
                         </motion.div>
                     ) : (
-                        <div className="flex-1 overflow-y-auto scrollbar-hide px-3 md:px-6">
+                        <motion.div
+                            key="message-list"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="flex-1 overflow-y-auto scrollbar-hide px-3 md:px-6"
+                        >
                             <div className="max-w-4xl w-full mx-auto space-y-10 pb-12 pt-4">
                                 {messages.map((m) => (
                                     <motion.div
@@ -561,7 +573,7 @@ function AgentChatContent({
                                                 {m.role === 'assistant' ? (
                                                     <div className={cn(
                                                         "prose prose-sm max-w-none prose-p:my-2 font-medium",
-                                                        currentTheme === 'dark' ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
+                                                        !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
                                                     )}>
                                                         <ReactMarkdown>{m.content}</ReactMarkdown>
                                                     </div>
@@ -588,9 +600,9 @@ function AgentChatContent({
                                             className="px-5 py-2.5 bg-white/5 rounded-2xl border border-white/10 flex items-center gap-4 shadow-xl backdrop-blur-md"
                                         >
                                             <div className="flex gap-1.5">
-                                                <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                                                <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                                                <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce" />
+                                                <div className="w-2 h-2 rounded-full animate-bounce [animation-delay:-0.3s]" style={{ backgroundColor: theme.primaryColor }} />
+                                                <div className="w-2 h-2 rounded-full animate-bounce [animation-delay:-0.15s]" style={{ backgroundColor: theme.primaryColor }} />
+                                                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: theme.primaryColor }} />
                                             </div>
                                             <span className="text-[10px] font-black uppercase tracking-[0.25em] text-white/60">Processing Insight...</span>
                                         </motion.div>
@@ -598,7 +610,7 @@ function AgentChatContent({
                                 )}
                                 <div ref={messagesEndRef} className="h-8" />
                             </div>
-                        </div>
+                        </motion.div>
                     )}
                 </AnimatePresence>
             </main>
@@ -627,11 +639,12 @@ function AgentChatContent({
                             >
                                 <div className="relative flex-1 flex items-center min-h-[36px] px-4">
                                     <PromptInputTextarea
-                                        className="text-base py-1.5 px-3 z-10 bg-transparent text-white placeholder:text-white/20 border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                        className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                        style={{ color: theme.textColor }}
                                         placeholder=""
                                     />
                                     {!input && (
-                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase">
+                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase" style={{ color: theme.textColor }}>
                                             <TextLoop interval={4}>
                                                 {[
                                                     `Direct Request to ${agentName}...`,
