@@ -11,6 +11,7 @@ import {
     PromptInputAction
 } from "@/components/ui/PromptInput"
 import { NeonButton } from "@/components/ui/NeonButton"
+import { Button } from "@/components/ui/Button"
 import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
@@ -129,6 +130,28 @@ function AgentChatContent({
     const [fontFamily, setFontFamily] = useState(overFont || "")
     const [faviconError, setFaviconError] = useState(false)
 
+    // Anonymous User Limitation State
+    const [isAnonymousUser, setIsAnonymousUser] = useState(false)
+    const [anonymousMessageCount, setAnonymousMessageCount] = useState(0)
+
+    useEffect(() => {
+        const checkUser = async () => {
+            try {
+                const { createClient } = await import('@/lib/supabase/client')
+                const supabase = createClient()
+                const { data: { user } } = await supabase.auth.getUser()
+
+                if (user?.is_anonymous) {
+                    setIsAnonymousUser(true)
+                    // Load counter from local storage
+                    const count = parseInt(localStorage.getItem(`anon_msg_count_${agentId}`) || '0', 10)
+                    setAnonymousMessageCount(count)
+                }
+            } catch (e) { console.error(e) }
+        }
+        checkUser()
+    }, [agentId])
+
     // In preview/streaming mode, sync state with changes
     useEffect(() => {
         if (isPreview || searchParams.get('streaming') === 'true') {
@@ -228,9 +251,21 @@ function AgentChatContent({
     const handleSubmit = async (text?: string) => {
         const content = (text ?? input).trim()
         if (!content || isLoading) return
+
+        if (isAnonymousUser) {
+            if (anonymousMessageCount >= 5) {
+                return;
+            }
+            const newCount = anonymousMessageCount + 1;
+            setAnonymousMessageCount(newCount);
+            localStorage.setItem(`anon_msg_count_${agentId}`, newCount.toString());
+        }
+
         append({ role: "user", content })
         setInput("")
     }
+
+    const limitReached = isAnonymousUser && anonymousMessageCount >= 5;
 
     const bubbleRadius = BUBBLE_RADIUS[chatBubbleShape]
 
@@ -630,55 +665,72 @@ function AgentChatContent({
                                 boxShadow: `0 20px 60px ${hexWithAlpha('#000000', 0.6)}`,
                             }}
                         >
-                            <PromptInput
-                                value={input}
-                                onValueChange={setInput}
-                                isLoading={isLoading}
-                                onSubmit={() => handleSubmit()}
-                                className="p-1.5 gap-0 border-none bg-transparent"
-                            >
-                                <div className="relative flex-1 flex items-center min-h-[36px] px-4">
-                                    <PromptInputTextarea
-                                        className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
-                                        style={{ color: theme.textColor }}
-                                        placeholder=""
-                                    />
-                                    {!input && (
-                                        <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase" style={{ color: theme.textColor }}>
-                                            <TextLoop interval={4}>
-                                                {[
-                                                    `Direct Request to ${agentName}...`,
-                                                    "Check available slots",
-                                                    "Corporate service inquiries",
-                                                ].map((text) => (
-                                                    <span key={text} className="block truncate">{text}</span>
-                                                ))}
-                                            </TextLoop>
-                                        </div>
-                                    )}
+                            {limitReached ? (
+                                <div className="flex flex-col items-center justify-center p-5 text-center animate-in fade-in zoom-in-95 duration-300">
+                                    <h3 className="text-[15px] font-bold mb-1.5" style={{ color: theme.textColor }}>
+                                        Free limit reached (5/5 messages)
+                                    </h3>
+                                    <p className="text-[13px] mb-4 opacity-80" style={{ color: theme.textColor }}>
+                                        Please log in or map this agent to your own account to continue.
+                                    </p>
+                                    <Link href="/login" className="inline-block w-full max-w-[240px]">
+                                        <Button className="w-full shadow-lg transition-transform hover:scale-105 border-none font-semibold" style={{ background: theme.primaryColor, color: '#ffffff' }}>
+                                            Log in or Sign up
+                                        </Button>
+                                    </Link>
                                 </div>
+                            ) : (
+                                <PromptInput
+                                    value={input}
+                                    onValueChange={setInput}
+                                    isLoading={isLoading}
+                                    onSubmit={() => handleSubmit()}
+                                    className="p-1.5 gap-0 border-none bg-transparent"
+                                    disabled={isLoading}
+                                >
+                                    <div className="relative flex-1 flex items-center min-h-[36px] px-4">
+                                        <PromptInputTextarea
+                                            className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                            style={{ color: theme.textColor }}
+                                            placeholder=""
+                                        />
+                                        {!input && (
+                                            <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase" style={{ color: theme.textColor }}>
+                                                <TextLoop interval={4}>
+                                                    {[
+                                                        `Direct Request to ${agentName}...`,
+                                                        "Check available slots",
+                                                        "Corporate service inquiries",
+                                                    ].map((text) => (
+                                                        <span key={text} className="block truncate">{text}</span>
+                                                    ))}
+                                                </TextLoop>
+                                            </div>
+                                        )}
+                                    </div>
 
-                                <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
-                                    <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
-                                        <NeonButton
-                                            size="icon"
-                                            className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-2xl border-none group"
-                                            onClick={() => handleSubmit()}
-                                            disabled={!input.trim() && !isLoading}
-                                            style={{
-                                                background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
-                                                boxShadow: isLoading ? 'none' : `0 8px 25px ${hexWithAlpha(theme.primaryColor, 0.3)}`
-                                            }}
-                                        >
-                                            {isLoading ? (
-                                                <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
-                                            ) : (
-                                                <Send className="w-5 h-5 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                                            )}
-                                        </NeonButton>
-                                    </PromptInputAction>
-                                </PromptInputActions>
-                            </PromptInput>
+                                    <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
+                                        <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
+                                            <NeonButton
+                                                size="icon"
+                                                className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-2xl border-none group"
+                                                onClick={() => handleSubmit()}
+                                                disabled={!input.trim() && !isLoading}
+                                                style={{
+                                                    background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
+                                                    boxShadow: isLoading ? 'none' : `0 8px 25px ${hexWithAlpha(theme.primaryColor, 0.3)}`
+                                                }}
+                                            >
+                                                {isLoading ? (
+                                                    <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
+                                                ) : (
+                                                    <Send className="w-5 h-5 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                                                )}
+                                            </NeonButton>
+                                        </PromptInputAction>
+                                    </PromptInputActions>
+                                </PromptInput>
+                            )}
                         </div>
                     </div>
                 </footer>

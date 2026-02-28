@@ -162,8 +162,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
 
             // Handle Auth & Redirect
             if (!user) {
-                setTimeout(() => {
-                    router.push(`/login?next=/dashboard/create&url=${encodeURIComponent(finalUrl)}`)
+                setTimeout(async () => {
+                    const supabase = createClient()
+                    await supabase.auth.signInAnonymously()
+                    router.push(`/try?url=${encodeURIComponent(finalUrl)}`)
                 }, 1000)
             } else {
                 setTimeout(() => {
