@@ -358,6 +358,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
 export const ingestWebsiteTask = task({
   id: "ingest-website",
+  machine: "medium-2x", // upgraded to medium-2x for puppeteer performance
   maxDuration: 3600,
   retry: {
     maxAttempts: 3,
