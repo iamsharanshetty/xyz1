@@ -30,7 +30,8 @@ function parseAgentSettings(settings: Json): AgentSettings {
     return getDefaultAgentSettings("", "support");
   }
 
-  const settingsObj = settings as Record<string, any>;
+  // ✅ FIXED: Safer type handling instead of blind casting
+  const settingsObj = (settings && typeof settings === "object" ? settings : {}) as Record<string, any>;
 
   return {
     name: settingsObj.name || "",
@@ -76,8 +77,8 @@ function rowToAgent(row: AgentRow): Agent {
     status: row.status as any,
     website_url: row.website_url,
     settings: parseAgentSettings(row.settings),
-    created_at: row.created_at,
-    updated_at: row.updated_at || row.created_at,
+    created_at: row.created_at || new Date().toISOString(),
+    updated_at: row.updated_at || row.created_at || new Date().toISOString(),
     metadata: row.metadata as any,
   };
 }
@@ -353,8 +354,9 @@ export async function getAgentStats(userId?: string, orgId?: string) {
         const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-        const thisWeekFeedback = feedbackData.filter(f => new Date(f.created_at) >= sevenDaysAgo);
+        const thisWeekFeedback = feedbackData.filter(f => f.created_at && new Date(f.created_at) >= sevenDaysAgo);
         const lastWeekFeedback = feedbackData.filter(f => {
+          if (!f.created_at) return false;
           const createdAt = new Date(f.created_at);
           return createdAt >= fourteenDaysAgo && createdAt < sevenDaysAgo;
         });

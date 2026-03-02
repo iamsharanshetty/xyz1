@@ -274,6 +274,18 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
     // ✅ Final status update
     if (progressRecord) {
+      const finalResult: IngestWebsiteResult = {
+        success: true,
+        websiteUrl: payload.url,
+        pagesScraped: pages.length,
+        pagesProcessed: processedPages,
+        skippedDuplicates,
+        embeddingsCreated: totalEmbeddings,
+        scraperUsed: scraperUsed || "axios",
+        duration,
+        deduplication: dedupStats,
+      };
+
       await supabase
         .from('scraping_progress')
         .update({
@@ -281,9 +293,11 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           updated_at: new Date().toISOString(),
           completed_at: new Date().toISOString(),
           pages_processed: processedPages, // Ensure final count is accurate
+          output: finalResult, // Store JSON result
         })
         .eq('id', progressRecord.id);
     }
+
 
     const result: IngestWebsiteResult = {
       success: true,
@@ -330,7 +344,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         .update({
           status: 'failed',
           updated_at: new Date().toISOString(),
-          error: errorMessage
+          error_message: errorMessage
         })
         .eq('id', progressRecord.id);
     }

@@ -76,16 +76,6 @@ export async function POST(request: NextRequest) {
         logger.info("⚠️ DEV MODE: Running ingestion directly (skipping Trigger.dev queue)");
 
         const mockId = `dev_job_${Date.now()}`;
-        const globalStore = (globalThis as any).__DEV_JOBS__ = (globalThis as any).__DEV_JOBS__ || {};
-
-        // Initialize job status
-        globalStore[mockId] = {
-          jobId: mockId,
-          status: "running",
-          progress: 0,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
 
         // Create progress record in database BEFORE starting the job
         try {
@@ -95,54 +85,46 @@ export async function POST(request: NextRequest) {
               job_id: mockId,
               website_url: url,
               user_id: user?.id,
-              total_pages: effectiveMaxPages, // Use strict limit
+              total_pages: effectiveMaxPages,
               pages_scraped: 0,
               pages_processed: 0,
-              status: 'pending',
+              status: 'pending', // Use valid enum status
             });
-          logger.info("Progress record created", { jobId: mockId });
+          logger.info("Progress record created for local dev", { jobId: mockId });
         } catch (progressError) {
           logger.warn("Failed to create progress record", { error: progressError });
         }
 
-        // Run async
-        (async () => {
+        // Run in background for DEV local testing
+        void (async () => {
           try {
             logger.info("Starting direct execution...");
-            const result = await ingestWebsiteHandler({
+            await ingestWebsiteHandler({
               url,
-              maxPages: effectiveMaxPages, // Pass strictly enforced limit
+              maxPages: effectiveMaxPages,
               useBrowser,
               forceRefresh,
               userId: user?.id,
             }, { ctx: { run: { id: mockId } } } as any);
-
             logger.info("Direct execution completed.");
-            globalStore[mockId] = {
-              ...globalStore[mockId],
-              status: "completed",
-              progress: 100,
-              updatedAt: new Date(),
-              finishedAt: new Date(),
-              result: result, // Store for our internal logic
-              jobResult: result, // ✅ CRITICAL: Frontend expects 'jobResult' specifically
-              output: result // Map to 'output' as expected by the status route
-            };
           } catch (e) {
             logger.error("Direct execution failed", { error: e });
-            globalStore[mockId] = {
-              ...globalStore[mockId],
-              status: "failed",
-              progress: 0,
-              updatedAt: new Date(),
-              finishedAt: new Date(),
-              error: {
-                message: e instanceof Error ? e.message : "Unknown error",
-                name: "JobError"
-              }
-            };
+            // Error handling is also done inside ingestWebsiteHandler, but as a safety:
+            try {
+              await supabase
+                .from('scraping_progress')
+                .update({
+                  status: 'failed',
+                  error_message: e instanceof Error ? e.message : String(e)
+                })
+                .eq('job_id', mockId);
+            } catch (dbErr) {
+              logger.error("Failed to report dev job failure to DB", { error: dbErr });
+            }
           }
-        })();
+        })().catch(err => {
+          logger.error("Fatal error in dev background ingest", { error: err });
+        });
 
         // Return the mock handle
         handle = { id: mockId };

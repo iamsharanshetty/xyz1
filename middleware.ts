@@ -38,22 +38,17 @@ export async function middleware(request: NextRequest) {
         error,
     } = await supabase.auth.getUser()
 
-    console.log(`[Middleware] Path: ${request.nextUrl.pathname}`)
-    console.log(`[Middleware] User: ${user ? user.id : 'None'}`)
-    if (error) console.log(`[Middleware] Auth Error: ${error.message}`)
-
     // Protect /dashboard routes and other protected areas
     const protectedPaths = ["/dashboard", "/onboarding", "/agent-setup"];
     const isProtected = protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path));
 
     if (isProtected) {
         if (!user) {
-            console.log(`[Middleware] Redirecting unauthenticated user from ${request.nextUrl.pathname} to /login`)
             const loginUrl = new URL("/login", request.url);
             loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
             return NextResponse.redirect(loginUrl);
         } else {
-            console.log(`[Middleware] Allowing authenticated user to access ${request.nextUrl.pathname}`)
+            // User is authenticated and allowed to proceed
         }
     }
 

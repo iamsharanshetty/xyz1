@@ -388,13 +388,14 @@ export class BrowserScraper {
                   !assetExtensions.test(pathname) &&
                   !junkRegex.test(pathname) &&
                   !isSamePageAnchor;
-              } catch {
+              } catch (e) {
+                // Return false for invalid URLs without crashing the browser-side loop
                 return false;
               }
             });
         }, this.baseHostname, this.junkPathRegex.source);
       } catch (linkError) {
-        logger.warn("Could not extract links from page", { url });
+        logger.warn("Could not extract links from page", { url, error: linkError });
         links = [];
       }
 

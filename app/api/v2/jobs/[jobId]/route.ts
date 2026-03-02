@@ -21,46 +21,54 @@ export async function GET(
 
     logger.info("Fetching job status", { jobId });
 
-    // DEVELOPMENT BYPASS: Check for local dev job
-    if (jobId.startsWith("dev_job_")) {
-      const globalStore = (globalThis as any).__DEV_JOBS__ || {};
-      const localJob = globalStore[jobId];
+    // 1. Prioritize Database (scraping_progress)
+    const { createClient } = await import("@/lib/supabase/server");
+    const supabase = await createClient();
 
-      if (!localJob) {
-        return NextResponse.json({
-          success: false,
-          error: { message: "Local Dev Job not found", code: "JOB_NOT_FOUND" },
-        }, { status: 404 });
+    const { data: progressData } = await supabase
+      .from('scraping_progress')
+      .select('pages_scraped, pages_processed, total_pages, status, error_message, created_at, updated_at, completed_at, output')
+      .eq('job_id', jobId)
+      .single();
+
+    if (progressData) {
+      // Map database status to expected response status
+      let status = progressData.status;
+      let progress = 0;
+
+      if (progressData.total_pages > 0) {
+        progress = Math.round(((progressData.pages_scraped + progressData.pages_processed) / (progressData.total_pages * 2)) * 100);
       }
 
-      // Fetch REAL progress from database even for dev jobs
-      let realProgress = localJob.progress || 0;
-      try {
-        const { createClient } = await import("@/lib/supabase/server");
-        const supabase = await createClient();
-
-        const { data: progressData } = await supabase
-          .from('scraping_progress')
-          .select('pages_scraped, total_pages')
-          .eq('job_id', jobId)
-          .single();
-
-        if (progressData && progressData.total_pages > 0) {
-          realProgress = Math.round((progressData.pages_scraped / progressData.total_pages) * 100);
-          logger.debug("Real progress from database (dev job)", { jobId, realProgress, pagesScraped: progressData.pages_scraped, totalPages: progressData.total_pages });
-        }
-      } catch (error) {
-        logger.warn("Failed to fetch real progress for dev job, using fallback", { error });
-      }
+      if (status === "completed") progress = 100;
+      else if (progress >= 100) progress = 99;
 
       return NextResponse.json({
         success: true,
         data: {
-          ...localJob,
-          progress: realProgress, // Override with real progress
+          jobId,
+          status,
+          progress,
+          pagesScraped: progressData.pages_scraped,
+          pagesProcessed: progressData.pages_processed,
+          createdAt: progressData.created_at,
+          updatedAt: progressData.updated_at,
+          completedAt: progressData.completed_at,
+          result: progressData.output, // Using the new column
+          error: progressData.error_message ? { message: progressData.error_message } : undefined
         }
       });
     }
+
+    // 2. Fallback to Trigger.dev for non-dev jobs not found in DB
+    if (jobId.startsWith("dev_job_")) {
+      return NextResponse.json({
+        success: false,
+        error: { message: "Local Dev Job not found", code: "JOB_NOT_FOUND" },
+      }, { status: 404 });
+    }
+
+    // Standard Trigger.dev retrieval... (rest of the code handles this)
 
     // Retrieve the job run details
     const run = await runs.retrieve(jobId);

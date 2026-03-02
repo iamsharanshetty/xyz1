@@ -154,25 +154,28 @@ export class AIAgentService {
       if (agentId) {
         try {
           // Fetch unique file URLs associated with this agent
-          // ✅ FIXED: Use correct JSONB filtering syntax
           const { data: fileData, error: fileError } = await supabase
             .from("website_embeddings")
             .select("website_url")
             .contains("metadata", { agentId: agentId, sourceType: "file" });
 
-          if (!fileError && fileData && fileData.length > 0) {
-            // Deduplicate URLs
-            const fileUrls = [...new Set(fileData.map((f) => f.website_url))];
+          if (!fileError && Array.isArray(fileData) && fileData.length > 0) {
+            // Deduplicate URLs safely
+            const fileUrls = [...new Set(
+              fileData
+                .filter(f => f && typeof f.website_url === 'string')
+                .map(f => f.website_url)
+            )];
 
             // ✅ DEBUG LOGGING: Confirm files are found
-            logger.info(`📄 Found ${fileUrls.length} file(s) for agent ${agentId}`, {
-              urls: fileUrls,
-            });
+            if (fileUrls.length > 0) {
+              logger.info(`📄 Found ${fileUrls.length} file(s) for agent ${agentId}`, {
+                urls: fileUrls,
+              });
 
-            fileUrls.forEach(url => fileUrlSet.add(url));
-            urlVariations.push(...fileUrls);
-          } else {
-            logger.warn(`⚠️ No files found for agent ${agentId} or error`, { error: fileError });
+              fileUrls.forEach(url => fileUrlSet.add(url));
+              urlVariations.push(...fileUrls);
+            }
           }
         } catch (err) {
           logger.error("❌ Failed to fetch agent files for context", { error: err });

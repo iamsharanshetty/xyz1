@@ -119,9 +119,14 @@ export async function OPTIONS(request: NextRequest) {
 async function chatHandler(request: NextRequest) {
   try {
     const origin = request.headers.get("origin");
-    (globalThis as any).__request_origin = origin;
 
-    const body: ChatRequest = await request.json();
+    let body: ChatRequest;
+    try {
+      body = await request.json();
+    } catch (e) {
+      logger.error("Failed to parse chat request body", { error: e });
+      throw new ValidationError("Invalid request body. Expected JSON.");
+    }
 
     if (!body.agentId) {
       throw new ValidationError("agentId is required");
@@ -137,7 +142,7 @@ async function chatHandler(request: NextRequest) {
     // 2. Try 'messages' array (last user message)
     else if (body.messages && Array.isArray(body.messages) && body.messages.length > 0) {
       const lastMessage = body.messages[body.messages.length - 1];
-      if (lastMessage.role === 'user') {
+      if (lastMessage && lastMessage.role === 'user') {
         sanitizedMessage = lastMessage.content?.trim() || "";
       }
     }
@@ -214,9 +219,9 @@ async function chatHandler(request: NextRequest) {
       body.conversationId || crypto.randomUUID();
 
     if (useStreaming) {
-      return handleStreamingChat(context, sanitizedMessage, conversationId);
+      return handleStreamingChat(context, sanitizedMessage, conversationId, origin);
     } else {
-      return handleNonStreamingChat(context, sanitizedMessage, conversationId);
+      return handleNonStreamingChat(context, sanitizedMessage, conversationId, origin);
     }
   } catch (error) {
     if (error instanceof ValidationError) {
@@ -249,7 +254,8 @@ async function chatHandler(request: NextRequest) {
 async function handleStreamingChat(
   context: AgentContext,
   message: string,
-  conversationId: string
+  conversationId: string,
+  origin: string | null
 ): Promise<NextResponse> {
   logger.info("Starting streaming chat", {
     agentId: context.agentId,
@@ -458,7 +464,6 @@ async function handleStreamingChat(
     },
   });
 
-  const origin = (globalThis as any).__request_origin || null;
   return createStreamResponse(stream, origin);
 }
 
@@ -468,7 +473,8 @@ async function handleStreamingChat(
 async function handleNonStreamingChat(
   context: AgentContext,
   message: string,
-  conversationId: string
+  conversationId: string,
+  origin: string | null
 ) {
   const aiService = new AIAgentService();
   const result = await ErrorHandlingService.executeWithRetry(
@@ -482,8 +488,6 @@ async function handleNonStreamingChat(
     conversationId,
     leadDetected: result.leadDetected,
   });
-
-  const origin = (globalThis as any).__request_origin || null;
 
   return NextResponse.json(
     {

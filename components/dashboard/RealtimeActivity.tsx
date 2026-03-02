@@ -100,7 +100,14 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
 
                                     <div className="flex-1 pt-0.5">
                                         <div className="flex items-center justify-between mb-1">
-                                            <p className="text-sm font-medium text-foreground" dangerouslySetInnerHTML={{ __html: activity.description }} />
+                                            <p className="text-sm font-medium text-foreground">
+                                                {activity.description.split(/(<strong>.*?<\/strong>)/g).map((part: string, i: number) => {
+                                                    if (part.startsWith("<strong>") && part.endsWith("</strong>")) {
+                                                        return <strong key={i} className="font-semibold text-primary/90">{part.replace(/<\/?strong>/g, '')}</strong>;
+                                                    }
+                                                    return <span key={i}>{part}</span>;
+                                                })}
+                                            </p>
                                             <span className="text-[10px] text-muted-foreground font-medium bg-secondary/50 px-2 py-0.5 rounded-full whitespace-nowrap ml-2">
                                                 {formatTimeAgo(activity.timestamp)}
                                             </span>

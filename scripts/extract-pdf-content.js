@@ -2,7 +2,16 @@ const fs = require('fs');
 const { PDFParse } = require('pdf-parse');
 
 async function extractText() {
-    const dataBuffer = fs.readFileSync('C:\\Users\\User\\Documents\\Alenta_dumpers\\alen\\Alenta Website Content .pdf');
+    // Prefer the first CLI argument, otherwise fallback to local PDF
+    const pdfPath = process.argv[2] || './Alenta Website Content.pdf';
+
+    if (!fs.existsSync(pdfPath)) {
+        console.error(`❌ PDF file not found at: ${pdfPath}`);
+        console.error('Usage: node scripts/extract-pdf-content.js <path-to-pdf>');
+        process.exit(1);
+    }
+
+    const dataBuffer = fs.readFileSync(pdfPath);
     try {
         const pdfParser = new PDFParse();
         const data = await pdfParser.parse(dataBuffer);
