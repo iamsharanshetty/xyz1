@@ -143,9 +143,13 @@ function AgentChatContent({
 
                 if (user?.is_anonymous) {
                     setIsAnonymousUser(true)
-                    // Load counter from local storage
-                    const count = parseInt(localStorage.getItem(`anon_msg_count_${agentId}`) || '0', 10)
-                    setAnonymousMessageCount(count)
+                    // Load counter from local storage with error handling
+                    try {
+                        const count = parseInt(localStorage.getItem(`anon_msg_count_${agentId}`) || '0', 10)
+                        setAnonymousMessageCount(count)
+                    } catch (e) {
+                        console.warn("[Storage] localStorage access failed (possibly incognito mode)", e)
+                    }
                 }
             } catch (e) { console.error(e) }
         }
@@ -258,7 +262,12 @@ function AgentChatContent({
             }
             const newCount = anonymousMessageCount + 1;
             setAnonymousMessageCount(newCount);
-            localStorage.setItem(`anon_msg_count_${agentId}`, newCount.toString());
+            // Save counter to local storage with error handling
+            try {
+                localStorage.setItem(`anon_msg_count_${agentId}`, newCount.toString());
+            } catch (e) {
+                console.warn("[Storage] localStorage write failed", e)
+            }
         }
 
         append({ role: "user", content })

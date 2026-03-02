@@ -293,13 +293,21 @@ async function keywordSearch(
   if (keywords.length === 0) return [];
 
   try {
+    // Sanitize keywords to prevent injection in the .or() string filter
+    const safeKeywords = keywords
+      .map(k => k.replace(/[()[\],.:*%_"]/g, '').trim()) // Remove special chars
+      .filter(k => k.length > 0)
+      .slice(0, 5); // Limit number of keywords for performance and safety
+
+    if (safeKeywords.length === 0) return [];
+
     const { data, error } = await supabase
       .from("website_embeddings")
       .select("*")
       .in("website_url", websiteUrls)
       .or(
-        keywords
-          .map((keyword) => `content.ilike.%${keyword}%`) // ✅ Updated column name
+        safeKeywords
+          .map((keyword) => `content.ilike.%${keyword}%`)
           .join(",")
       )
       .limit(matchCount);
@@ -310,7 +318,7 @@ async function keywordSearch(
       id: item.id,
       website_url: item.website_url,
       page_url: item.page_url,
-      content: item.content, // ✅ Updated column name
+      content: item.content,
       similarity: 0.5,
       metadata: item.metadata,
       match_type: "keyword" as const,

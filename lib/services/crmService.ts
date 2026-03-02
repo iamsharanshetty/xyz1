@@ -83,7 +83,7 @@ export class CRMService {
    */
   private isRetryableError(error: any, statusCode?: number): boolean {
     // Retry on network errors
-    if (error.name === "AbortError" || error.name === "TypeError") {
+    if (error && (error.name === "AbortError" || error.name === "TypeError")) {
       return true;
     }
 
@@ -130,13 +130,14 @@ export class CRMService {
       this.retryConfig.timeout
     );
 
+    // Safety cap to prevent infinite recursion
+    const maxRetries = Math.min(this.retryConfig.maxRetries, 5);
+
     try {
       const response = await fetch(url, {
         ...options,
         signal: controller.signal,
       });
-
-      clearTimeout(timeoutId);
 
       // If response is ok or not retryable, return it
       if (response.ok || !this.isRetryableError(null, response.status)) {
@@ -144,12 +145,12 @@ export class CRMService {
       }
 
       // If we should retry
-      if (attempt < this.retryConfig.maxRetries) {
+      if (attempt < maxRetries) {
         const delay = this.calculateDelay(attempt, response.status);
 
         logger.warn("HubSpot API request failed, retrying", {
           attempt: attempt + 1,
-          maxRetries: this.retryConfig.maxRetries,
+          maxRetries: maxRetries,
           statusCode: response.status,
           retryInMs: Math.round(delay),
         });
@@ -164,18 +165,16 @@ export class CRMService {
       // Max retries exceeded
       return response;
     } catch (error: any) {
-      clearTimeout(timeoutId);
-
       // Check if error is retryable
       if (
         this.isRetryableError(error) &&
-        attempt < this.retryConfig.maxRetries
+        attempt < maxRetries
       ) {
         const delay = this.calculateDelay(attempt);
 
         logger.warn("HubSpot API request error, retrying", {
           attempt: attempt + 1,
-          maxRetries: this.retryConfig.maxRetries,
+          maxRetries: maxRetries,
           error: error.message,
           retryInMs: Math.round(delay),
         });
@@ -189,6 +188,8 @@ export class CRMService {
 
       // Not retryable or max retries exceeded
       throw error;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -206,6 +207,18 @@ export class CRMService {
       };
     }
 
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (leadData.email && !emailRegex.test(leadData.email)) {
+      return {
+        success: false,
+        error: "Invalid email format",
+      };
+    }
+
+    // Simple sanitization for notes/strings
+    const sanitize = (str: string) => str.replace(/[<>]/g, "");
+
     try {
       // Parse name if provided
       const names = leadData.name
@@ -221,10 +234,10 @@ export class CRMService {
           ...(leadData.phone && { phone: leadData.phone }),
           ...(leadData.company && { company: leadData.company }),
           hs_lead_status: "NEW",
-          lead_source: `Alenta AI Agent: ${agentName}`,
+          lead_source: `Alenta AI Agent: ${sanitize(agentName)}`,
           notes: `Lead captured via AI agent conversation.
 Conversation ID: ${leadData.conversationId}
-Interest: ${leadData.interest || "Not specified"}
+Interest: ${sanitize(leadData.interest || "Not specified")}
 Captured: ${leadData.capturedAt}`,
         },
       };
@@ -233,6 +246,14 @@ Captured: ${leadData.capturedAt}`,
         email: leadData.email,
         agentName,
       });
+
+      let bodyJson;
+      try {
+        bodyJson = JSON.stringify(contactData);
+      } catch (e: any) {
+        logger.error("JSON stringify error for contactData", { error: e.message });
+        return { success: false, error: "Malformed contact data" };
+      }
 
       // Create contact in HubSpot with retry logic
       const response = await this.fetchWithRetry(
@@ -243,7 +264,7 @@ Captured: ${leadData.capturedAt}`,
             "Content-Type": "application/json",
             Authorization: `Bearer ${this.hubspotApiKey}`,
           },
-          body: JSON.stringify(contactData),
+          body: bodyJson,
         }
       );
 

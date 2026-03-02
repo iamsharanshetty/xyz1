@@ -119,24 +119,35 @@ class APIRateLimiter {
    * Get identifier for rate limiting (IP address or user ID)
    */
   private getIdentifier(request: NextRequest): string {
-    // Priority order: x-forwarded-for > x-real-ip > fallback
-    const forwarded = request.headers.get("x-forwarded-for");
-    const realIp = request.headers.get("x-real-ip");
-    const cfConnectingIp = request.headers.get("cf-connecting-ip"); // Cloudflare
+    // 1. Try Next.js built-in IP (most reliable on Vercel/proxies)
+    let ip = (request as any).ip;
 
-    if (forwarded) {
-      return forwarded.split(",")[0].trim();
+    // 2. Fallback to headers if request.ip is missing
+    if (!ip) {
+      const forwarded = request.headers.get("x-forwarded-for");
+      const realIp = request.headers.get("x-real-ip");
+      const cfConnectingIp = request.headers.get("cf-connecting-ip");
+
+      if (cfConnectingIp) {
+        ip = cfConnectingIp.trim();
+      } else if (realIp) {
+        ip = realIp.trim();
+      } else if (forwarded) {
+        // Use the first IP in the list, but be aware it can be spoofed 
+        // if not behind a trusted proxy
+        ip = forwarded.split(",")[0].trim();
+      }
     }
 
-    if (realIp) {
-      return realIp.trim();
+    // 3. Validate the IP format to prevent potential key injection or malformed keys
+    const ipv4Regex = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/;
+    const ipv6Regex = /^(?:(?:[a-fA-F\d]{1,4}:){7}(?:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){6}(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){5}(?::(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,2}|:)|(?:[a-fA-F\d]{1,4}:){4}(?:(?::[a-fA-F\d]{1,4}){0,1}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,3}|:)|(?:[a-fA-F\d]{1,4}:){3}(?:(?::[a-fA-F\d]{1,4}){0,2}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,4}|:)|(?:[a-fA-F\d]{1,4}:){2}(?:(?::[a-fA-F\d]{1,4}){0,3}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,5}|:)|(?:[a-fA-F\d]{1,4}:){1}(?:(?::[a-fA-F\d]{1,4}){0,4}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,6}|:)|(?::(?:(?::[a-fA-F\d]{1,4}){0,5}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,7}|:)))(?:%[0-9a-zA-Z]{1,})?$/;
+
+    if (ip && (ipv4Regex.test(ip) || ipv6Regex.test(ip))) {
+      return ip;
     }
 
-    if (cfConnectingIp) {
-      return cfConnectingIp.trim();
-    }
-
-    // In production with proper deployment, you should always get an IP
+    // 4. In production with proper deployment, you should always get a valid IP
     // For development/testing, use a consistent identifier
     return process.env.NODE_ENV === "development"
       ? "dev-client"
