@@ -38,7 +38,7 @@ interface RealtimeAnalyticsBoardProps {
 }
 
 export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }: RealtimeAnalyticsBoardProps) {
-    const [events, setEvents] = useState<AnalyticsEvent[]>(initialEvents);
+    const [events, setEvents] = useState<AnalyticsEvent[]>(initialEvents || []);
     // Agents data is available but we are strictly showing "all" view now
     const [selectedAgentId] = useState<"all">("all");
     const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("30d");
@@ -121,9 +121,11 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
 
     // Interactions Last Hour
     const oneHourAgo = new Date(now.getTime() - (60 * 60 * 1000));
-    const interactionsLastHour = filteredEvents.filter(e =>
-        new Date(e.created_at) >= oneHourAgo
-    ).length;
+    const interactionsLastHour = filteredEvents.filter(e => {
+        if (!e.created_at) return false;
+        const d = new Date(e.created_at);
+        return !isNaN(d.getTime()) && d >= oneHourAgo;
+    }).length;
 
     // Chart Data Generation (Merged API data + Zero-fill)
     const generateChartData = () => {
@@ -140,7 +142,7 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
         }
 
         // 2. Merge API Data (if available)
-        if (analyticsData?.conversationsByDay) {
+        if (analyticsData?.conversationsByDay && Array.isArray(analyticsData.conversationsByDay)) {
             analyticsData.conversationsByDay.forEach((item: any) => {
                 // item is { date: "YYYY-MM-DD", count: number }
                 if (dataMap.has(item.date)) {
@@ -155,9 +157,13 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
         // Convert to array expected by Recharts
         return Array.from(dataMap.entries()).map(([dateStr, value]) => {
             const dateObj = new Date(dateStr);
-            const formattedDate = timeRange === "7d"
-                ? dateObj.toLocaleDateString('en-US', { weekday: 'short' })
-                : dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const isValidDate = !isNaN(dateObj.getTime());
+
+            const formattedDate = !isValidDate
+                ? dateStr
+                : timeRange === "7d"
+                    ? dateObj.toLocaleDateString('en-US', { weekday: 'short' })
+                    : dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
             return {
                 date: formattedDate,

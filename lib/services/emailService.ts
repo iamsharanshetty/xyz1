@@ -233,9 +233,20 @@ export class EmailService {
     try {
       const to = recipientEmail || process.env.LEAD_NOTIFICATION_EMAIL || "";
 
-      if (!to) {
-        logger.warn("No recipient email configured for lead notifications");
-        return { success: false, error: "No recipient email configured for lead notifications" };
+      // ✅ VALIDATION: Recipient email
+      if (!to || typeof to !== 'string' || !to.includes("@") || to.trim().length < 5) {
+        logger.warn("No recipient email or invalid email configured for lead notifications", { to });
+        return { success: false, error: "Missing or invalid recipient email" };
+      }
+
+      // Check lead email if provided
+      if (leadData.email && (typeof leadData.email !== 'string' || !leadData.email.includes('@'))) {
+        logger.warn("Lead captured with invalid email format, skipping for security", { leadEmail: leadData.email });
+        return { success: false, error: "Invalid lead email format" };
+      }
+
+      if (!this.config) {
+        return { success: false, error: "Email service not properly configured" };
       }
 
       const subject = `🎯 New Lead: ${leadData.name || leadData.email || "Unknown"
@@ -300,6 +311,12 @@ export class EmailService {
     inviteLink: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      const { isValidEmail } = await import("@/lib/utils/validation");
+      if (!isValidEmail(to)) {
+        logger.error("Invalid recipient email for team invitation", { to });
+        return { success: false, error: "Invalid recipient email" };
+      }
+
       const subject = `Join ${orgName} on Alenta AI`;
       const html = `
         <!DOCTYPE html>
@@ -342,6 +359,11 @@ export class EmailService {
     link: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      const { isValidEmail } = await import("@/lib/utils/validation");
+      if (!isValidEmail(to)) {
+        logger.error("Invalid recipient email for magic link", { to });
+        return { success: false, error: "Invalid recipient email" };
+      }
       const subject = "Log in to Alenta AI";
       const html = `
         <!DOCTYPE html>
@@ -389,6 +411,11 @@ export class EmailService {
     to: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      const { isValidEmail } = await import("@/lib/utils/validation");
+      if (!isValidEmail(to)) {
+        logger.error("Invalid recipient email for demo request", { to });
+        return { success: false, error: "Invalid recipient email" };
+      }
       const subject = `🚀 New Demo Request: ${data.firstName} ${data.lastName}`;
       const html = `
         <!DOCTYPE html>

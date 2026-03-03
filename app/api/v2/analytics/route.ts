@@ -95,7 +95,10 @@ async function analyticsGetHandler(request: NextRequest) {
       if (rawConvs) {
         rawConvs.forEach(c => {
           const timestamp = c.created_at || new Date().toISOString();
-          const date = timestamp.split('T')[0];
+          // Ensure it's in ISO format or similar before splitting
+          const date = timestamp && typeof timestamp === 'string' && timestamp.includes('T')
+            ? timestamp.split('T')[0]
+            : new Date().toISOString().split('T')[0];
           counts[date] = (counts[date] || 0) + 1;
         });
       }

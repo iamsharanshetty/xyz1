@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/Card";
 import { Activity, MessageSquare, Bot, User } from "lucide-react";
@@ -14,7 +14,7 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
     // For this demonstration, we'll assume the initialActivity array structure matches what we expect from the DB.
 
     const [activities, setActivities] = useState<any[]>(initialActivity);
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
 
     useEffect(() => {
         const channel = supabase

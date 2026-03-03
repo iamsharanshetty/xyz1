@@ -60,6 +60,7 @@ export interface AgentContext {
   role: "sales" | "support" | "training" | "custom";
   persona?: string;
   tone?: string;
+  customInstructions?: string;
   conversationHistory: AgentMessage[];
 }
 
@@ -116,13 +117,19 @@ export class AIAgentService {
   ): Promise<string[]> {
     try {
       const supabase = createServiceClient();
-      const contextRetrievalCount =
-        settings?.contextRetrievalCount ||
-        AGENT_SETTINGS_DEFAULTS.contextRetrievalCount;
-      const matchThreshold = settings?.matchThreshold || 0.15; // Lowered from 0.3 for better file recall
+      const rawCount = settings?.contextRetrievalCount;
+      const rawThreshold = settings?.matchThreshold;
+
+      const contextRetrievalCount = typeof rawCount === 'number' && !isNaN(rawCount)
+        ? rawCount
+        : AGENT_SETTINGS_DEFAULTS.contextRetrievalCount;
+
+      const matchThreshold = typeof rawThreshold === 'number' && !isNaN(rawThreshold)
+        ? rawThreshold
+        : 0.15; // Lowered from 0.3 for better file recall
 
       const validatedCount = Math.min(Math.max(contextRetrievalCount, 1), 10);
-      const validatedThreshold = Math.min(Math.max(matchThreshold, 0.1), 0.9); // Lowered min from 0.2
+      const validatedThreshold = Math.min(Math.max(matchThreshold, 0.01), 0.99);
 
       // ✅ QUERY EXPANSION: Enhance query to improve matching
       const expandedQuery = this.expandQuery(query, websiteUrl);
@@ -134,7 +141,7 @@ export class AIAgentService {
         expandedQuery: expandedQuery.substring(0, 100),
         count: validatedCount,
         threshold: validatedThreshold,
-        fromSettings: !!settings,
+        fromSettings: typeof rawCount === 'number' || typeof rawThreshold === 'number',
       });
 
       // ✅ STEP 1: Generate embedding for the expanded query
@@ -193,30 +200,39 @@ export class AIAgentService {
           ? Math.min(validatedThreshold, 0.25)
           : validatedThreshold;
 
-        const result = await (supabase.rpc as any)("match_website_embeddings", {
-          query_embedding: embeddingVector, // ✅ FIXED: Pass raw vector (number[])
-          match_threshold: effectiveThreshold,
-          match_count: validatedCount,
-          p_website_url: urlVariant,
-        });
+        // Use properly typed RPC call
+        const { data: rpcData, error: rpcError } = await supabase.rpc(
+          "match_website_embeddings",
+          {
+            query_embedding: embeddingVector as unknown as string,
+            match_threshold: Math.min(Math.max(effectiveThreshold, 0), 1),
+            match_count: Math.min(Math.max(validatedCount, 1), 20),
+            p_website_url: urlVariant,
+          }
+        );
 
-        if (result.error) {
-          error = result.error;
+        if (rpcError) {
+          logger.error("❌ RPC match_website_embeddings failed", {
+            error: rpcError,
+            url: urlVariant,
+            agentId: agentId
+          });
+          error = rpcError;
           continue;
         }
 
-        if (result.data && result.data.length > 0) {
+        if (rpcData && Array.isArray(rpcData) && rpcData.length > 0) {
           // Add source URL to result for debugging/logging
-          const resultsWithSource = result.data.map((item: any) => ({
+          const resultsWithSource = rpcData.map((item: any) => ({
             ...item,
-            _sourceUrl: urlVariant
+            _sourceUrl: urlVariant,
           }));
 
           allResults.push(...resultsWithSource);
 
           logger.debug("✅ Found partial results with URL variant", {
             url: urlVariant,
-            count: result.data.length,
+            count: rpcData.length,
           });
         }
       }
@@ -230,31 +246,27 @@ export class AIAgentService {
       if (error && data.length === 0) {
         logger.error("Error searching context", {
           error: error.message,
-          code: error.code,
-          details: error.details,
-          hint: error.hint,
           websiteUrl,
-          triedUrls: urlVariations,
         });
-
-        if (error.message?.includes("function match_website_content")) {
-          logger.error(
-            "❌ RPC function 'match_website_content' not found in database!"
-          );
-          logger.error(
-            "📝 Run the migration: supabase/migrations/vector_search_function.sql"
-          );
-        }
-
-        if (error.message?.includes("malformed")) {
-          logger.error(
-            "❌ Malformed vector format - check embedding dimensions"
-          );
-          logger.error(`   Expected: 1536, Got: ${embeddingVector.length}`);
-        }
-
-        return [];
+        throw new Error(`Vector search failed: ${error.message}`);
       }
+
+      if (error && error.message?.includes("function match_website_content")) {
+        logger.error(
+          "❌ RPC function 'match_website_content' not found in database!"
+        );
+        logger.error(
+          "📝 Run the migration: supabase/migrations/vector_search_function.sql"
+        );
+      }
+
+      if (error && error.message?.includes("malformed")) {
+        logger.error(
+          "❌ Malformed vector format - check embedding dimensions"
+        );
+        logger.error(`   Expected: 1536, Got: ${embeddingVector.length}`);
+      }
+
 
       // Check if we got results
       if (!data || data.length === 0) {
@@ -543,6 +555,8 @@ export class AIAgentService {
     }
 
     // Company extraction
+    const { isValidCompanyName, isValidPhone } = require("@/lib/utils/validation");
+
     const companyPatterns = [
       /(?:i work at|i'm from|i represent|my company is|company:)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp)?)/i,
       /(?:at|from)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp))/,
@@ -552,7 +566,8 @@ export class AIAgentService {
       const companyMatch = message.match(pattern);
       if (companyMatch) {
         const company = companyMatch[1].trim();
-        if (company.length >= 2 && company.length <= 100) {
+        // ✅ VALIDATION: Use helper
+        if (isValidCompanyName(company)) {
           leadData.company = company;
           hasValidData = true;
           logger.debug("Company extracted", { company });
@@ -561,6 +576,7 @@ export class AIAgentService {
       }
     }
 
+    // Final interest signal check
     if (hasValidData) {
       logger.info("Lead data extracted", {
         hasEmail: !!leadData.email,
@@ -590,7 +606,19 @@ export class AIAgentService {
     conversationHistory: AgentMessage[]
   ): Promise<boolean> {
     const startTime = Date.now();
-    const lowerMessage = message.toLowerCase();
+
+    // ✅ FIXED: Validate message content before processing
+    if (!message || typeof message !== 'string') {
+      logger.debug("Empty or invalid message passed to detectInterestSignal");
+      return false;
+    }
+
+    const lowerMessage = message.trim().toLowerCase();
+
+    // ✅ VALIDATION: Interest signal validation
+    if (lowerMessage.length < 2) {
+      return false;
+    }
 
     try {
       // ============================================
@@ -719,7 +747,10 @@ export class AIAgentService {
   ): Promise<boolean> {
     const recentHistory = conversationHistory.slice(-3);
     const historyContext = recentHistory
-      .map((msg) => `${msg.role}: ${msg.content}`)
+      .map((msg) => {
+        const content = msg.content || "";
+        return `${msg.role}: ${typeof content === 'string' ? content.trim() : ""}`;
+      })
       .join("\n");
 
     const prompt = `You are an expert at detecting customer purchase intent in conversations.
@@ -745,22 +776,40 @@ Important:
 
 Answer:`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0,
-      max_tokens: 10,
-    });
+    try {
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0,
+        max_tokens: 10,
+      });
 
-    const answer = response.choices[0].message.content?.trim().toUpperCase();
-    return answer === "YES";
+      // ✅ FIXED: Safe access with exhaustive null checking and type validation
+      if (!response || !response.choices || response.choices.length === 0) {
+        logger.error("OpenAI intent detection returned no choices or invalid response", { response });
+        return false;
+      }
+
+      const content = response.choices[0]?.message?.content;
+      if (typeof content !== 'string') {
+        logger.error("OpenAI response content is not a string", { content });
+        return false;
+      }
+
+      const answer = content.trim().toUpperCase();
+      return answer === "YES";
+    } catch (openaiError) {
+      logger.error("OpenAI API call failed in detectInterestWithLLM", { error: openaiError });
+      throw openaiError; // Caught by the parent method's fallback logic
+    }
   }
 
   /**
    * Fallback keyword-based detection (safety net)
    */
   private detectInterestSignalFallback(message: string): boolean {
-    const lowerMessage = message.toLowerCase();
+    if (!message || typeof message !== 'string') return false;
+    const lowerMessage = message.trim().toLowerCase();
 
     const keywords = [
       "buy",
@@ -816,6 +865,17 @@ Answer:`;
     context?: string[];
   }> {
     try {
+      // ✅ VALIDATION: User message and Conversation ID
+      if (!userMessage || typeof userMessage !== 'string' || userMessage.trim().length === 0) {
+        throw new Error("Invalid or empty user message");
+      }
+      if (!conversationId || typeof conversationId !== 'string') {
+        throw new Error("Invalid conversation ID");
+      }
+      if (!context.agentId) {
+        throw new Error("Agent ID is required");
+      }
+
       logger.info("Agent chat request", {
         agentId: context.agentId,
         conversationId,
@@ -828,7 +888,7 @@ Answer:`;
         .eq("id", context.agentId)
         .single();
 
-      const settings = agent?.settings as AgentSettings | undefined;
+      const settings = agent?.settings ? (agent.settings as unknown as AgentSettings) : undefined;
 
       if (settings) {
         logger.debug("Using agent-specific settings", {
@@ -836,6 +896,8 @@ Answer:`;
           contextCount: settings.contextRetrievalCount,
           matchThreshold: settings.matchThreshold,
         });
+      } else {
+        logger.warn("No settings found for agent, using system defaults", { agentId: context.agentId });
       }
 
       const relevantContent = await this.searchContext(
@@ -850,10 +912,15 @@ Answer:`;
       });
 
       // ✅ Use optimized intent detection
-      const hasInterestSignal = await this.detectInterestSignal(
-        userMessage,
-        context.conversationHistory
-      );
+      let hasInterestSignal = false;
+      try {
+        hasInterestSignal = await this.detectInterestSignal(
+          userMessage,
+          context.conversationHistory
+        );
+      } catch (err) {
+        logger.error("Error detecting interest signal", { error: err, conversationId });
+      }
 
       const extractedLeadData = this.extractLeadData(userMessage);
 
@@ -881,23 +948,40 @@ Answer:`;
       let leadDetected = false;
       if (extractedLeadData || hasInterestSignal) {
         leadDetected = true;
-        if (extractedLeadData) {
-          const leadId = await this.saveLead(
-            conversationId,
-            context.agentId,
-            extractedLeadData
-          );
 
-          if (leadId) {
-            this.sendLeadNotifications(
-              leadId,
-              context.agentId,
-              extractedLeadData,
-              conversationId
-            ).catch((err: Error) => {
-              logger.error("Error sending lead notifications", { err });
-            });
+        // Comprehensive error handling for lead processing
+        try {
+          if (extractedLeadData) {
+            // ✅ VALIDATION: Lead data before saving
+            if (extractedLeadData.email || extractedLeadData.phone) {
+              const leadId = await this.saveLead(
+                conversationId,
+                context.agentId,
+                extractedLeadData
+              );
+
+              if (leadId) {
+                this.sendLeadNotifications(
+                  leadId,
+                  context.agentId,
+                  extractedLeadData,
+                  conversationId
+                ).catch((err: Error) => {
+                  logger.error("Error sending lead notifications", {
+                    err: err.message,
+                    conversationId,
+                    agentId: context.agentId
+                  });
+                });
+              }
+            }
           }
+        } catch (leadError) {
+          logger.error("Failed to process lead during chat", {
+            error: leadError instanceof Error ? leadError.message : String(leadError),
+            conversationId
+          });
+          // Don't fail the whole chat just because lead saving failed
         }
       }
 
@@ -1023,7 +1107,11 @@ Answer:`;
         .single();
 
       if (error) {
-        logger.error("Error saving lead", { error });
+        logger.error("Error saving lead", {
+          error: error.message,
+          conversationId,
+          agentId
+        });
         return null;
       }
 
@@ -1080,14 +1168,20 @@ Answer:`;
 
       // Prepare full lead data
       const fullLeadData: LeadData = {
-        name: leadData.name,
-        email: leadData.email,
-        phone: leadData.phone,
-        company: leadData.company,
-        interest: leadData.interest,
+        name: leadData.name || "",
+        email: leadData.email || "",
+        phone: leadData.phone || "",
+        company: leadData.company || "",
+        interest: leadData.interest || "",
         capturedAt: new Date().toISOString(),
         conversationId,
       };
+
+      // ✅ VALIDATION: Basic lead data check
+      if (!fullLeadData.email && !fullLeadData.phone) {
+        logger.warn("Lead captured without email or phone, skip notifications", { leadId });
+        return;
+      }
 
       // Send to webhook if configured
       if (settings?.webhookEnabled && settings?.webhookUrl) {
@@ -1142,8 +1236,17 @@ Answer:`;
     webhookUrl: string,
     leadData: LeadData
   ): Promise<boolean> {
+    // ✅ VALIDATION: Webhook URL (SSRF protection)
+    const { validateAndSanitizeUrl } = require("@/lib/utils/validation");
+    let validatedUrl: string;
     try {
-      const response = await fetch(webhookUrl, {
+      validatedUrl = validateAndSanitizeUrl(webhookUrl);
+    } catch (err) {
+      logger.error("Invalid webhook URL", { webhookUrl, error: err });
+      return false;
+    }
+    try {
+      const response = await fetch(validatedUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1156,7 +1259,8 @@ Answer:`;
       });
 
       if (!response.ok) {
-        throw new Error(`Webhook returned ${response.status}`);
+        const errorText = await response.text();
+        throw new Error(`Webhook returned ${response.status}: ${errorText.substring(0, 100)}`);
       }
 
       logger.info("Lead sent to webhook", { webhookUrl });

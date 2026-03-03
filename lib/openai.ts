@@ -22,15 +22,15 @@ export function isOpenAIConfigured(): boolean {
 if (typeof window !== "undefined") {
   throw new Error(
     " SECURITY ERROR: lib/openai.ts was imported in client-side code!\n" +
-      "This file should ONLY be imported in:\n" +
-      "- API routes (app/api/*/route.ts)\n" +
-      "- Server Actions (files with 'use server')\n" +
-      "- Server Components (no 'use client' directive)\n" +
-      "- Service files (lib/services/*)"
+    "This file should ONLY be imported in:\n" +
+    "- API routes (app/api/*/route.ts)\n" +
+    "- Server Actions (files with 'use server')\n" +
+    "- Server Components (no 'use client' directive)\n" +
+    "- Service files (lib/services/*)"
   );
 }
 
-console.log(" OpenAI client initialized successfully");
+// OpenAI client initialized successfully
 
 //  IMPORTANT NOTES:
 // 1. This file imports config.server.ts, so it can ONLY be used server-side

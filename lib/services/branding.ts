@@ -389,6 +389,13 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
         return data;
     } catch (err) {
         console.error("Branding fetch error:", err);
-        return {};
+        return {
+            title: "Alenta AI",
+            description: "AI-powered engagement platform",
+            logoUrl: undefined,
+            primaryColor: "#6366f1",
+            secondaryColor: "#8b5cf6",
+            backgroundColor: "#030406"
+        };
     }
 }

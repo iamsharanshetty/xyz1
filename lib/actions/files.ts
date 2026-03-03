@@ -19,6 +19,27 @@ export async function uploadFile(formData: FormData) {
             return { success: false, error: "Missing file or agentId" };
         }
 
+        // 0. Validate File
+        const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+        const ALLOWED_TYPES = [
+            'application/pdf',
+            'text/plain',
+            'text/markdown',
+            'application/octet-stream' // Sometimes .md files are uploaded as octet-stream
+        ];
+
+        if (file.size > MAX_SIZE) {
+            return { success: false, error: "File too large. Maximum size is 10MB." };
+        }
+
+        const isAllowedType = ALLOWED_TYPES.includes(file.type) ||
+            file.name.endsWith('.md') ||
+            file.name.endsWith('.txt');
+
+        if (!isAllowedType) {
+            return { success: false, error: "Unsupported file type. Only PDF, TXT, and Markdown files are supported." };
+        }
+
         // 1. Upload to Supabase Storage
         const supabase = await createClient();
         const fileName = `${agentId}/${Date.now()}_${file.name}`;

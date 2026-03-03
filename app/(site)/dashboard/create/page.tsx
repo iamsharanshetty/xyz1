@@ -56,12 +56,16 @@ function CreateAgentPageContent() {
 
   // Auto-start if URL is provided
   React.useEffect(() => {
+    let timeout: NodeJS.Timeout | null = null;
     if (urlFromParam && !isLoading && step === "input") {
       // Small delay to show the UI first
-      setTimeout(() => {
+      timeout = setTimeout(() => {
         handleStart();
       }, 500);
     }
+    return () => {
+      if (timeout) clearTimeout(timeout);
+    };
   }, [urlFromParam]);
 
   // ✅ Supabase Realtime Subscription
@@ -286,6 +290,11 @@ function CreateAgentPageContent() {
 
     // Start polling immediately, then every 500ms for real-time updates
     poll();
+
+    // Clear existing interval if any
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+    }
     pollingIntervalRef.current = setInterval(poll, 500); // Fast polling for real-time progress
   };
 

@@ -33,14 +33,14 @@ export default function RealtimeSettings({
 
     // Use Organization Settings logic
     // Fallback to onboarding profile data only if org data is missing (legacy compat)
-    const orgSettings = (organization as any)?.settings || {};
+    const orgSettings = organization?.settings || {};
 
     return (
         <div className="space-y-6">
             <OrgInfoCard
                 initialName={organization?.name || profile.full_name || ""}
-                initialWebsite={(organization as any)?.website_url || orgSettings.org_website || profile.website_url || ""}
-                initialLogo={(organization as any)?.logo_url || orgSettings.org_logo || ""}
+                initialWebsite={organization?.website_url || orgSettings.org_website || profile.website_url || ""}
+                initialLogo={organization?.logo_url || orgSettings.org_logo || ""}
                 organization={organization}
             />
 

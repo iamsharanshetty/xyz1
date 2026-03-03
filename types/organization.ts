@@ -8,6 +8,8 @@ export interface Organization {
     updated_at: string;
     agent_count?: number;
     logo_url?: string;
+    website_url?: string;
+    settings?: any;
 }
 
 export interface OrganizationMember {

@@ -4,7 +4,10 @@
  */
 
 export function hexToRgb(hex: string): [number, number, number] {
+    if (typeof hex !== 'string') return [99, 102, 241];
     const cleaned = hex.replace('#', '');
+    if (!/^[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}$/.test(cleaned)) return [99, 102, 241];
+
     const full = cleaned.length === 3
         ? cleaned.split('').map(c => c + c).join('')
         : cleaned;
@@ -26,20 +29,24 @@ export function rgbToHex(r: number, g: number, b: number): string {
 }
 
 export function hexToHsl(hex: string): [number, number, number] {
-    let [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    let h = 0, s = 0;
-    const l = (max + min) / 2;
-    if (max !== min) {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        switch (max) {
-            case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-            case g: h = ((b - r) / d + 2) / 6; break;
-            case b: h = ((r - g) / d + 4) / 6; break;
+    try {
+        let [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        let h = 0, s = 0;
+        const l = (max + min) / 2;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            switch (max) {
+                case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+                case g: h = ((b - r) / d + 2) / 6; break;
+                case b: h = ((r - g) / d + 4) / 6; break;
+            }
         }
+        return [h * 360, s * 100, l * 100];
+    } catch {
+        return [231, 48, 48]; // Default HSL for #6366f1 roughly
     }
-    return [h * 360, s * 100, l * 100];
 }
 
 function hslToHex(h: number, s: number, l: number): string {
@@ -85,6 +92,7 @@ export function lightenHex(hex: string, amount: number): string {
 export function getContrastColor(hex: string): '#fff' | '#000' {
     try {
         const [r, g, b] = hexToRgb(hex);
+        if (r === undefined || isNaN(r)) return '#fff';
         // WCAG luminance formula
         const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
         return luminance > 0.55 ? '#000' : '#fff';

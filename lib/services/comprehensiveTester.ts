@@ -378,12 +378,13 @@ export class ComprehensiveTester {
       result.success = true;
       console.log("✅ Test completed successfully\n");
     } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "Unknown error";
       result.errors.push({
         type: "TEST_FAILED",
-        message: error instanceof Error ? error.message : "Unknown error",
+        message: errorMsg,
         timestamp: new Date().toISOString(),
       });
-      console.error("❌ Test failed:", error);
+      console.error("❌ Test failed:", errorMsg);
     }
 
     result.duration = Date.now() - startTime;

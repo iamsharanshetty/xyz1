@@ -149,3 +149,91 @@ export function validateBoolean(
 
   return defaultValue;
 }
+
+/**
+ * Validates an email address
+ */
+export function isValidEmail(email: unknown): boolean {
+  if (!email || typeof email !== "string") {
+    return false;
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
+/**
+ * Validates a phone number (basic international format)
+ */
+export function isValidPhone(phone: unknown): boolean {
+  if (!phone || typeof phone !== "string") {
+    return false;
+  }
+
+  // Basic check: non-empty, contains only allowed characters, reasonable length
+  // Covers formats like +1 234 567 8900, (234) 567-8900, 2345678900
+  const phoneRegex = /^[+]?[(]?[0-9]{3,4}[)]?[-\s.]?[0-9]{3}[-\s.]?[0-9]{4,8}$/;
+  return phoneRegex.test(phone.trim());
+}
+
+/**
+ * Validates a company name
+ */
+export function isValidCompanyName(company: unknown): boolean {
+  if (!company || typeof company !== "string") {
+    return false;
+  }
+  const clean = company.trim();
+  return clean.length >= 2 && clean.length <= 100;
+}
+
+/**
+ * Validates an agent role
+ */
+export function isValidAgentRole(role: unknown): boolean {
+  const allowedRoles = ["sales", "support", "training", "custom"];
+  return typeof role === "string" && allowedRoles.includes(role);
+}
+
+/**
+ * Validates a persona or tone setting
+ */
+export function isValidPersona(persona: unknown): boolean {
+  if (!persona || typeof persona !== "string") {
+    return false;
+  }
+  const clean = persona.trim();
+  // Personas should be substantive enough to be useful (at least 10 chars)
+  return clean.length >= 10 && clean.length <= 2000;
+}
+
+/**
+ * Validates a tone setting
+ */
+export function isValidTone(tone: unknown): boolean {
+  if (!tone || typeof tone !== "string") {
+    return false;
+  }
+  const clean = tone.trim();
+  return clean.length >= 2 && clean.length <= 100;
+}
+
+/**
+ * Validates custom instructions
+ */
+export function isValidInstructions(instructions: unknown): boolean {
+  if (!instructions || typeof instructions !== "string") {
+    return false;
+  }
+  const clean = instructions.trim();
+  // Instructions should be substantive (at least 20 chars)
+  return clean.length >= 20 && clean.length <= 5000;
+}
+
+/**
+ * Validates CRM type
+ */
+export function isValidCrmType(type: unknown): boolean {
+  const allowedTypes = ["hubspot", "salesforce"];
+  return typeof type === "string" && allowedTypes.includes(type);
+}

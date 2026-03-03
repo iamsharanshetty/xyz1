@@ -142,8 +142,8 @@ async function chatHandler(request: NextRequest) {
     // 2. Try 'messages' array (last user message)
     else if (body.messages && Array.isArray(body.messages) && body.messages.length > 0) {
       const lastMessage = body.messages[body.messages.length - 1];
-      if (lastMessage && lastMessage.role === 'user') {
-        sanitizedMessage = lastMessage.content?.trim() || "";
+      if (lastMessage && lastMessage.role === 'user' && typeof lastMessage.content === 'string') {
+        sanitizedMessage = lastMessage.content.trim() || "";
       }
     }
 
@@ -158,13 +158,18 @@ async function chatHandler(request: NextRequest) {
     const useStreaming = body.stream !== false;
     let conversationHistory: any[] = [];
 
-    // Parse History
+    // Parse and Validate History
     if (body.conversationHistory) {
-      conversationHistory = body.conversationHistory;
+      if (!Array.isArray(body.conversationHistory)) {
+        throw new ValidationError("conversationHistory must be an array");
+      }
+      conversationHistory = body.conversationHistory.filter(m => m && typeof m === 'object' && m.role && m.content);
     } else if (body.messages && Array.isArray(body.messages)) {
       // Vercel AI SDK format: messages include history + current message
+      // Validate structure
+      const validMessages = body.messages.filter(m => m && typeof m === 'object' && m.role && m.content);
       // Exclude the last message which is the current one we just parsed
-      conversationHistory = body.messages.slice(0, -1);
+      conversationHistory = validMessages.length > 0 ? validMessages.slice(0, -1) : [];
     }
 
     logger.info("Chat request received", {
@@ -198,25 +203,60 @@ async function chatHandler(request: NextRequest) {
       });
     }
 
-    const settings = agent.settings as any;
+    // Validate agent settings
+    const rawSettings = agent.settings as any;
+    const settings = {
+      url: typeof rawSettings?.url === 'string' ? rawSettings.url : "",
+      matchThreshold: typeof rawSettings?.matchThreshold === 'number' ? rawSettings.matchThreshold : 0.7,
+      contextRetrievalCount: typeof rawSettings?.contextRetrievalCount === 'number' ? rawSettings.contextRetrievalCount : 5,
+      persona: typeof rawSettings?.persona === 'string' ? rawSettings.persona : "",
+      tone: typeof rawSettings?.tone === 'string' ? rawSettings.tone : "Friendly",
+      customInstructions: typeof rawSettings?.customInstructions === 'string' ? rawSettings.customInstructions : "",
+    };
+
     // ✅ CHANGED: Allow body.websiteUrl to override settings (critical for demo)
-    const websiteUrl = body.websiteUrl || settings?.url;
+    const websiteUrl = body.websiteUrl || settings.url;
 
     if (!websiteUrl) {
       throw new ValidationError("Agent does not have a website URL configured");
     }
 
+    const { isValidAgentRole, isValidPersona, isValidTone, isValidInstructions } = await import("@/lib/utils/validation");
+
+    const validRoles = ["sales", "support", "training", "custom"];
+    const agentRole = isValidAgentRole(agent.role)
+      ? (agent.role as "sales" | "support" | "training" | "custom")
+      : "support";
+
+    if (settings.persona && !isValidPersona(settings.persona)) {
+      logger.warn("Agent has invalid/short persona", { agentId: body.agentId });
+    }
+
+    if (settings.tone && !isValidTone(settings.tone)) {
+      logger.warn("Agent has invalid/short tone", { agentId: body.agentId });
+    }
+
+    if (settings.customInstructions && !isValidInstructions(settings.customInstructions)) {
+      logger.warn("Agent has invalid/short custom instructions", { agentId: body.agentId });
+    }
+
     const context: AgentContext = {
       agentId: body.agentId,
       websiteUrl,
-      role: agent.role as "sales" | "support" | "training",
+      role: agentRole,
       persona: settings?.persona,
       tone: settings?.tone,
+      customInstructions: settings?.customInstructions,
       conversationHistory, // using the variable defined at function scope
     };
 
-    const conversationId =
-      body.conversationId || crypto.randomUUID();
+    let conversationId = body.conversationId;
+
+    // Validate provided UUID or generate a new one
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!conversationId || !uuidRegex.test(conversationId)) {
+      conversationId = crypto.randomUUID();
+    }
 
     if (useStreaming) {
       return handleStreamingChat(context, sanitizedMessage, conversationId, origin);
@@ -304,8 +344,13 @@ async function handleStreamingChat(
           conversationId,
           contextFound: relevantContent.length > 0,
         };
-        controller.enqueue(encoder.encode(`2:${JSON.stringify([metadata])}\n`));
-        metadataSent = true;
+
+        try {
+          controller.enqueue(encoder.encode(`2:${JSON.stringify([metadata])}\n`));
+          metadataSent = true;
+        } catch (e) {
+          logger.warn("Failed to send initial metadata - stream may have closed", { error: e, conversationId });
+        }
 
         const modelSettings = settings
           ? {
@@ -374,20 +419,24 @@ async function handleStreamingChat(
         }
 
         // ✅ NEW: Send appropriate completion event based on outcome
-        if (streamingError) {
-          // Type 3: Error
-          controller.enqueue(encoder.encode(`3:${JSON.stringify("Response generation interrupted")}\n`));
-        } else {
-          // Send final metadata/usage if needed as Data
-          const finalData = {
-            type: "usage",
-            tokenCount,
-            leadDetected: !!(extractedLeadData || hasInterestSignal),
-            leadData: extractedLeadData || undefined
-          };
-          controller.enqueue(encoder.encode(`2:${JSON.stringify([finalData])}\n`));
+        try {
+          if (streamingError) {
+            // Type 3: Error
+            controller.enqueue(encoder.encode(`3:${JSON.stringify("Response generation interrupted")}\n`));
+          } else {
+            // Send final metadata/usage if needed as Data
+            const finalData = {
+              type: "usage",
+              tokenCount,
+              leadDetected: !!(extractedLeadData || hasInterestSignal),
+              leadData: extractedLeadData || undefined
+            };
+            controller.enqueue(encoder.encode(`2:${JSON.stringify([finalData])}\n`));
+          }
+          doneSent = true;
+        } catch (e) {
+          logger.warn("Failed to send completion signals - stream was already closed", { error: e, conversationId });
         }
-        doneSent = true;
 
         logger.info("Streaming chat completed", {
           conversationId,

@@ -125,13 +125,12 @@ export class ContentTester {
 
       result.success = true;
     } catch (error) {
-      result.errors.push(
-        error instanceof Error ? error.message : "Unknown error"
-      );
-      console.error(`Error testing ${testCase.url}:`, error);
+      const errorMsg = error instanceof Error ? error.message : "Unknown error";
+      result.errors.push(errorMsg);
+      console.error(`❌ Error testing ${testCase.url}:`, errorMsg);
+    } finally {
+      result.duration = Date.now() - startTime;
     }
-
-    result.duration = Date.now() - startTime;
 
     // Print summary
     this.printTestResult(result);

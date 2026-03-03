@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { tasks } from "@trigger.dev/sdk/v3";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { ingestWebsiteTask, ingestWebsiteHandler } from "@/jobs/ingest-website";
 import {
   validateAndSanitizeUrl,
@@ -19,9 +20,12 @@ export async function POST(request: NextRequest) {
     logger.info("Received v2 ingest request", { url: body.url });
 
     // Validate inputs
+    if (!body || typeof body !== 'object') {
+      throw new ValidationError("Invalid request body. Expected JSON object.");
+    }
     const url = validateAndSanitizeUrl(body.url);
     const maxPages = validateMaxPages(body.maxPages);
-    const useBrowser = validateBoolean(body.useBrowser, false);
+    const useBrowser = validateBoolean(body.useBrowser, true); // Default to browser-on
     const forceRefresh = validateBoolean(body.forceRefresh, false);
 
     logger.debug("Validation passed", {
@@ -37,12 +41,18 @@ export async function POST(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    // Check for critical environment variables
-    if (!process.env.TRIGGER_SECRET_KEY) {
-      throw new ValidationError("Missing TRIGGER_SECRET_KEY in environment variables");
+    // Check for critical environment variables with basic format validation
+    const triggerSecretKey = process.env.TRIGGER_SECRET_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+    if (!triggerSecretKey || typeof triggerSecretKey !== 'string' || !triggerSecretKey.startsWith('tr_')) {
+      logger.error("Invalid or missing TRIGGER_SECRET_KEY");
+      throw new ValidationError("Server configuration error: Ingest service unavailable");
     }
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      throw new ValidationError("Missing NEXT_PUBLIC_SUPABASE_URL in environment variables");
+
+    if (!supabaseUrl || typeof supabaseUrl !== 'string' || !supabaseUrl.startsWith('https://')) {
+      logger.error("Invalid or missing NEXT_PUBLIC_SUPABASE_URL");
+      throw new ValidationError("Server configuration error: Database service unavailable");
     }
 
     if (!user) {
@@ -78,8 +88,11 @@ export async function POST(request: NextRequest) {
         const mockId = `dev_job_${Date.now()}`;
 
         // Create progress record in database BEFORE starting the job
+        // Use service client for background compatibility
+        const serviceClient = createServiceClient();
+
         try {
-          await supabase
+          const { error: insertError } = await serviceClient
             .from('scraping_progress')
             .insert({
               job_id: mockId,
@@ -88,17 +101,21 @@ export async function POST(request: NextRequest) {
               total_pages: effectiveMaxPages,
               pages_scraped: 0,
               pages_processed: 0,
-              status: 'pending', // Use valid enum status
+              status: 'pending',
             });
+
+          if (insertError) throw insertError;
           logger.info("Progress record created for local dev", { jobId: mockId });
         } catch (progressError) {
-          logger.warn("Failed to create progress record", { error: progressError });
+          logger.error("Failed to create progress record", { error: progressError });
+          throw new Error("Failed to initialize job tracking. Please check your database connection.");
         }
 
         // Run in background for DEV local testing
-        void (async () => {
+        // Note: In serverless this may be unreliable, but safe for local dev
+        (async () => {
           try {
-            logger.info("Starting direct execution...");
+            logger.info("Starting direct execution (Background)...");
             await ingestWebsiteHandler({
               url,
               maxPages: effectiveMaxPages,
@@ -109,9 +126,8 @@ export async function POST(request: NextRequest) {
             logger.info("Direct execution completed.");
           } catch (e) {
             logger.error("Direct execution failed", { error: e });
-            // Error handling is also done inside ingestWebsiteHandler, but as a safety:
             try {
-              await supabase
+              await serviceClient
                 .from('scraping_progress')
                 .update({
                   status: 'failed',

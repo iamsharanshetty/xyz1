@@ -215,37 +215,29 @@ async function analyzeWebsite(url) {
     console.log('Job started:', jobId);
     
     // Step 2: Poll for completion
-    return new Promise((resolve, reject) => {
-      const checkStatus = async () => {
+    const poll = async () => {
+      const maxRetries = 60; // 5 minutes
+      for (let i = 0; i < maxRetries; i++) {
         try {
-          const statusResponse = await fetch(\`/api/v2/jobs/\${jobId}\`);
-          const statusResult = await statusResponse.json();
+          const statusRes = await fetch(\`/api/v2/jobs/\${jobId}\`);
+          const statusData = await statusRes.json();
           
-          if (!statusResult.success) {
-            reject(new Error('Failed to check job status'));
-            return;
-          }
+          if (!statusData.success) throw new Error('Status check failed');
           
-          const { status, progress, result, error } = statusResult.data;
+          const { status, result, error } = statusData.data;
+          if (status === 'completed') return result;
+          if (status === 'failed') throw new Error(error?.message || 'Job failed');
           
-          console.log(\`Job status: \${status}, Progress: \${progress}%\`);
-          
-          if (status === 'completed') {
-            console.log('✅ Analysis complete!');
-            resolve(result);
-          } else if (status === 'failed') {
-            reject(new Error(error?.message || 'Job failed'));
-          } else {
-            // Still running, check again in 5 seconds
-            setTimeout(checkStatus, 5000);
-          }
-        } catch (error) {
-          reject(error);
+          // Wait 5 seconds before next check
+          await new Promise(r => setTimeout(r, 5000));
+        } catch (e) {
+          throw e;
         }
-      };
-      
-      checkStatus();
-    });
+      }
+      throw new Error('Polling timed out');
+    };
+    
+    return await poll();
   } catch (error) {
     console.error('Error analyzing website:', error);
     throw error;

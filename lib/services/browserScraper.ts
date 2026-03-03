@@ -153,55 +153,60 @@ export class BrowserScraper {
     return 3;
   }
 
+  private browserPromise: Promise<Browser> | null = null;
+
   /**
    * Initialize browser with proper environment detection
    */
   private async initBrowser(): Promise<Browser> {
-    if (this.browser) {
-      return this.browser;
-    }
+    if (this.browser) return this.browser;
+    if (this.browserPromise) return this.browserPromise;
 
-    const isProduction = process.env.NODE_ENV === "production";
+    this.browserPromise = (async () => {
+      const isProduction = process.env.NODE_ENV === "production";
 
-    try {
-      this.browser = await puppeteer.launch({
-        headless: true,
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-gpu",                         // No GPU in Trigger.dev containers
-          "--disable-extensions",                  // No extensions needed
-          "--disable-background-networking",        // Cut background network calls
-          "--disable-default-apps",
-          "--disable-sync",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--mute-audio",
-          "--disable-audio-output",
-          "--disable-hang-monitor",
-          "--disable-prompt-on-repost",
-          "--disable-background-timer-throttling",
-          "--disable-renderer-backgrounding",
-          "--disable-features=TranslateUI",
-          "--metrics-recording-only",
-          "--safebrowsing-disable-auto-update",
-        ],
-      });
+      try {
+        this.browser = await puppeteer.launch({
+          headless: true,
+          args: [
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+            "--disable-extensions",
+            "--disable-background-networking",
+            "--disable-default-apps",
+            "--disable-sync",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--mute-audio",
+            "--disable-audio-output",
+            "--disable-hang-monitor",
+            "--disable-prompt-on-repost",
+            "--disable-background-timer-throttling",
+            "--disable-renderer-backgrounding",
+            "--disable-features=TranslateUI",
+            "--metrics-recording-only",
+            "--safebrowsing-disable-auto-update",
+          ],
+        });
 
-      logger.info(`Browser launched (${isProduction ? "production" : "local"})`);
-    } catch (error) {
-      logger.error("Failed to launch browser", { error });
-      throw new Error(
-        `Failed to initialize browser: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
+        logger.info(`Browser launched (${isProduction ? "production" : "local"})`);
+        return this.browser;
+      } catch (error) {
+        if (this.browser) {
+          await this.browser.close().catch(() => null);
+          this.browser = null;
+        }
+        this.browserPromise = null;
+        logger.error("Failed to launch browser", { error });
+        throw new Error(
+          `Failed to initialize browser: ${error instanceof Error ? error.message : String(error)}`
+        );
+      }
+    })();
 
-    if (!this.browser) {
-      throw new Error("Failed to launch browser");
-    }
-
-    return this.browser;
+    return this.browserPromise;
   }
 
   /**
@@ -314,14 +319,20 @@ export class BrowserScraper {
       // Only wait for content selectors if navigation succeeded (page context is valid)
       if (navigationSucceeded) {
         // Race: resolve as soon as any meaningful content appears (max 2s)
+        let timeoutId: NodeJS.Timeout;
+        const timeoutPromise = new Promise((resolve) => {
+          timeoutId = setTimeout(resolve, 2000);
+        });
+
         await Promise.race([
           page.waitForSelector("#root > *", { timeout: 2000 }).catch(() => null),
           page.waitForSelector("main", { timeout: 2000 }).catch(() => null),
           page.waitForFunction("document.body.innerText.length > 200", {
             timeout: 2000,
           }).catch(() => null),
-          new Promise((resolve) => setTimeout(resolve, 2000)),
+          timeoutPromise,
         ]);
+        clearTimeout(timeoutId!);
 
         // Minimal wait for lazy-loaded content
         await new Promise((resolve) => setTimeout(resolve, 500));

@@ -207,12 +207,11 @@ export class CRMService {
       };
     }
 
-    // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (leadData.email && !emailRegex.test(leadData.email)) {
+    // ✅ VALIDATION: CRM inputs
+    if (!leadData.email || typeof leadData.email !== 'string' || !leadData.email.includes('@')) {
       return {
         success: false,
-        error: "Invalid email format",
+        error: "Valid email is required for CRM synchronization",
       };
     }
 
@@ -234,13 +233,18 @@ export class CRMService {
           ...(leadData.phone && { phone: leadData.phone }),
           ...(leadData.company && { company: leadData.company }),
           hs_lead_status: "NEW",
-          lead_source: `Alenta AI Agent: ${sanitize(agentName)}`,
+          lead_source: `Alenta AI Agent: ${sanitize(agentName || "Unknown")}`,
           notes: `Lead captured via AI agent conversation.
-Conversation ID: ${leadData.conversationId}
+Conversation ID: ${leadData.conversationId || "N/A"}
 Interest: ${sanitize(leadData.interest || "Not specified")}
-Captured: ${leadData.capturedAt}`,
+Captured: ${leadData.capturedAt || new Date().toISOString()}`,
         },
       };
+
+      // ✅ VALIDATION: Final contact data
+      if (!contactData.properties.email) {
+        return { success: false, error: "Contact email is missing after processing" };
+      }
 
       logger.info("Syncing lead to HubSpot", {
         email: leadData.email,

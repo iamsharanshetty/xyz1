@@ -85,17 +85,18 @@ class APIRateLimiter {
   private readonly windowMs: number;
   private readonly redis: RedisClient | null;
   private readonly keyPrefix: string;
-
   private static hasloggedInit = false;
+  private cleanupInterval: NodeJS.Timeout | null = null;
 
   constructor(
     maxRequests: number = 10,
     windowMs: number = 60000,
     keyPrefix: string = "ratelimit"
   ) {
-    this.maxRequests = maxRequests;
-    this.windowMs = windowMs;
-    this.keyPrefix = keyPrefix;
+    // ✅ NEW: Validate rate limit parameters
+    this.maxRequests = Math.max(1, Math.floor(maxRequests));
+    this.windowMs = Math.max(1000, Math.floor(windowMs));
+    this.keyPrefix = keyPrefix || "ratelimit";
     this.redis = createRedisAdapter();
 
     // Only setup cleanup for in-memory mode
@@ -106,12 +107,22 @@ class APIRateLimiter {
         );
         APIRateLimiter.hasloggedInit = true;
       }
-      setInterval(() => this.cleanup(), 60000);
+      this.cleanupInterval = setInterval(() => this.cleanup(), 60000);
     } else {
       if (!APIRateLimiter.hasloggedInit) {
         logger.info("Rate limiter initialized in REDIS mode (production-ready)");
         APIRateLimiter.hasloggedInit = true;
       }
+    }
+  }
+
+  /**
+   * ✅ NEW: Cleanup method to stop intervals
+   */
+  public destroy(): void {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
     }
   }
 
@@ -184,17 +195,13 @@ class APIRateLimiter {
       const key = this.getRedisKey(identifier);
       const now = Date.now();
 
-      // Try to get current count
-      const countStr = await this.redis.get(key);
-
-      if (!countStr) {
-        // First request - initialize counter
-        await this.redis.set(key, "1", "PX", this.windowMs);
-        return false;
-      }
-
-      // Increment counter
+      // Increment counter atomically
       const count = await this.redis.incr(key);
+
+      if (count === 1) {
+        // First request - set expiry
+        await this.redis.expire(key, Math.ceil(this.windowMs / 1000));
+      }
 
       // Check if over limit
       if (count > this.maxRequests) {
@@ -211,11 +218,11 @@ class APIRateLimiter {
 
       return false;
     } catch (error) {
-      logger.error("Redis rate limit check failed, falling back to allow", {
+      logger.error("Redis rate limit check failed, failing CLOSED for security", {
         error,
       });
-      // Fail open - allow request if Redis fails
-      return false;
+      // ✅ Fixed: Fail closed - block request if Redis fails to prevent bypass
+      return true;
     }
   }
 
@@ -300,12 +307,22 @@ class APIRateLimiter {
       }
 
       const count = parseInt(countStr, 10);
+
+      // ✅ NEW: Handle invalid parseInt result
+      if (isNaN(count)) {
+        return {
+          limit: this.maxRequests,
+          remaining: this.maxRequests,
+          reset: Date.now() + this.windowMs,
+        };
+      }
+
       const remaining = Math.max(0, this.maxRequests - count);
 
       return {
         limit: this.maxRequests,
         remaining,
-        reset: Date.now() + this.windowMs, // Approximate
+        reset: Date.now() + this.windowMs, // Approximate reset
       };
     } catch (error) {
       logger.error("Redis getInfo failed", { error });

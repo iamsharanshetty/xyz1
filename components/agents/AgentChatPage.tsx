@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button"
 import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
+import { logger } from "@/lib/utils/logger"
 import { useTheme } from "next-themes"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TextLoop } from "@/components/ui/TextLoop"
@@ -148,10 +149,12 @@ function AgentChatContent({
                         const count = parseInt(localStorage.getItem(`anon_msg_count_${agentId}`) || '0', 10)
                         setAnonymousMessageCount(count)
                     } catch (e) {
-                        console.warn("[Storage] localStorage access failed (possibly incognito mode)", e)
+                        logger.warn("[Storage] localStorage access failed (possibly incognito mode)", { error: e });
                     }
                 }
-            } catch (e) { console.error(e) }
+            } catch (e) {
+                logger.error("Failed to check user authentication status", { error: e });
+            }
         }
         checkUser()
     }, [agentId])
@@ -266,7 +269,7 @@ function AgentChatContent({
             try {
                 localStorage.setItem(`anon_msg_count_${agentId}`, newCount.toString());
             } catch (e) {
-                console.warn("[Storage] localStorage write failed", e)
+                logger.warn("[Storage] localStorage write failed", { error: e });
             }
         }
 
@@ -334,7 +337,14 @@ function AgentChatContent({
             {fontFamily && <GoogleFontLoader font={fontFamily} />}
             <style dangerouslySetInnerHTML={{
                 __html: `
-                html, body, #__next { height: 100%; margin: 0; padding: 0; background: ${theme.backgroundColor}; overflow: hidden; transition: background 0.5s ease; }
+                html, body, #__next { 
+                  height: 100%; 
+                  margin: 0; 
+                  padding: 0; 
+                  background: ${theme.backgroundColor.replace(/['"\\;]/g, '')}; 
+                  overflow: hidden; 
+                  transition: background 0.5s ease; 
+                }
                 * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
             ` }} />
             <TextureOverlay />

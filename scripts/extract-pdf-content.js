@@ -13,14 +13,18 @@ async function extractText() {
 
     const dataBuffer = fs.readFileSync(pdfPath);
     try {
-        const pdfParser = new PDFParse();
-        const data = await pdfParser.parse(dataBuffer);
+        const pdf = require('pdf-parse');
+        const data = await pdf(dataBuffer);
+
         console.log('---TEXT_START---');
-        // Based on the source code structure, 'text' might be in pages or a main property
-        console.log(JSON.stringify(data, null, 2));
+        // 'text' is the primary property for extracted content in pdf-parse
+        console.log(data.text || JSON.stringify(data, null, 2));
         console.log('---TEXT_END---');
+
+        console.log('✅ PDF parsing successful');
     } catch (error) {
-        console.error('Error parsing PDF:', error);
+        console.error('❌ Error parsing PDF:', error.message);
+        process.exit(1);
     }
 }
 
