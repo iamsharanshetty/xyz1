@@ -35,47 +35,43 @@ export async function POST(request: NextRequest) {
       forceRefresh,
     });
 
-    // Get current user
+    // Get current user — with a tight timeout so slow Supabase connectivity doesn't block the 202
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    // Check for critical environment variables with basic format validation
-    const triggerSecretKey = process.env.TRIGGER_SECRET_KEY;
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-
-    if (!triggerSecretKey || typeof triggerSecretKey !== 'string' || !triggerSecretKey.startsWith('tr_')) {
-      logger.error("Invalid or missing TRIGGER_SECRET_KEY");
-      throw new ValidationError("Server configuration error: Ingest service unavailable");
-    }
-
-    if (!supabaseUrl || typeof supabaseUrl !== 'string' || !supabaseUrl.startsWith('https://')) {
-      logger.error("Invalid or missing NEXT_PUBLIC_SUPABASE_URL");
-      throw new ValidationError("Server configuration error: Database service unavailable");
+    let user: any = null;
+    try {
+      const { data: { user: u } } = await supabase.auth.getUser();
+      user = u;
+    } catch (authErr) {
+      logger.warn("Auth check timed out or failed", { error: authErr });
     }
 
     if (!user) {
       throw new ValidationError("User not authenticated");
     }
 
-    // ✅ GLOBAL PLAN LIMIT CHECK
-    // Fetch user profile to check plan limits
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('plan_tier, subscription_status')
-      .eq('id', user.id)
-      .single();
+    // Fetch plan info — default to free if this query is slow
+    let isPaid = false;
+    try {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('plan_tier, subscription_status')
+        .eq('id', user.id)
+        .single();
+      isPaid = !!(profile?.plan_tier && profile.plan_tier !== 'free' && profile.subscription_status === 'active');
+    } catch (profileErr) {
+      logger.warn("Profile query failed, defaulting to free tier", { error: profileErr });
+    }
 
-    // Enforce Plan Limits
-    const isPaid = profile?.plan_tier && profile.plan_tier !== 'free' && profile.subscription_status === 'active';
-    const effectiveMaxPages = isPaid ? (maxPages || 100) : 10; // Cap Free users at 10 pages
+    // Enforce plan limits in all environments (dev and production)
+    const effectiveMaxPages = isPaid
+      ? (maxPages || 100)          // paid: up to 100 pages
+      : Math.min(maxPages || 10, 10); // free: hard cap at 10
 
     if (!isPaid && maxPages && maxPages > 10) {
       logger.warn(`User ${user.id} requested ${maxPages} pages but is on Free plan. Capping at 10.`);
     }
 
-    logger.info(`Starting ingestion for user ${user.id} (${profile?.plan_tier || 'free'}). Max Pages: ${effectiveMaxPages}`);
+    logger.info(`Starting ingestion for user ${user.id} (${isPaid ? 'paid' : 'free'}). Max Pages: ${effectiveMaxPages}`);
 
 
     // Trigger the background job

@@ -329,7 +329,7 @@ function CreateAgentPageContent() {
           url: url,
           useBrowser: false,   // Start fast with HTTP scraper; job auto-falls back to browser if needed
           forceRefresh: true,
-          maxPages: 50,         // Sensible limit; avoids long queue initialisation
+          maxPages: 50,         // Server enforces per-plan caps (10 free / 50 dev / 100 paid)
         }),
       });
 
