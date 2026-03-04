@@ -253,9 +253,10 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         p.content && p.content.length > 500 && !isBotProtectionPage(p.content)
       );
 
-      if ((!pages || pages.length === 0 || !hasMeaningfulContent) && payload.useBrowser) {
+      // ✅ Always fall back to browser when HTTP scraper returns bot-blocked / empty content
+      if (!pages || pages.length === 0 || !hasMeaningfulContent) {
         await logger.warn(
-          "Insufficient content found with HTTP scraper, switching to browser since useBrowser is set..."
+          "Insufficient content found with HTTP scraper, auto-switching to browser scraper..."
         );
         const browserScraper = new BrowserScraper(
           payload.url,
@@ -265,10 +266,6 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         );
         pages = await browserScraper.scrapeWebsite(sitemapUrls);
         scraperUsed = "puppeteer";
-      } else if (!pages || pages.length === 0 || !hasMeaningfulContent) {
-        await logger.warn(
-          "Insufficient content found with HTTP scraper, but browser fallback disabled to save memory."
-        );
       }
     }
 

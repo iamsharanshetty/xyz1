@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     }
     const url = validateAndSanitizeUrl(body.url);
     const maxPages = validateMaxPages(body.maxPages);
-    const useBrowser = validateBoolean(body.useBrowser, true); // Default to browser-on
+    const useBrowser = validateBoolean(body.useBrowser, false); // Default to fast HTTP scraper; fallback to browser is built into the job
     const forceRefresh = validateBoolean(body.forceRefresh, false);
 
     logger.debug("Validation passed", {

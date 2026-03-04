@@ -327,9 +327,9 @@ function CreateAgentPageContent() {
         },
         body: JSON.stringify({
           url: url,
-          useBrowser: true,
+          useBrowser: false,   // Start fast with HTTP scraper; job auto-falls back to browser if needed
           forceRefresh: true,
-          maxPages: 100, // Increased limit for large websites
+          maxPages: 50,         // Sensible limit; avoids long queue initialisation
         }),
       });
 
