@@ -58,10 +58,10 @@ function CreateAgentPageContent() {
   React.useEffect(() => {
     let timeout: NodeJS.Timeout | null = null;
     if (urlFromParam && !isLoading && step === "input") {
-      // Small delay to show the UI first
+      // Immediately start to avoid any visible delay for the user
       timeout = setTimeout(() => {
         handleStart();
-      }, 500);
+      }, 0);
     }
     return () => {
       if (timeout) clearTimeout(timeout);
