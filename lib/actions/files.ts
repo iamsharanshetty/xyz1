@@ -6,7 +6,7 @@ import { EmbeddingService } from "@/lib/services/embeddings";
 import { logger } from "@/lib/utils/logger";
 import { isValidUUID } from "@/lib/utils/validation";
 // Bypass pdf-parse index.js which has a debug check that fails in Next.js
-// @ts-ignore
+// @ts-expect-error: pdf-parse lib does not have proper type definitions for this internal path
 import pdf from "pdf-parse/lib/pdf-parse.js";
 
 // Initialize embedding service

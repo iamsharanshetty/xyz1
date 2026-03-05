@@ -4,7 +4,6 @@ import '@payloadcms/next/css'
 import { RootLayout } from '@payloadcms/next/layouts'
 import { generatePageMetadata } from '@payloadcms/next/views'
 import React from 'react'
-// @ts-ignore
 import { importMap } from './admin/importMap'
 import { serverFunction } from './admin/serverFunction'
 
@@ -23,7 +22,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             config={configPromise}
             importMap={importMap}
             serverFunction={serverFunction}
-            startRoute="/admin"
         >
             <style dangerouslySetInnerHTML={{
                 __html: `
