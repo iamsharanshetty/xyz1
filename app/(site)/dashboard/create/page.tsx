@@ -716,18 +716,17 @@ function CreateAgentPageContent() {
                       showError("Failed to proceed with creation");
                     }
                   }}
-                  className="w-full bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md"
-                  variant="outline"
+                  className="w-full h-12 text-base font-semibold shadow-lg shadow-purple-500/20 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white transition-all duration-300 hover:scale-[1.02] border-none mt-4"
                   disabled={isSkipping}
                 >
                   {isSkipping ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Configuring Agent...
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Continuing to Configuration...
                     </>
                   ) : (
                     <>
-                      Config is ready? Skip Waiting <ArrowRight className="w-4 h-4 ml-2" />
+                      Continue to Configuration <ArrowRight className="w-5 h-5 ml-2" />
                     </>
                   )}
                 </Button>
