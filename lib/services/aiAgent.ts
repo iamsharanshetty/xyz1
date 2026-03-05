@@ -12,6 +12,7 @@ import { CRMService } from "./crmService";
 import type { AgentSettings, LeadData } from "@/types/agent";
 import { AGENT_SETTINGS_DEFAULTS } from "@/types/agent";
 import { parsePhoneNumber, isValidPhoneNumber } from "libphonenumber-js";
+import { isValidCompanyName, validateAndSanitizeUrl } from "@/lib/utils/validation";
 
 // Helper for comprehensive URL normalization
 function normalizeUrlVariations(url: string): string[] {
@@ -155,7 +156,7 @@ export class AIAgentService {
       // ✅ CRITICAL FIX: Try multiple URL variations to handle trailing slash inconsistencies
       const urlVariations = normalizeUrlVariations(websiteUrl);
 
-      let fileUrlSet = new Set<string>();
+      const fileUrlSet = new Set<string>();
 
       // ✅ NEW: Include uploaded files in the search scope
       if (agentId) {
@@ -189,7 +190,7 @@ export class AIAgentService {
         }
       }
 
-      let allResults: any[] = [];
+      const allResults: any[] = [];
       let error = null;
 
       // Try each URL variation and aggregate results
@@ -555,7 +556,6 @@ export class AIAgentService {
     }
 
     // Company extraction
-    const { isValidCompanyName, isValidPhone } = require("@/lib/utils/validation");
 
     const companyPatterns = [
       /(?:i work at|i'm from|i represent|my company is|company:)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp)?)/i,
@@ -1237,7 +1237,7 @@ Answer:`;
     leadData: LeadData
   ): Promise<boolean> {
     // ✅ VALIDATION: Webhook URL (SSRF protection)
-    const { validateAndSanitizeUrl } = require("@/lib/utils/validation");
+    // Using import from top of file
     let validatedUrl: string;
     try {
       validatedUrl = validateAndSanitizeUrl(webhookUrl);

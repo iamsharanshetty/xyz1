@@ -30,7 +30,7 @@ export function rgbToHex(r: number, g: number, b: number): string {
 
 export function hexToHsl(hex: string): [number, number, number] {
     try {
-        let [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
+        const [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
         const max = Math.max(r, g, b), min = Math.min(r, g, b);
         let h = 0, s = 0;
         const l = (max + min) / 2;

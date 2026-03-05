@@ -103,7 +103,7 @@ export function AnalyticsChart({ title, data = [], color = "#7c3aed", className 
                                 }}
                                 itemStyle={{ color: color }}
                                 cursor={{ stroke: 'hsl(var(--muted-foreground))', strokeOpacity: 0.2 }}
-                                formatter={(value: number) => [value, "Conversations"]}
+                                formatter={(value: any) => [value, "Conversations"]}
                             />
                             <Area
                                 type="monotone"

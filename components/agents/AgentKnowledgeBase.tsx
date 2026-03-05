@@ -73,10 +73,10 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         const rawUrl = agent.settings?.url;
 
         // Only valid check if we have a URL to track
-        let trackingUrl: string | undefined;
+        let _trackingUrl: string | undefined;
         if (rawUrl) {
             try {
-                trackingUrl = new URL(rawUrl).href;
+                _trackingUrl = new URL(rawUrl).href;
             } catch {
                 // Invalid URL
             }
@@ -230,7 +230,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
             } else {
                 showError(result.error || "Unknown error");
             }
-        } catch (error) {
+        } catch {
             showError('Failed to delete file');
         }
     };

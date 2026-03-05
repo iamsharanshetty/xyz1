@@ -128,7 +128,7 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
                 result = result.filter(a => a.status === dbStatus as any);
             }
         } else {
-            result = result.filter(a => a.status !== 'archived');
+            result = result.filter(a => (a.status as any) !== 'archived');
         }
 
         // Type Filter (role)

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { EmbeddingService } from "@/lib/services/embeddings";
 // Bypass pdf-parse index.js which has a debug check that fails in Next.js
-// @ts-ignore
+// @ts-expect-error - No types available for pdf-parse inner module
 import pdf from "pdf-parse/lib/pdf-parse.js";
 
 // Initialize embedding service

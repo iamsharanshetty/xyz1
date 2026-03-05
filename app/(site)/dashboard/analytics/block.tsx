@@ -39,7 +39,7 @@ export default async function AnalyticsBlock({ orgId }: { orgId: string }) {
     const convEvents = recentConvs.map(c => ({
         id: c.id,
         event_type: "conversation",
-        created_at: c.created_at,
+        created_at: c.created_at || new Date().toISOString(),
         agent_id: c.agent_id,
         metadata: c.metadata
     }));
@@ -47,7 +47,7 @@ export default async function AnalyticsBlock({ orgId }: { orgId: string }) {
     const leadEvents = recentLeads.map(l => ({
         id: l.id,
         event_type: "lead",
-        created_at: l.captured_at, // Map captured_at to created_at for sorting
+        created_at: l.captured_at || new Date().toISOString(), // Map captured_at to created_at for sorting
         agent_id: l.agent_id,
         metadata: l.metadata
     }));

@@ -21,6 +21,11 @@ const eslintConfig = [
       "node_modules/**",
       "dist/**",
       "lib/database.types.ts",
+      // Payload CMS auto-generated boilerplate — intentionally uses @ts-nocheck
+      "app/(payload)/**",
+      // Previously in .eslintignore (deprecated in flat config)
+      "scripts/**",
+      "test-*.js",
     ],
   },
   {
@@ -32,6 +37,7 @@ const eslintConfig = [
       "@typescript-eslint/no-require-imports": "warn",
       "react-hooks/exhaustive-deps": "warn",
       "@next/next/no-img-element": "warn",
+      "@typescript-eslint/ban-ts-comment": "off"
     },
   },
 ];

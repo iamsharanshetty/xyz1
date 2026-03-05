@@ -1,7 +1,6 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { Organization, OrganizationMember, Invitation, OrgRole } from "@/types/organization";

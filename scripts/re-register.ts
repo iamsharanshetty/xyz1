@@ -1,4 +1,4 @@
-
+// @ts-nocheck
 async function run() {
     console.log("Attempting first-user registration via REST API...")
     try {

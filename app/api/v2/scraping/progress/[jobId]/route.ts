@@ -105,7 +105,7 @@ export async function GET(
                 pagesScraped: data.pages_scraped,
                 pagesProcessed: data.pages_processed,
                 percentage: finalPercentage,
-                status: data.status,
+                status: data.status as 'pending' | 'scraping' | 'processing' | 'completed' | 'failed',
                 error: data.error_message,
                 createdAt: data.created_at,
                 updatedAt: data.updated_at,

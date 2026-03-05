@@ -193,7 +193,6 @@ class APIRateLimiter {
 
     try {
       const key = this.getRedisKey(identifier);
-      const now = Date.now();
 
       // Increment counter atomically
       const count = await this.redis.incr(key);

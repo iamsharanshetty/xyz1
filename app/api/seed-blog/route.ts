@@ -35,7 +35,7 @@ Traditional customer support can be costly and time-consuming. AI offers:
 Start small, measure results, and scale gradually for best results.
         `,
                 author: 'Sarah Johnson',
-                publishedAt: new Date('2024-01-15'),
+                publishedAt: '2024-01-15',
                 status: 'published' as const,
             },
             {
@@ -72,7 +72,7 @@ Serve customers in their preferred language without hiring multilingual staff.
 From appointment scheduling to product recommendations, chatbots offer endless possibilities for enhancing your website's functionality.
         `,
                 author: 'Michael Chen',
-                publishedAt: new Date('2024-01-20'),
+                publishedAt: '2024-01-20',
                 status: 'published' as const,
             },
             {
@@ -110,7 +110,7 @@ Your chatbot is only as good as the data it's trained on. Focus on:
 Remember: training is an ongoing process, not a one-time task.
         `,
                 author: 'Emily Rodriguez',
-                publishedAt: new Date('2024-01-25'),
+                publishedAt: '2024-01-25',
                 status: 'published' as const,
             },
             {
@@ -151,7 +151,7 @@ The most successful companies use AI to handle routine tasks, freeing human agen
 The goal is seamless handoffs between AI and human agents.
         `,
                 author: 'David Park',
-                publishedAt: new Date('2024-02-01'),
+                publishedAt: '2024-02-01',
                 status: 'published' as const,
             },
             {
@@ -198,7 +198,7 @@ Understanding the ROI of your chatbot is crucial for justifying investment and o
 Most businesses see positive ROI within 6-12 months.
         `,
                 author: 'Lisa Thompson',
-                publishedAt: new Date('2024-02-05'),
+                publishedAt: '2024-02-05',
                 status: 'published' as const,
             },
             {
@@ -243,7 +243,7 @@ Building a successful chatbot requires avoiding common pitfalls. Here's what to 
 Avoid these mistakes and your chatbot will deliver better results faster.
         `,
                 author: 'James Wilson',
-                publishedAt: new Date('2024-02-10'),
+                publishedAt: '2024-02-10',
                 status: 'published' as const,
             },
             {
@@ -287,7 +287,7 @@ Anticipating customer needs before they ask.
 The businesses that embrace conversational AI now will lead their industries tomorrow.
         `,
                 author: 'Rachel Kim',
-                publishedAt: new Date('2024-02-15'),
+                publishedAt: '2024-02-15',
                 status: 'published' as const,
             },
             {
@@ -338,7 +338,7 @@ Tools like Zapier for no-code integration.
 Proper integration transforms your chatbot from a standalone tool into a powerful part of your business ecosystem.
         `,
                 author: 'Tom Anderson',
-                publishedAt: new Date('2024-02-20'),
+                publishedAt: '2024-02-20',
                 status: 'published' as const,
             },
             {
@@ -397,7 +397,7 @@ Trust is essential for successful AI customer interactions. Here's how to build 
 Trust takes time to build but is essential for long-term success.
         `,
                 author: 'Amanda Foster',
-                publishedAt: new Date('2024-02-25'),
+                publishedAt: '2024-02-25',
                 status: 'published' as const,
             },
         ];
@@ -407,7 +407,7 @@ Trust takes time to build but is essential for long-term success.
         for (const post of posts) {
             const created = await payload.create({
                 collection: 'posts',
-                data: post,
+                data: post as any,
             });
             createdPosts.push(created);
         }

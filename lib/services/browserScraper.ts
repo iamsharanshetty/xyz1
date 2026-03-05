@@ -85,7 +85,7 @@ export class BrowserScraper {
     try {
       const urlObj = new URL(url);
       return `${urlObj.protocol}//${urlObj.host}`;
-    } catch (error) {
+    } catch {
       throw new Error(`Invalid URL provided: ${url}`);
     }
   }
@@ -292,7 +292,7 @@ export class BrowserScraper {
 
           try {
             await page.reload({ waitUntil: "domcontentloaded", timeout: 5000 });
-          } catch (reloadError) {
+          } catch {
             logger.warn("Reload failed or timed out", { url });
           }
 
@@ -342,7 +342,7 @@ export class BrowserScraper {
       let html = "";
       try {
         html = await page.content();
-      } catch (contentError) {
+      } catch {
         logger.warn("Could not get page content, skipping", { url });
         return null;
       }
@@ -360,7 +360,7 @@ export class BrowserScraper {
         visibleText = await page.evaluate(
           () => document.body?.innerText || document.body?.textContent || ""
         ) ?? "";
-      } catch (evalError) {
+      } catch {
         logger.warn("Could not evaluate visible text, using HTML parser only", { url });
         // visibleText stays "" — we'll rely on HTML parsing below
       }
@@ -399,7 +399,7 @@ export class BrowserScraper {
                   !assetExtensions.test(pathname) &&
                   !junkRegex.test(pathname) &&
                   !isSamePageAnchor;
-              } catch (e) {
+              } catch {
                 // Return false for invalid URLs without crashing the browser-side loop
                 return false;
               }

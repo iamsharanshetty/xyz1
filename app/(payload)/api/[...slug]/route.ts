@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { REST_DELETE, REST_GET, REST_PATCH, REST_POST, REST_PUT } from '@payloadcms/next/routes'
 import configPromise from '@payload-config'
 

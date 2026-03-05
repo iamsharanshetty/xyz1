@@ -132,7 +132,7 @@ function normalizeUrl(url: string): string[] {
     }
 
     return Array.from(variations);
-  } catch (error) {
+  } catch {
     return [url];
   }
 }
@@ -425,7 +425,7 @@ export class EmbeddingService {
   /**
    * Generate embedding with retry logic and rate limiting
    */
-  async generateEmbedding(text: string, retryCount = 0): Promise<number[]> {
+  async generateEmbedding(text: string, _retryCount = 0): Promise<number[]> {
     if (!text || text.trim().length === 0) {
       throw new Error("Cannot generate embedding for empty text");
     }
@@ -551,7 +551,7 @@ export class EmbeddingService {
   async testEmbeddingSearch(
     websiteUrl: string,
     query: string,
-    supabase: any
+    _supabase: any
   ): Promise<{
     success: boolean;
     query: string;

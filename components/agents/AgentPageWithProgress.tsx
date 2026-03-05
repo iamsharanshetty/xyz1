@@ -9,7 +9,7 @@ interface AgentPageWithProgressProps {
     children: React.ReactNode;
 }
 
-export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgressProps) {
+export function AgentPageWithProgress({ agentId: _agentId, children }: AgentPageWithProgressProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const jobId = searchParams.get("jobId");

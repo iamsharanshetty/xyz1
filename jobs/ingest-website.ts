@@ -310,7 +310,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           updated_at: new Date().toISOString(),
           completed_at: new Date().toISOString(),
           pages_processed: processedPages, // Ensure final count is accurate
-          output: finalResult, // Store JSON result
+          output: finalResult as any, // Store JSON result
         })
         .eq('id', progressRecord.id);
     }
