@@ -15,8 +15,12 @@ export async function GET(
     const params = await context.params;
     const jobId = params.jobId;
 
-    if (!jobId) {
-      throw new ValidationError("Job ID is required");
+    if (!jobId || typeof jobId !== 'string') {
+      throw new ValidationError("Job ID is required and must be a string");
+    }
+
+    if (jobId.length < 5 || jobId.length > 100 || !/^[a-zA-Z0-9_\-]+$/.test(jobId)) {
+      throw new ValidationError("Invalid Job ID format");
     }
 
     logger.info("Fetching job status", { jobId });

@@ -2,6 +2,8 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { EmailService } from "@/lib/services/emailService";
+import { isValidEmail } from "@/lib/utils/validation";
+import { logger } from "@/lib/utils/logger";
 
 // Admin client to bypass RLS and generate links
 // We do NOT export this client to avoid accidental usage in client components
@@ -17,6 +19,10 @@ const supabaseAdmin = createClient(
 );
 
 export async function sendMagicLink(email: string, redirectTo: string) {
+    if (!email || !isValidEmail(email)) {
+        return { success: false, error: "Invalid email address format." };
+    }
+
     try {
         const { data, error } = await supabaseAdmin.auth.admin.generateLink({
             type: "magiclink",
@@ -27,7 +33,7 @@ export async function sendMagicLink(email: string, redirectTo: string) {
         });
 
         if (error) {
-            console.error("Error generating magic link:", error);
+            logger.error("Error generating magic link:", { error });
             return { success: false, error: error.message };
         }
 
@@ -48,7 +54,7 @@ export async function sendMagicLink(email: string, redirectTo: string) {
 
         return { success: true };
     } catch (error: any) {
-        console.error("Exception in sendMagicLink:", error);
+        logger.error("Exception in sendMagicLink:", { error });
         return { success: false, error: error.message };
     }
 }
@@ -56,6 +62,13 @@ export async function sendMagicLink(email: string, redirectTo: string) {
 import { createClient as createServerClient } from "@/lib/supabase/server";
 
 export async function signIn(email: string, password: string) {
+    if (!email || !isValidEmail(email)) {
+        return { success: false, error: "Invalid email address format." };
+    }
+    if (!password || typeof password !== 'string') {
+        return { success: false, error: "Password must be provided." };
+    }
+
     const supabase = await createServerClient();
     try {
         const { error } = await supabase.auth.signInWithPassword({
@@ -64,18 +77,25 @@ export async function signIn(email: string, password: string) {
         });
 
         if (error) {
-            console.error("SignIn Error:", error.message);
+            logger.error("SignIn Error:", { error: error.message });
             return { success: false, error: error.message };
         }
 
         return { success: true };
     } catch (error: any) {
-        console.error("SignIn Exception:", error);
+        logger.error("SignIn Exception:", { error });
         return { success: false, error: error.message };
     }
 }
 
 export async function signUp(email: string, password: string, redirectTo: string) {
+    if (!email || !isValidEmail(email)) {
+        return { success: false, error: "Invalid email address format." };
+    }
+    if (!password || typeof password !== 'string' || password.length < 6) {
+        return { success: false, error: "Password must be at least 6 characters long." };
+    }
+
     const supabase = await createServerClient();
     try {
         const { data, error } = await supabase.auth.signUp({
@@ -87,18 +107,22 @@ export async function signUp(email: string, password: string, redirectTo: string
         });
 
         if (error) {
-            console.error("SignUp Error:", error.message);
+            logger.error("SignUp Error:", { error: error.message });
             return { success: false, error: error.message };
         }
 
         return { success: true, data };
     } catch (error: any) {
-        console.error("SignUp Exception:", error);
+        logger.error("SignUp Exception:", { error });
         return { success: false, error: error.message };
     }
 }
 
 export async function resetPassword(email: string, redirectTo: string) {
+    if (!email || !isValidEmail(email)) {
+        return { success: false, error: "Invalid email address format." };
+    }
+
     const supabase = await createServerClient();
     try {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -106,18 +130,22 @@ export async function resetPassword(email: string, redirectTo: string) {
         });
 
         if (error) {
-            console.error("ResetPassword Error:", error.message);
+            logger.error("ResetPassword Error:", { error: error.message });
             return { success: false, error: error.message };
         }
 
         return { success: true };
     } catch (error: any) {
-        console.error("ResetPassword Exception:", error);
+        logger.error("ResetPassword Exception:", { error });
         return { success: false, error: error.message };
     }
 }
 
 export async function updatePassword(password: string) {
+    if (!password || typeof password !== 'string' || password.length < 6) {
+        return { success: false, error: "Password must be at least 6 characters long." };
+    }
+
     const supabase = await createServerClient();
     try {
         const { error } = await supabase.auth.updateUser({
@@ -125,13 +153,13 @@ export async function updatePassword(password: string) {
         });
 
         if (error) {
-            console.error("UpdatePassword Error:", error.message);
+            logger.error("UpdatePassword Error:", { error: error.message });
             return { success: false, error: error.message };
         }
 
         return { success: true };
     } catch (error: any) {
-        console.error("UpdatePassword Exception:", error);
+        logger.error("UpdatePassword Exception:", { error });
         return { success: false, error: error.message };
     }
 }

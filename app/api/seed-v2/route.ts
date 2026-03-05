@@ -3,9 +3,13 @@ import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import fs from 'fs'
 import path from 'path'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
 const IMAGES_DIR = 'C:\\Users\\User\\Documents\\Alenta_dumpers\\blog'
+
+// Seed endpoints are destructive (they delete existing data) and must never run in production
+const IS_DEVELOPMENT = process.env.NODE_ENV === 'development'
+const SEED_SECRET = process.env.SEED_SECRET // Optional additional secret for extra protection
 
 const posts = [
     {
@@ -246,7 +250,31 @@ const posts = [
 
 export const dynamic = 'force-dynamic'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+    // Guard: this endpoint deletes ALL posts and media — block in production
+    if (!IS_DEVELOPMENT) {
+        return NextResponse.json(
+            { success: false, error: "Seed endpoint is disabled in production" },
+            { status: 403 }
+        )
+    }
+
+    // Optional extra protection: require a secret header to prevent accidental triggers
+    if (SEED_SECRET) {
+        const providedSecret = request.headers.get('x-seed-secret')
+        if (providedSecret !== SEED_SECRET) {
+            return NextResponse.json(
+                { success: false, error: "Invalid or missing x-seed-secret header" },
+                { status: 401 }
+            )
+        }
+    }
+
+    // Validate that the images directory exists before starting destructive operations
+    if (!fs.existsSync(IMAGES_DIR)) {
+        console.warn(`[seed-v2] Images directory not found: ${IMAGES_DIR} — images will be skipped`)
+    }
+
     try {
         const payload = await getPayload({ config: configPromise })
 
@@ -283,6 +311,8 @@ export async function GET() {
                 } catch (err) {
                     console.error(`Failed to upload ${post.imageFile}:`, err)
                 }
+            } else {
+                console.warn(`[seed-v2] Image not found, skipping: ${imagePath}`)
             }
 
             const created = await payload.create({

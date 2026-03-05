@@ -1,20 +1,27 @@
-// app/api/v2/agents/route.ts - FIXED VERSION
+// app/api/v2/agents/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { logger } from "@/lib/utils/logger";
 import { ValidationError } from "@/lib/errors/AppError";
 import { createClient } from "@/lib/supabase/server";
+import {
+  withRateLimit,
+  agentsRateLimiter,
+} from "@/lib/middleware/rateLimiter";
+import {
+  isValidAgentName,
+  validatePagination,
+} from "@/lib/utils/validation";
 import type { Database } from "@/lib/database.types";
 
 // Type helper for agents table
 type AgentRow = Database["public"]["Tables"]["agents"]["Row"];
 
 // GET /api/v2/agents - List all agents
-export async function GET(request: NextRequest) {
+async function agentsGetHandler(request: NextRequest) {
   try {
     logger.info("Fetching agents list");
 
-    // ✅ FIXED: Query the actual database
     const supabase = await createClient();
 
     // Get current user
@@ -28,18 +35,27 @@ export async function GET(request: NextRequest) {
       throw new ValidationError("Authentication required");
     }
 
-    // Fetch agents from database - RLS will automatically filter by user_id
-    const { data: agents, error } = await supabase
+    // Parse pagination params
+    const { page, pageSize } = validatePagination(
+      request.nextUrl.searchParams.get("page"),
+      request.nextUrl.searchParams.get("pageSize")
+    );
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    // Fetch paginated agents — RLS filters by user_id automatically
+    const { data: agents, error, count } = await supabase
       .from("agents")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, to);
 
     if (error) {
       logger.error("Error fetching agents", { error: error.message });
       throw new Error(`Database error: ${error.message}`);
     }
 
-    // ✅ FIXED: Add proper type annotation to map function
+    const total = count ?? 0;
     const formattedAgents = (agents || []).map((agent: AgentRow) => ({
       id: agent.id,
       name: agent.name,
@@ -53,15 +69,19 @@ export async function GET(request: NextRequest) {
 
     logger.info("Agents fetched successfully", {
       count: formattedAgents.length,
+      page,
+      pageSize,
+      total,
     });
 
     return NextResponse.json({
       success: true,
       data: {
         agents: formattedAgents,
-        total: formattedAgents.length,
-        page: 1,
-        pageSize: formattedAgents.length,
+        total,
+        page,
+        pageSize,
+        hasMore: from + formattedAgents.length < total,
       },
     });
   } catch (error) {
@@ -70,13 +90,22 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/v2/agents - Create a new agent
-export async function POST(request: NextRequest) {
+async function agentsPostHandler(request: NextRequest) {
   try {
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch (e) {
+      throw new ValidationError("Invalid request body. Expected JSON.");
+    }
 
     logger.info("Creating new agent", { body });
 
     // Validate required fields
+    if (!body || typeof body !== 'object') {
+      throw new ValidationError("Invalid request body format");
+    }
+
     if (!body.websiteUrl) {
       throw new ValidationError("websiteUrl is required");
     }
@@ -85,11 +114,14 @@ export async function POST(request: NextRequest) {
       throw new ValidationError("name is required");
     }
 
+    if (!isValidAgentName(body.name)) {
+      throw new ValidationError("Agent name must be between 1 and 100 characters");
+    }
+
     if (!body.role) {
       throw new ValidationError("role is required");
     }
 
-    // ✅ VALIDATION: Role, Persona, Tone, Instructions, Email, and Website
     const {
       isValidAgentRole,
       isValidPersona,
@@ -125,7 +157,6 @@ export async function POST(request: NextRequest) {
       throw new ValidationError(urlErr.message || "Invalid website URL");
     }
 
-    // ✅ FIXED: Create agent in database
     const supabase = await createClient();
 
     // Get current user
@@ -199,3 +230,6 @@ export async function POST(request: NextRequest) {
     return handleError(error);
   }
 }
+
+export const GET = withRateLimit(agentsRateLimiter, agentsGetHandler);
+export const POST = withRateLimit(agentsRateLimiter, agentsPostHandler);

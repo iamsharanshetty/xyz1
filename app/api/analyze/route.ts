@@ -83,8 +83,15 @@ import { logger } from "@/lib/utils/logger";
  * Returns deprecation notice with migration instructions
  */
 export async function POST(request: NextRequest) {
+  // Parse body safely — body may be empty or non-JSON for deprecated callers
+  let body: any = {};
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    // Ignore parse errors; body is only used for echoing migration hints back
+  }
+
+  try {
 
     logger.warn("⚠️ Deprecated endpoint /api/analyze was called", {
       url: body?.url,

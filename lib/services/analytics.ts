@@ -24,7 +24,7 @@ export class AnalyticsService {
       metadata?: Record<string, any>;
     },
     useServiceClient = false
-  ) {
+  ): Promise<{ success: boolean; error?: string }> {
     try {
       // Use service client for background jobs (like Trigger.dev tasks)
       // Use regular client for API routes and server components
@@ -48,12 +48,15 @@ export class AnalyticsService {
 
       if (error) {
         logger.error("Failed to log analytics event", { error, event });
+        return { success: false, error: error.message };
       } else {
         logger.debug("Logged analytics event", { eventType });
+        return { success: true };
       }
-    } catch (error) {
-      // Don't throw - analytics failures shouldn't break the main flow
+    } catch (error: any) {
+      // Don't throw - analytics failures shouldn't break the main flow, but we return the error
       logger.error("Error in AnalyticsService", { error });
+      return { success: false, error: error.message || "Unknown error" };
     }
   }
 
@@ -75,20 +78,20 @@ export class AnalyticsService {
 
       const { data, error } = await supabase
         .from("analytics_events")
-        .select("*")
+        .select("id, event_type, session_id, user_id, agent_id, website_url, metadata, created_at")
         .eq("agent_id", agentId)
         .gte("created_at", startDate.toISOString())
         .order("created_at", { ascending: false });
 
       if (error) {
         logger.error("Error fetching agent analytics", { agentId, error });
-        return [];
+        throw new Error(`Failed to fetch agent analytics: ${error.message}`);
       }
 
       return data || [];
-    } catch (error) {
+    } catch (error: any) {
       logger.error("Error in getAgentAnalytics", { agentId, error });
-      return [];
+      throw error;
     }
   }
 
@@ -118,7 +121,7 @@ export class AnalyticsService {
 
       if (error) {
         logger.error("Error fetching analytics summary", { error });
-        return {};
+        throw new Error(`Failed to fetch analytics summary: ${error.message}`);
       }
 
       // Group by event type
@@ -133,9 +136,9 @@ export class AnalyticsService {
       }, {} as Record<string, { count: number; events: any[] }>);
 
       return summary;
-    } catch (error) {
+    } catch (error: any) {
       logger.error("Error in getAnalyticsSummary", { error });
-      return {};
+      throw error;
     }
   }
 }

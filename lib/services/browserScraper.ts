@@ -29,16 +29,57 @@ interface QueueItem {
   priority: number;
 }
 
+/**
+ * Binary max-heap PriorityQueue.
+ * enqueue: O(log n) — siftUp after push
+ * dequeue: O(log n) — siftDown after swap-and-pop
+ */
 class PriorityQueue {
   private items: QueueItem[] = [];
 
+  private swap(i: number, j: number): void {
+    const tmp = this.items[i];
+    this.items[i] = this.items[j];
+    this.items[j] = tmp;
+  }
+
+  private siftUp(i: number): void {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.items[parent].priority >= this.items[i].priority) break;
+      this.swap(i, parent);
+      i = parent;
+    }
+  }
+
+  private siftDown(i: number): void {
+    const n = this.items.length;
+    while (true) {
+      let largest = i;
+      const left = 2 * i + 1;
+      const right = 2 * i + 2;
+      if (left < n && this.items[left].priority > this.items[largest].priority) largest = left;
+      if (right < n && this.items[right].priority > this.items[largest].priority) largest = right;
+      if (largest === i) break;
+      this.swap(i, largest);
+      i = largest;
+    }
+  }
+
   enqueue(url: string, priority: number): void {
     this.items.push({ url, priority });
-    this.items.sort((a, b) => b.priority - a.priority);
+    this.siftUp(this.items.length - 1);
   }
 
   dequeue(): string | undefined {
-    return this.items.shift()?.url;
+    if (this.items.length === 0) return undefined;
+    const top = this.items[0];
+    const last = this.items.pop()!;
+    if (this.items.length > 0) {
+      this.items[0] = last;
+      this.siftDown(0);
+    }
+    return top.url;
   }
 
   isEmpty(): boolean {
@@ -52,6 +93,9 @@ class PriorityQueue {
 
 export class BrowserScraper {
   private visited: Set<string> = new Set();
+  private priorityCache: Map<string, number> = new Map();
+  private readonly MAX_TRACKED_URLS = 10000;
+  private normalizedUrlCache: Map<string, string> = new Map();
   private maxPages: number;
   private baseUrl: string;
   private baseHostname: string;
@@ -82,11 +126,25 @@ export class BrowserScraper {
   }
 
   private normalizeUrl(url: string): string {
+    const cached = this.normalizedUrlCache.get(url);
+    if (cached) return cached;
+
     try {
       const urlObj = new URL(url);
-      return `${urlObj.protocol}//${urlObj.host}`;
-    } catch (error) {
-      throw new Error(`Invalid URL provided: ${url}`);
+      let normalized = `${urlObj.protocol}//${urlObj.host.toLowerCase()}${urlObj.pathname}`;
+      if (normalized.endsWith("/") && urlObj.pathname !== "/") {
+        normalized = normalized.slice(0, -1);
+      }
+
+      if (this.normalizedUrlCache.size >= this.MAX_TRACKED_URLS) {
+        const first = this.normalizedUrlCache.keys().next().value;
+        if (first) this.normalizedUrlCache.delete(first);
+      }
+      this.normalizedUrlCache.set(url, normalized);
+
+      return normalized;
+    } catch {
+      return url.split("#")[0].replace(/\/$/, "").toLowerCase();
     }
   }
 
@@ -108,10 +166,14 @@ export class BrowserScraper {
   }
 
   /**
-   * Calculate priority score for a URL
+   * Calculate priority score for a URL with caching
    */
   private getUrlPriority(url: string): number {
+    const cached = this.priorityCache.get(url);
+    if (cached !== undefined) return cached;
+
     const lowerUrl = url.toLowerCase();
+    let priority = 3; // Default Priority
 
     // Tier 1: Critical Business Info (10 points)
     if (
@@ -123,11 +185,10 @@ export class BrowserScraper {
       lowerUrl.includes('/contact') ||
       lowerUrl.includes('/services')
     ) {
-      return 10;
+      priority = 10;
     }
-
     // Tier 2: Helpful Support Info (5 points)
-    if (
+    else if (
       lowerUrl.includes('/docs') ||
       lowerUrl.includes('/documentation') ||
       lowerUrl.includes('/support') ||
@@ -136,21 +197,26 @@ export class BrowserScraper {
       lowerUrl.includes('/careers') ||
       lowerUrl.includes('/jobs')
     ) {
-      return 5;
+      priority = 5;
     }
-
     // Tier 3: Low Priority (1 point)
-    if (
+    else if (
       lowerUrl.includes('/blog') ||
       lowerUrl.includes('/news') ||
       lowerUrl.includes('/press') ||
       /\/\d{4}\//.test(lowerUrl)
     ) {
-      return 1;
+      priority = 1;
     }
 
-    // Default Priority
-    return 3;
+    // Cache the result
+    if (this.priorityCache.size >= this.MAX_TRACKED_URLS) {
+      const first = this.priorityCache.keys().next().value;
+      if (first) this.priorityCache.delete(first);
+    }
+    this.priorityCache.set(url, priority);
+
+    return priority;
   }
 
   private browserPromise: Promise<Browser> | null = null;
@@ -261,6 +327,12 @@ export class BrowserScraper {
       return null;
     }
 
+    // Guard against unbounded growth
+    if (this.visited.size >= this.MAX_TRACKED_URLS) {
+      const first = this.visited.values().next().value;
+      if (first) this.visited.delete(first);
+    }
+
     this.visited.add(url);
     let page: Page | null = null;
 
@@ -292,7 +364,7 @@ export class BrowserScraper {
 
           try {
             await page.reload({ waitUntil: "domcontentloaded", timeout: 5000 });
-          } catch (reloadError) {
+          } catch {
             logger.warn("Reload failed or timed out", { url });
           }
 
@@ -342,7 +414,7 @@ export class BrowserScraper {
       let html = "";
       try {
         html = await page.content();
-      } catch (contentError) {
+      } catch {
         logger.warn("Could not get page content, skipping", { url });
         return null;
       }
@@ -360,7 +432,7 @@ export class BrowserScraper {
         visibleText = await page.evaluate(
           () => document.body?.innerText || document.body?.textContent || ""
         ) ?? "";
-      } catch (evalError) {
+      } catch {
         logger.warn("Could not evaluate visible text, using HTML parser only", { url });
         // visibleText stays "" — we'll rely on HTML parsing below
       }
@@ -399,7 +471,7 @@ export class BrowserScraper {
                   !assetExtensions.test(pathname) &&
                   !junkRegex.test(pathname) &&
                   !isSamePageAnchor;
-              } catch (e) {
+              } catch {
                 // Return false for invalid URLs without crashing the browser-side loop
                 return false;
               }
@@ -481,13 +553,17 @@ export class BrowserScraper {
   ): Promise<void> {
     if (this.onProgress) {
       const percentage = Math.round((pagesScraped / this.maxPages) * 100);
-      await this.onProgress({
-        pagesScraped,
-        totalPages: this.maxPages,
-        currentUrl,
-        percentage,
-        status
-      });
+      try {
+        await this.onProgress({
+          pagesScraped,
+          totalPages: this.maxPages,
+          currentUrl,
+          percentage,
+          status
+        });
+      } catch (error) {
+        logger.error("Error in browser scraper progress callback", { error });
+      }
     }
   }
 
@@ -561,10 +637,16 @@ export class BrowserScraper {
 
                 if (pages.length < this.maxPages) {
                   for (const rawLink of page.links) {
-                    // Strip hash fragments — e.g. '/#SECTION' is the same page as '/'
-                    const link = rawLink.split('#')[0];
+                    const link = this.normalizeUrl(rawLink);
                     if (link && !inQueue.has(link) && !this.visited.has(link)) {
                       const priority = this.getUrlPriority(link);
+
+                      // Manage set sizes
+                      if (inQueue.size >= this.MAX_TRACKED_URLS) {
+                        const first = inQueue.values().next().value;
+                        if (first) inQueue.delete(first);
+                      }
+
                       queue.enqueue(link, priority);
                       inQueue.add(link);
                     }

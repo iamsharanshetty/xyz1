@@ -3,6 +3,7 @@ import { WebScraper } from "./scraper";
 import { BrowserScraper } from "./browserScraper";
 import { EmbeddingService } from "./embeddings";
 import { createClient } from "../supabase/server";
+import { validateAndSanitizeUrl } from "@/lib/utils/validation";
 
 /**
  * Comprehensive test cases covering different tech stacks and scenarios
@@ -220,6 +221,8 @@ export class ComprehensiveTester {
     };
 
     try {
+      const validUrl = validateAndSanitizeUrl(testCase.url);
+
       // Step 1: Scrape website
       console.log("📥 Step 1: Scraping website...");
       const scrapeStartTime = Date.now();
@@ -228,7 +231,7 @@ export class ComprehensiveTester {
       if (testCase.useBrowser) {
         try {
           const browserScraper = new BrowserScraper(
-            testCase.url,
+            validUrl,
             testCase.expectedPages
           );
           pages = await browserScraper.scrapeWebsite();
@@ -242,12 +245,12 @@ export class ComprehensiveTester {
           });
 
           // Fallback to regular scraper
-          const scraper = new WebScraper(testCase.url, testCase.expectedPages);
+          const scraper = new WebScraper(validUrl, testCase.expectedPages);
           pages = await scraper.scrapeWebsite();
           result.scraperUsed = "axios";
         }
       } else {
-        const scraper = new WebScraper(testCase.url, testCase.expectedPages);
+        const scraper = new WebScraper(validUrl, testCase.expectedPages);
         pages = await scraper.scrapeWebsite();
       }
 
@@ -331,10 +334,10 @@ export class ComprehensiveTester {
 
       try {
         // Clean up existing embeddings first
-        await this.embeddingService.deleteWebsiteEmbeddings(testCase.url, this.supabase);
+        await this.embeddingService.deleteWebsiteEmbeddings(validUrl, this.supabase);
 
         const embeddingResult = await this.embeddingService.storeEmbeddings(
-          testCase.url,
+          validUrl,
           firstPage.url,
           firstPage.content,
           {
@@ -643,14 +646,6 @@ export class ComprehensiveTester {
    */
   private async saveTestResults(results: DetailedTestResult[]): Promise<void> {
     const timestamp = new Date().toISOString();
-    const summary = {
-      testRun: timestamp,
-      totalTests: results.length,
-      successful: results.filter((r) => r.success).length,
-      failed: results.filter((r) => r.success).length,
-      results: results,
-    };
-
     // Save to a JSON file for documentation
     console.log("\n💾 Test results saved for documentation");
     console.log(`   Timestamp: ${timestamp}`);

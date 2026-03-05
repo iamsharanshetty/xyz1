@@ -9,6 +9,7 @@ export interface Organization {
     agent_count?: number;
     logo_url?: string;
     website_url?: string;
+    is_personal?: boolean;
     settings?: any;
 }
 

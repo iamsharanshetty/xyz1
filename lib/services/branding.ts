@@ -15,6 +15,8 @@ export interface BrandingData {
     fontFamily?: string;
 }
 
+import { validateAndSanitizeUrl } from "@/lib/utils/validation";
+
 /** Supported Google Font names we offer in the editor */
 export const KNOWN_GOOGLE_FONTS = [
     // Sans Serif (Clean, Modern)
@@ -46,13 +48,11 @@ export const SCRIPT_FONTS = [
 // ── Regex helpers ─────────────────────────────────────────────────────────────
 
 /** Grab the content="…" attribute from a matched tag */
-function getContent(html: string, pattern: RegExp): string | undefined {
-    // Try content=".." before the pattern
-    const matchA = html.match(new RegExp(pattern.source.replace('ATTR', 'content=["\']([^"\']+)["\'][^>]*'), 'i'));
-    // Try content=".." after the pattern
-    const matchB = html.match(new RegExp(pattern.source.replace('ATTR', '[^>]*content=["\']([^"\']+)["\']'), 'i'));
-    return (matchA?.[1] ?? matchB?.[1])?.trim();
-}
+// function getContent(html: string, pattern: RegExp): string | undefined {
+//     const matchA = html.match(new RegExp(pattern.source.replace('ATTR', 'content=["\']([^"\']+)["\'][^>]*'), 'i'));
+//     const matchB = html.match(new RegExp(pattern.source.replace('ATTR', '[^>]*content=["\']([^"\']+)["\']'), 'i'));
+//     return (matchA?.[1] ?? matchB?.[1])?.trim();
+// }
 
 /** Extract a meta tag's content by name */
 function metaName(html: string, name: string): string | undefined {
@@ -180,6 +180,7 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
     };
 
     try {
+        url = validateAndSanitizeUrl(url);
         let res;
         try {
             res = await doFetch();
@@ -209,7 +210,7 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
             return {};
         }
 
-        let html = await res.text();
+        const html = await res.text();
         const data: BrandingData = {};
 
         // 1. CSS Discovery (Linked files)
@@ -234,10 +235,10 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
 
         // 2. Meta Discovery
         const rawTitle = metaProp(html, 'og:title') ?? metaName(html, 'title') ?? html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim();
-        data.title = rawTitle ? decodeHTMLEntities(rawTitle) : undefined;
+        data.title = rawTitle ? decodeHTMLEntities(rawTitle).substring(0, 200) : undefined;
 
         const rawDesc = metaProp(html, 'og:description') ?? metaName(html, 'description');
-        data.description = rawDesc ? decodeHTMLEntities(rawDesc) : undefined;
+        data.description = rawDesc ? decodeHTMLEntities(rawDesc).substring(0, 1000) : undefined;
 
         // 3. DNA Color Extraction (Multi-Vector)
         const cssVars = extractCSSVars(combinedStyles);
@@ -318,7 +319,7 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
             if (sorted.length > 0) {
                 // Prefer a vibrant color as primary if possible, but don't skip very high-scored ones
                 // Increased lightness threshold to 235 to catch bright gold/vibrants
-                const firstVibrant = sorted.slice(0, 5).find(([color, score]) =>
+                const firstVibrant = sorted.slice(0, 5).find(([color]) =>
                     getSaturation(color) > 0.15 && getLightness(color) < 240 && getLightness(color) > 15
                 );
                 primaryColor = firstVibrant ? firstVibrant[0] : sorted[0][0];
@@ -354,10 +355,18 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
         const icon = linkHref(html, 'icon') ?? linkHref(html, 'shortcut icon');
         const ogImage = metaProp(html, 'og:image');
 
-        data.logoUrl =
+        const rawLogoUrl =
             resolve(appleIcon, url) ??
             resolve(icon, url) ??
             resolve(ogImage, url);
+
+        if (rawLogoUrl) {
+            try {
+                data.logoUrl = validateAndSanitizeUrl(rawLogoUrl);
+            } catch {
+                data.logoUrl = undefined;
+            }
+        }
 
         // 6. Font Discovery
         // More robust Google Font detection

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { logger } from "@/lib/utils/logger";
 import { MetricCard } from "@/components/analytics/MetricCard";
 import dynamic from "next/dynamic";
 const AnalyticsChart = dynamic(() => import("@/components/analytics/AnalyticsChart").then(mod => mod.AnalyticsChart), {
@@ -60,7 +61,7 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
                 setTimeout(() => setIsPulsing(false), 2000);
             }
         } catch (error) {
-            console.error("Failed to fetch analytics", error);
+            logger.error("Failed to fetch analytics", { error, agentId: selectedAgentId, timeRange });
         } finally {
             setLoading(false);
         }

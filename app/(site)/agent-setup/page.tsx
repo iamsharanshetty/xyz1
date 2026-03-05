@@ -196,7 +196,8 @@ export default function AgentSetupPage() {
 
             try {
               // Create agent immediately
-              const hostname = new URL(url).hostname.replace("www.", "");
+              const normalizedUrl = url.startsWith("http") ? url : `https://${url}`;
+              const hostname = new URL(normalizedUrl).hostname.replace("www.", "");
               const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"}`;
 
               const agentResult = await createAgent({
@@ -246,7 +247,8 @@ export default function AgentSetupPage() {
 
             try {
               // Create agent
-              const hostname = new URL(url).hostname.replace("www.", "");
+              const normalizedUrl = url.startsWith("http") ? url : `https://${url}`;
+              const hostname = new URL(normalizedUrl).hostname.replace("www.", "");
               const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"}`;
 
               const agentResult = await createAgent({
@@ -384,7 +386,8 @@ export default function AgentSetupPage() {
       console.log("🤖 Creating agent with persona:", persona);
 
       // Generate agent name from URL
-      const hostname = new URL(url).hostname.replace("www.", "");
+      const normalizedUrl = url.startsWith("http") ? url : `https://${url}`;
+      const hostname = new URL(normalizedUrl).hostname.replace("www.", "");
       const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"
         }`;
 

@@ -29,16 +29,19 @@ export function FilterBar({
 }: FilterBarProps) {
     const activeAgents = agents.filter(a => a.status !== 'archived').length;
 
-    // Status counts
+    // 1. Dynamic Status Counts (Aligned with RealtimeAgentGrid logic)
     const activeCount = agents.filter(a => a.status === 'active' || a.status === 'running').length;
     const pausedCount = agents.filter(a => a.status === 'paused' || a.status === 'inactive').length;
     const draftCount = agents.filter(a => a.status === 'draft' || a.status === 'training').length;
     const archivedCount = agents.filter(a => a.status === 'archived').length;
 
-    // Type counts
-    const supportCount = agents.filter(a => a.role === 'support').length;
-    const salesCount = agents.filter(a => a.role === 'sales').length;
-    const assistCount = agents.filter(a => a.role === 'assistant').length;
+    // 2. Dynamic Types (Roles) - Extract all unique roles from agents
+    const uniqueRoles = Array.from(new Set(agents
+        .map(a => a.role)
+        .filter(Boolean)
+    )).sort();
+
+    const getRoleCount = (role: string) => agents.filter(a => a.role === role).length;
 
     return (
         <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
@@ -59,13 +62,13 @@ export function FilterBar({
                     value={statusFilter || "all"}
                     onValueChange={(val) => onStatusChange?.(val === "all" ? "" : val)}
                 >
-                    <SelectTrigger className="h-10 w-[180px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors whitespace-nowrap">
+                    <SelectTrigger className="h-10 min-w-[160px] w-auto px-4 bg-card border-border/50 text-[10px] font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-widest rounded-xl transition-all whitespace-nowrap shadow-sm">
                         <div className="flex items-center gap-2">
-                            <Filter className="h-3.5 w-3.5" />
+                            <Filter className="h-3 w-3" />
                             <SelectValue placeholder="STATUS" />
                         </div>
                     </SelectTrigger>
-                    <SelectContent align="end">
+                    <SelectContent align="end" className="rounded-xl border-border/60">
                         <SelectItem value="all">All Statuses ({activeAgents})</SelectItem>
                         <SelectItem value="Running">Running ({activeCount})</SelectItem>
                         <SelectItem value="Paused">Paused ({pausedCount})</SelectItem>
@@ -78,17 +81,19 @@ export function FilterBar({
                     value={typeFilter || "all"}
                     onValueChange={(val) => onTypeChange?.(val === "all" ? "" : val)}
                 >
-                    <SelectTrigger className="h-10 w-[180px] px-3 bg-card border-border/50 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-wide rounded-lg transition-colors whitespace-nowrap">
+                    <SelectTrigger className="h-10 min-w-[160px] w-auto px-4 bg-card border-border/50 text-[10px] font-bold text-muted-foreground hover:bg-secondary hover:text-foreground uppercase tracking-widest rounded-xl transition-all whitespace-nowrap shadow-sm">
                         <div className="flex items-center gap-2">
-                            <Filter className="h-3.5 w-3.5" />
+                            <Filter className="h-3 w-3" />
                             <SelectValue placeholder="TYPE" />
                         </div>
                     </SelectTrigger>
-                    <SelectContent align="end">
+                    <SelectContent align="end" className="rounded-xl border-border/60">
                         <SelectItem value="all">All Types ({activeAgents})</SelectItem>
-                        <SelectItem value="support">Support ({supportCount})</SelectItem>
-                        <SelectItem value="sales">Sales ({salesCount})</SelectItem>
-                        <SelectItem value="assistant">Assistant ({assistCount})</SelectItem>
+                        {uniqueRoles.map(role => (
+                            <SelectItem key={role} value={role}>
+                                <span className="capitalize">{role}</span> ({getRoleCount(role)})
+                            </SelectItem>
+                        ))}
                     </SelectContent>
                 </Select>
             </div>

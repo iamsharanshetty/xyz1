@@ -35,6 +35,16 @@ export async function POST(
 
     logger.info("Received ingest request", { url: body.url });
 
+    // Auth check: scraping is expensive — require authenticated user
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" } as IngestResponse,
+        { status: 401 }
+      );
+    }
+
     // Validate inputs using our new validation utilities
     const url = validateAndSanitizeUrl(body.url);
     const maxPages = validateMaxPages(body.maxPages);
@@ -74,7 +84,7 @@ export async function POST(
 
     // Initialize embedding service and supabase client
     const embeddingService = new EmbeddingService();
-    const supabase = await createClient();
+    // Reuse the authenticated supabase client from the auth check above
 
     // Delete existing embeddings
     logger.debug("Deleting existing embeddings", { url });
@@ -146,6 +156,18 @@ export async function POST(
       logger.warn("Some pages failed to process", {
         errorCount: errors.length,
       });
+    }
+
+    // Guard: if all pages failed to embed despite being scraped, surface a clear error
+    if (processedPages === 0 && pages.length > 0) {
+      logger.error("All pages failed during embedding", { url, total: pages.length, errorCount: errors.length });
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Scraping succeeded (${pages.length} pages found) but all embedding operations failed. Check OpenAI API key and Supabase connectivity.`,
+        } as IngestResponse,
+        { status: 500 }
+      );
     }
 
     return NextResponse.json(response, { status: 200 });

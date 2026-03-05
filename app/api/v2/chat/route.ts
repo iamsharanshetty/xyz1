@@ -33,6 +33,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { withRateLimit, chatRateLimiter } from "@/lib/middleware/rateLimiter";
 import { ErrorHandlingService } from "@/lib/services/errorHandlingService";
+import { isValidUUID } from "@/lib/utils/validation";
 
 interface ChatRequest {
   agentId: string;
@@ -163,13 +164,16 @@ async function chatHandler(request: NextRequest) {
       if (!Array.isArray(body.conversationHistory)) {
         throw new ValidationError("conversationHistory must be an array");
       }
-      conversationHistory = body.conversationHistory.filter(m => m && typeof m === 'object' && m.role && m.content);
+      conversationHistory = body.conversationHistory
+        .filter(m => m && typeof m === 'object' && m.role && typeof m.content === 'string')
+        .slice(-20); // Cap to last 20 messages
     } else if (body.messages && Array.isArray(body.messages)) {
       // Vercel AI SDK format: messages include history + current message
       // Validate structure
-      const validMessages = body.messages.filter(m => m && typeof m === 'object' && m.role && m.content);
-      // Exclude the last message which is the current one we just parsed
-      conversationHistory = validMessages.length > 0 ? validMessages.slice(0, -1) : [];
+      const validMessages = body.messages
+        .filter(m => m && typeof m === 'object' && m.role && typeof m.content === 'string');
+      // Exclude the last message which is the current one we just parsed, and cap
+      conversationHistory = validMessages.length > 0 ? validMessages.slice(0, -1).slice(-20) : [];
     }
 
     logger.info("Chat request received", {
@@ -253,8 +257,7 @@ async function chatHandler(request: NextRequest) {
     let conversationId = body.conversationId;
 
     // Validate provided UUID or generate a new one
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!conversationId || !uuidRegex.test(conversationId)) {
+    if (!conversationId || !isValidUUID(conversationId)) {
       conversationId = crypto.randomUUID();
     }
 

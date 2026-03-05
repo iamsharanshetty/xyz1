@@ -2,7 +2,7 @@ import axios from "axios";
 import { config } from "../config";
 import { ContentParser, ParsedContent } from "./contentParser";
 import puppeteer from "puppeteer";
-import { ScrapingProgress, ProgressCallback } from "./browserScraper";
+import { ProgressCallback } from "./browserScraper";
 import { getRandomUserAgent, STANDARD_HEADERS } from "@/lib/utils/userAgents";
 import { logger } from "@/lib/utils/logger";
 
@@ -22,17 +22,61 @@ interface QueueItem {
   priority: number;
 }
 
+/**
+ * Binary max-heap PriorityQueue.
+ * enqueue: O(log n)  — sift-up after push
+ * dequeue: O(log n)  — sift-down after swap-and-pop
+ * (vs. the previous O(n log n) sort + O(n) shift)
+ */
 class PriorityQueue {
   private items: QueueItem[] = [];
 
+  private swap(i: number, j: number): void {
+    const tmp = this.items[i];
+    this.items[i] = this.items[j];
+    this.items[j] = tmp;
+  }
+
+  /** Bubble the last element up until the heap property is restored */
+  private siftUp(i: number): void {
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.items[parent].priority >= this.items[i].priority) break;
+      this.swap(i, parent);
+      i = parent;
+    }
+  }
+
+  /** Push the root down until the heap property is restored */
+  private siftDown(i: number): void {
+    const n = this.items.length;
+    while (true) {
+      let largest = i;
+      const left = 2 * i + 1;
+      const right = 2 * i + 2;
+      if (left < n && this.items[left].priority > this.items[largest].priority) largest = left;
+      if (right < n && this.items[right].priority > this.items[largest].priority) largest = right;
+      if (largest === i) break;
+      this.swap(i, largest);
+      i = largest;
+    }
+  }
+
   enqueue(url: string, priority: number): void {
     this.items.push({ url, priority });
-    // Sort by priority (descending)
-    this.items.sort((a, b) => b.priority - a.priority);
+    this.siftUp(this.items.length - 1);
   }
 
   dequeue(): string | undefined {
-    return this.items.shift()?.url;
+    if (this.items.length === 0) return undefined;
+    const top = this.items[0];
+    const last = this.items.pop()!;
+    if (this.items.length > 0) {
+      // Move last element to root and restore heap
+      this.items[0] = last;
+      this.siftDown(0);
+    }
+    return top.url;
   }
 
   isEmpty(): boolean {
@@ -46,6 +90,8 @@ class PriorityQueue {
 
 export class WebScraper {
   private visited: Set<string> = new Set();
+  private readonly MAX_TRACKED_URLS = 10000;
+  private normalizedUrlCache: Map<string, string> = new Map();
   private maxPages: number;
   private baseUrl: string;
   private originalUrl: string;
@@ -71,11 +117,27 @@ export class WebScraper {
   }
 
   private normalizeUrl(url: string): string {
+    const cached = this.normalizedUrlCache.get(url);
+    if (cached) return cached;
+
     try {
       const urlObj = new URL(url);
-      return `${urlObj.protocol}//${urlObj.host}`;
-    } catch (error) {
-      throw new Error(`Invalid URL provided: ${url}`);
+      // Normalize: lowercase host, remove hash, remove trailing slash
+      let normalized = `${urlObj.protocol}//${urlObj.host.toLowerCase()}${urlObj.pathname}`;
+      if (normalized.endsWith("/") && urlObj.pathname !== "/") {
+        normalized = normalized.slice(0, -1);
+      }
+
+      // Manage cache size
+      if (this.normalizedUrlCache.size >= this.MAX_TRACKED_URLS) {
+        const first = this.normalizedUrlCache.keys().next().value;
+        if (first) this.normalizedUrlCache.delete(first);
+      }
+      this.normalizedUrlCache.set(url, normalized);
+
+      return normalized;
+    } catch {
+      return url.split("#")[0].replace(/\/$/, "");
     }
   }
 
@@ -110,13 +172,15 @@ export class WebScraper {
           continue;
         }
 
+        const normalizedUrl = this.normalizeUrl(absoluteUrl);
+
         if (
-          this.isValidUrl(absoluteUrl) &&
-          !this.visited.has(absoluteUrl) &&
-          !seenLinks.has(absoluteUrl)
+          this.isValidUrl(normalizedUrl) &&
+          !this.visited.has(normalizedUrl) &&
+          !seenLinks.has(normalizedUrl)
         ) {
-          links.push(absoluteUrl);
-          seenLinks.add(absoluteUrl);
+          links.push(normalizedUrl);
+          seenLinks.add(normalizedUrl);
         }
       } catch {
         // Invalid URL
@@ -179,6 +243,12 @@ export class WebScraper {
       return null;
     }
 
+    // Guard against unbounded growth
+    if (this.visited.size >= this.MAX_TRACKED_URLS) {
+      const first = this.visited.values().next().value;
+      if (first) this.visited.delete(first);
+    }
+
     this.visited.add(url);
 
     try {
@@ -227,7 +297,7 @@ export class WebScraper {
         qualityScore,
       };
     } catch (error) {
-      console.error(`Error scraping ${url}:`, error);
+      logger.error("Error scraping page", { url, error });
       return null;
     }
   }
@@ -242,13 +312,17 @@ export class WebScraper {
   ): Promise<void> {
     if (this.onProgress) {
       const percentage = Math.round((pagesScraped / this.maxPages) * 100);
-      await this.onProgress({
-        pagesScraped,
-        totalPages: this.maxPages,
-        currentUrl,
-        percentage,
-        status,
-      });
+      try {
+        await this.onProgress({
+          pagesScraped,
+          totalPages: this.maxPages,
+          currentUrl,
+          percentage,
+          status,
+        });
+      } catch (error) {
+        logger.error("Error in progress callback", { error });
+      }
     }
   }
 
@@ -280,7 +354,6 @@ export class WebScraper {
     }
 
     const inQueue = new Set<string>(seeded ? seedUrls : [startUrl]);
-    let skippedLowQuality = 0;
 
     const CONCURRENCY = 10; // Optimized for high throughput
     const activeTasks = new Set<Promise<void>>();
@@ -292,14 +365,18 @@ export class WebScraper {
         if (page) {
           if (page.qualityScore >= this.minQualityScore) {
             pages.push(page);
-            console.log(`  ✓ Added to queue (quality: ${page.qualityScore})`);
+            logger.debug("Page added to queue", { url, quality: page.qualityScore });
 
             // Emit progress
             await this.emitProgress(pages.length, url, 'scraping');
 
             // Emit page for real-time processing
             if (this.onPageScraped) {
-              await this.onPageScraped(page);
+              try {
+                await this.onPageScraped(page);
+              } catch (cbError) {
+                logger.error("Error in onPageScraped callback", { url, cbError });
+              }
             }
 
             // check capacity again before adding links to be safe
@@ -307,13 +384,18 @@ export class WebScraper {
               for (const link of page.links) {
                 if (!inQueue.has(link) && !this.visited.has(link)) {
                   const priority = this.getUrlPriority(link);
+
+                  // Manage set sizes
+                  if (inQueue.size >= this.MAX_TRACKED_URLS) {
+                    const first = inQueue.values().next().value;
+                    if (first) inQueue.delete(first);
+                  }
+
                   queue.enqueue(link, priority);
                   inQueue.add(link);
                 }
               }
             }
-          } else {
-            skippedLowQuality++;
           }
         }
       } catch (e) {
@@ -321,37 +403,43 @@ export class WebScraper {
       }
     };
 
-    while (pages.length < this.maxPages && (!queue.isEmpty() || activeTasks.size > 0)) {
-      // Fill the pool up to CONCURRENCY limit
-      while (
-        activeTasks.size < CONCURRENCY &&
-        !queue.isEmpty() &&
-        pages.length < this.maxPages
-      ) {
-        const url = queue.dequeue();
-        if (!url) break;
+    try {
+      while (pages.length < this.maxPages && (!queue.isEmpty() || activeTasks.size > 0)) {
+        // Fill the pool up to CONCURRENCY limit
+        while (
+          activeTasks.size < CONCURRENCY &&
+          !queue.isEmpty() &&
+          pages.length < this.maxPages
+        ) {
+          const url = queue.dequeue();
+          if (!url) break;
 
-        // Start processing immediately
-        const task = processUrl(url);
+          // Start processing immediately
+          const task = processUrl(url);
 
-        // Add to active set
-        activeTasks.add(task);
+          // Add to active set
+          activeTasks.add(task);
 
-        // Remove from active set when done
-        // We catch errors inside processUrl, so this finally always runs
-        task.finally(() => {
-          activeTasks.delete(task);
-        });
+          // Remove from active set when done
+          // We catch errors inside processUrl, so this finally always runs
+          task.finally(() => {
+            activeTasks.delete(task);
+          });
+        }
+
+        // If we have any active tasks, wait for at least one to complete
+        // This allows the loop to check queue and refill immediately
+        if (activeTasks.size > 0) {
+          await Promise.race(activeTasks);
+        } else if (queue.isEmpty()) {
+          // No active tasks and no queue -> we are done
+          break;
+        }
       }
-
-      // If we have any active tasks, wait for at least one to complete
-      // This allows the loop to check queue and refill immediately
-      if (activeTasks.size > 0) {
-        await Promise.race(activeTasks);
-      } else if (queue.isEmpty()) {
-        // No active tasks and no queue -> we are done
-        break;
-      }
+    } catch (error) {
+      logger.error("Top level scraping loop failed", { error });
+      await this.emitProgress(pages.length, startUrl, 'failed');
+      throw error;
     }
 
     return pages;
@@ -387,7 +475,7 @@ export class WebScraper {
       const content = await page.content();
       return content;
     } catch (error) {
-      console.error(`  ✗ Puppeteer fetch failed for ${url}:`, error);
+      logger.error("Puppeteer fetch failed", { url, error });
       return null;
     } finally {
       if (browser) await browser.close();

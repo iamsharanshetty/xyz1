@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
+import { isValidUUID } from "@/lib/utils/validation";
 import {
   withRateLimit,
   analyticsRateLimiter,
@@ -20,6 +21,10 @@ async function analyticsExportHandler(request: NextRequest) {
       throw new ValidationError("agentId is required");
     }
 
+    if (!isValidUUID(body.agentId)) {
+      throw new ValidationError("Invalid agentId format");
+    }
+
     const format = body.format || "json"; // json or csv
 
     if (!["json", "csv"].includes(format)) {
@@ -33,6 +38,10 @@ async function analyticsExportHandler(request: NextRequest) {
     const startDate = new Date();
     const timeRange = body.timeRange || "30d";
 
+    if (!["7d", "30d", "90d"].includes(timeRange)) {
+      throw new ValidationError("Invalid timeRange. Must be '7d', '30d', or '90d'");
+    }
+
     switch (timeRange) {
       case "7d":
         startDate.setDate(now.getDate() - 7);
@@ -43,8 +52,6 @@ async function analyticsExportHandler(request: NextRequest) {
       case "90d":
         startDate.setDate(now.getDate() - 90);
         break;
-      default:
-        startDate.setDate(now.getDate() - 30);
     }
 
     // Get all conversations
@@ -96,18 +103,23 @@ async function analyticsExportHandler(request: NextRequest) {
       });
     } else {
       // CSV format
-      const csv = convertToCSV({
-        conversations: conversations || [],
-        leads: leads || [],
-        conversationsByDay: conversationsByDay || [],
-      });
+      try {
+        const csv = convertToCSV({
+          conversations: conversations || [],
+          leads: leads || [],
+          conversationsByDay: conversationsByDay || [],
+        });
 
-      return new NextResponse(csv, {
-        headers: {
-          "Content-Type": "text/csv",
-          "Content-Disposition": `attachment; filename="agent_${body.agentId}_analytics.csv"`,
-        },
-      });
+        return new NextResponse(csv, {
+          headers: {
+            "Content-Type": "text/csv",
+            "Content-Disposition": `attachment; filename="agent_${body.agentId}_analytics.csv"`,
+          },
+        });
+      } catch (csvError) {
+        logger.error("Failed to generate CSV export", { error: csvError, agentId: body.agentId });
+        throw new Error("Failed to generate CSV format");
+      }
     }
   } catch (error) {
     return handleError(error);
@@ -153,8 +165,7 @@ function convertToCSV(data: {
   lines.push("Date,Name,Email,Phone,Company,Interest,Status");
   data.leads.forEach((lead) => {
     lines.push(
-      `"${lead.captured_at}","${lead.name || ""}","${lead.email || ""}","${
-        lead.phone || ""
+      `"${lead.captured_at}","${lead.name || ""}","${lead.email || ""}","${lead.phone || ""
       }","${lead.company || ""}","${lead.interest || ""}","${lead.status}"`
     );
   });

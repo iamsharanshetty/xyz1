@@ -4,18 +4,25 @@
  */
 
 export function hexToRgb(hex: string): [number, number, number] {
-    if (typeof hex !== 'string') return [99, 102, 241];
+    if (!hex || typeof hex !== 'string') return [99, 102, 241];
+
+    // Quick length check to prevent long string processing
+    if (hex.length > 10) return [99, 102, 241];
+
     const cleaned = hex.replace('#', '');
-    if (!/^[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}$/.test(cleaned)) return [99, 102, 241];
+    if (!/^[0-9A-Fa-f]{3}$|^[0-9A-Fa-f]{6}$/.test(cleaned)) return [99, 102, 241];
 
     const full = cleaned.length === 3
         ? cleaned.split('').map(c => c + c).join('')
         : cleaned;
     const num = parseInt(full, 16);
+    if (isNaN(num)) return [99, 102, 241];
+
     return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
 export function hexToRgbString(hex: string): string {
+    if (!hex || typeof hex !== 'string') return "99, 102, 241";
     try {
         const [r, g, b] = hexToRgb(hex);
         return `${r}, ${g}, ${b}`;
@@ -25,12 +32,16 @@ export function hexToRgbString(hex: string): string {
 }
 
 export function rgbToHex(r: number, g: number, b: number): string {
+    // Ensure inputs are valid numbers before math
+    if (typeof r !== 'number' || isNaN(r) || typeof g !== 'number' || isNaN(g) || typeof b !== 'number' || isNaN(b)) {
+        return '#6366f1'; // Default safe color
+    }
     return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 }
 
 export function hexToHsl(hex: string): [number, number, number] {
     try {
-        let [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
+        const [r, g, b] = hexToRgb(hex).map(v => v / 255) as [number, number, number];
         const max = Math.max(r, g, b), min = Math.min(r, g, b);
         let h = 0, s = 0;
         const l = (max + min) / 2;
@@ -210,5 +221,6 @@ export function generateTheme(primaryColor: string, overrides?: Partial<BrandThe
 
 /** Checks whether a string looks like a valid CSS hex color */
 export function isValidHex(hex: string): boolean {
-    return /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(hex);
+    if (!hex || typeof hex !== 'string' || hex.length > 9) return false;
+    return /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?$/.test(hex);
 }

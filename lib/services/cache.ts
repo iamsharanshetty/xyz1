@@ -3,9 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/utils/logger";
 import { Database } from "@/lib/database.types";
 
-// ✅ Define proper types from Database schema
-type WebsiteEmbedding =
-  Database["public"]["Tables"]["website_embeddings"]["Row"];
 
 interface CacheEntry {
   websiteUrl: string;
@@ -29,7 +26,7 @@ class LRUCache<K, V> {
   get(key: K): V | undefined {
     const value = this.cache.get(key);
     if (value !== undefined) {
-      // Move to end (most recently used)
+      // Refresh position (Move to end)
       this.cache.delete(key);
       this.cache.set(key, value);
     }
@@ -37,19 +34,14 @@ class LRUCache<K, V> {
   }
 
   set(key: K, value: V): void {
-    // Remove if exists to update position
-    if (this.cache.has(key)) {
-      this.cache.delete(key);
-    }
-    // Add to end
+    // If exists, delete first to move to the end on re-set
+    this.cache.delete(key);
     this.cache.set(key, value);
 
-    // Evict oldest if over capacity
     if (this.cache.size > this.maxSize) {
-      const firstKey = this.cache.keys().next().value;
-      if (firstKey !== undefined) {
-        this.cache.delete(firstKey);
-      }
+      // First entry in Map is the oldest
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) this.cache.delete(oldestKey);
     }
   }
 
@@ -79,274 +71,158 @@ interface IntentCacheEntry {
   method: "keyword" | "llm" | "cached";
 }
 
-/**
- * Cache service for website embeddings and intent detection
- */
 export class CacheService {
-  private static CACHE_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+  private static instance: CacheService;
+  private scraperCache: Map<string, CacheEntry>;
+  private intentCache: LRUCache<string, IntentCacheEntry>;
+  private keyMemoCache: Map<string, string> = new Map();
+  private readonly MAX_MEMO_SIZE = 5000;
 
-  // Intent detection cache (in-memory LRU)
-  private static intentCache = new LRUCache<string, IntentCacheEntry>(1000);
-  private static INTENT_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+  private constructor() {
+    this.scraperCache = new Map();
+    this.intentCache = new LRUCache(2000); // Store up to 2000 intents
+  }
+
+  public static getInstance(): CacheService {
+    if (!CacheService.instance) {
+      CacheService.instance = new CacheService();
+    }
+    return CacheService.instance;
+  }
 
   /**
-   * Generate a cache key for intent detection
-   * Normalizes the message to improve cache hit rate
+   * Generates a normalized cache key for intent detection
+   * Memoizes results to avoid redundant string operations
    */
-  static generateIntentCacheKey(message: string): string {
-    // Normalize: lowercase, trim, remove extra spaces, remove punctuation
-    const normalized = message
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, " ")
-      .replace(/[^\w\s]/g, "");
+  public generateIntentCacheKey(message: string): string {
+    const trimmed = message.trim();
+    if (trimmed.length === 0) return "";
 
-    // For very similar messages, use first 100 chars
-    return normalized.substring(0, 100);
+    // Check memo cache first
+    const cachedKey = this.keyMemoCache.get(trimmed);
+    if (cachedKey) return cachedKey;
+
+    // Generate new key
+    const key = trimmed
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .substring(0, 500);
+
+    // Store in memo cache with eviction
+    if (this.keyMemoCache.size >= this.MAX_MEMO_SIZE) {
+      const firstKey = this.keyMemoCache.keys().next().value;
+      if (firstKey !== undefined) this.keyMemoCache.delete(firstKey);
+    }
+    this.keyMemoCache.set(trimmed, key);
+
+    return key;
   }
 
   /**
    * Get cached intent detection result
    */
-  static getCachedIntent(message: string): IntentCacheEntry | null {
+  public getIntent(message: string): IntentCacheEntry | undefined {
     const key = this.generateIntentCacheKey(message);
+    if (!key) return undefined;
+
     const cached = this.intentCache.get(key);
 
-    if (!cached) {
-      return null;
+    // TTL check (24 hours)
+    if (cached && Date.now() - cached.timestamp < 24 * 60 * 60 * 1000) {
+      return cached;
     }
 
-    // Check if cache entry is still valid
-    const age = Date.now() - cached.timestamp;
-    if (age > this.INTENT_CACHE_TTL) {
+    if (cached) {
       this.intentCache.delete(key);
-      logger.debug("Intent cache expired", {
-        messagePreview: message.substring(0, 30),
-      });
-      return null;
     }
 
-    logger.debug("Intent cache HIT", {
-      messagePreview: message.substring(0, 30),
-      hasIntent: cached.hasIntent,
-      method: cached.method,
-      age: Math.round(age / 1000) + "s",
-    });
-
-    return cached;
+    return undefined;
   }
 
   /**
-   * Cache an intent detection result
+   * Set intent detection result in cache
    */
-  static cacheIntent(
-    message: string,
-    hasIntent: boolean,
-    method: "keyword" | "llm"
-  ): void {
+  public setIntent(message: string, hasIntent: boolean, method: "keyword" | "llm"): void {
     const key = this.generateIntentCacheKey(message);
-    const entry: IntentCacheEntry = {
+    if (!key) return;
+
+    this.intentCache.set(key, {
       hasIntent,
       timestamp: Date.now(),
       method,
-    };
-
-    this.intentCache.set(key, entry);
-
-    logger.debug("Intent cached", {
-      messagePreview: message.substring(0, 30),
-      hasIntent,
-      method,
     });
   }
 
-  /**
-   * Get intent cache statistics
-   */
-  static getIntentCacheStats(): {
-    size: number;
-    maxSize: number;
-    hitRate?: number;
-  } {
-    return {
-      size: this.intentCache.size,
-      maxSize: 1000,
-    };
-  }
-
-  /**
-   * Clear intent cache (useful for testing)
-   */
-  static clearIntentCache(): void {
-    this.intentCache.clear();
-    logger.info("Intent cache cleared");
-  }
-
-  // ============================================
-  // EXISTING WEBSITE CACHE METHODS (FIXED)
-  // ============================================
-
-  /**
-   * Check if a website was recently analyzed
-   */
-  static async isCached(websiteUrl: string): Promise<boolean> {
-    try {
-      const entry = await this.getCacheEntry(websiteUrl);
-
-      if (!entry) {
-        return false;
-      }
-
-      const age = Date.now() - new Date(entry.lastScraped).getTime();
-      const isFresh = age < this.CACHE_DURATION_MS;
-
-      if (isFresh && entry.status === "completed") {
-        logger.info("Cache hit", {
-          websiteUrl,
-          age: Math.round(age / 1000 / 60) + " minutes",
-        });
-        return true;
-      }
-
-      logger.info("Cache miss or stale", {
-        websiteUrl,
-        isFresh,
-        status: entry.status,
-      });
-      return false;
-    } catch (error) {
-      logger.error("Error checking cache", { websiteUrl, error });
-      return false;
+  async getScraperStatus(websiteUrl: string): Promise<CacheEntry | null> {
+    // Check in-memory cache first
+    if (this.scraperCache.has(websiteUrl)) {
+      return this.scraperCache.get(websiteUrl)!;
     }
-  }
 
-  /**
-   * Get cache entry for a website
-   * ✅ FIXED: Properly typed with explicit type annotations
-   */
-  static async getCacheEntry(websiteUrl: string): Promise<CacheEntry | null> {
-    try {
-      const supabase = await createClient();
+    // Then check database
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("scraping_progress")
+      .select("website_url, updated_at, pages_scraped, status")
+      .eq("website_url", websiteUrl)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .single();
 
-      // ✅ FIX: Explicitly type the query result
-      const { data, error } = await supabase
-        .from("website_embeddings")
-        .select("created_at")
-        .eq("website_url", websiteUrl)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle<{ created_at: string }>(); // ✅ Explicit type for selected fields
-
-      if (error) {
-        logger.error("Database error checking cache", { error });
-        return null;
-      }
-
-      if (!data) {
-        return null;
-      }
-
-      // Get count of pages for this website
-      const { count } = await supabase
-        .from("website_embeddings")
-        .select("page_url", { count: "exact", head: true })
-        .eq("website_url", websiteUrl);
-
-      return {
-        websiteUrl,
-        lastScraped: data.created_at, // ✅ TypeScript now knows this exists!
-        pagesCount: count || 0,
-        status: "completed",
-      };
-    } catch (error) {
-      logger.error("Error getting cache entry", { websiteUrl, error });
+    if (error || !data) {
       return null;
     }
+
+    const entry: CacheEntry = {
+      websiteUrl: data.website_url,
+      lastScraped: data.updated_at,
+      pagesCount: data.pages_scraped,
+      status: data.status as "completed" | "in_progress" | "failed",
+    };
+
+    // Update in-memory cache
+    this.scraperCache.set(websiteUrl, entry);
+    return entry;
   }
 
-  /**
-   * Mark a website as being analyzed
-   */
-  static async markInProgress(websiteUrl: string): Promise<void> {
-    logger.info("Marked website as in progress", { websiteUrl });
-  }
+  async setScraperStatus(entry: CacheEntry): Promise<void> {
+    this.scraperCache.set(entry.websiteUrl, entry);
 
-  /**
-   * Mark analysis as completed
-   */
-  static async markCompleted(websiteUrl: string): Promise<void> {
-    logger.info("Marked website as completed", { websiteUrl });
-  }
+    // Update database (only if we have a job_id, but here we only have URL)
+    // Note: This logic seems to assume one record per URL, but schema has job_id.
+    // We'll update the latest record for this URL.
+    const supabase = await createClient();
 
-  /**
-   * Invalidate cache for a website
-   */
-  static async invalidate(websiteUrl: string): Promise<void> {
-    try {
-      const supabase = await createClient();
+    // Find latest job for this URL to update its status
+    const { data: latestJob } = await supabase
+      .from("scraping_progress")
+      .select("job_id")
+      .eq("website_url", entry.websiteUrl)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .single();
 
-      const { error } = await supabase
-        .from("website_embeddings")
-        .delete()
-        .eq("website_url", websiteUrl);
-
-      if (error) {
-        logger.error("Error invalidating cache", { websiteUrl, error });
-        throw new Error(`Failed to invalidate cache: ${error.message}`);
-      }
-
-      logger.info("Cache invalidated", { websiteUrl });
-    } catch (error) {
-      logger.error("Error invalidating cache", { websiteUrl, error });
-      throw error;
+    if (latestJob) {
+      await supabase
+        .from("scraping_progress")
+        .update({
+          status: entry.status,
+          pages_scraped: entry.pagesCount,
+          updated_at: entry.lastScraped,
+        })
+        .eq("job_id", latestJob.job_id);
     }
   }
 
+  clearScraperCache(): void {
+    this.scraperCache.clear();
+  }
+
   /**
-   * Get cache statistics
-   * ✅ FIXED: Properly typed query results
+   * Clear intent cache
    */
-  static async getStats(): Promise<{
-    totalWebsites: number;
-    totalPages: number;
-    cacheHitRate?: number;
-  }> {
-    try {
-      const supabase = await createClient();
-
-      // ✅ FIX: Explicitly type the query result
-      const { data: websites, error: websitesError } = await supabase
-        .from("website_embeddings")
-        .select("website_url")
-        .limit(1000)
-        .returns<{ website_url: string }[]>(); // ✅ Explicit return type
-
-      if (websitesError) {
-        throw websitesError;
-      }
-
-      const uniqueWebsites = new Set(
-        websites?.map((w: { website_url: string }) => w.website_url) || []
-      );
-
-      const { count, error: countError } = await supabase
-        .from("website_embeddings")
-        .select("page_url", { count: "exact", head: true });
-
-      if (countError) {
-        throw countError;
-      }
-
-      return {
-        totalWebsites: uniqueWebsites.size,
-        totalPages: count || 0,
-      };
-    } catch (error) {
-      logger.error("Error getting cache stats", { error });
-      return {
-        totalWebsites: 0,
-        totalPages: 0,
-      };
-    }
+  public clearIntentCache(): void {
+    this.intentCache.clear();
+    this.keyMemoCache.clear();
   }
 }

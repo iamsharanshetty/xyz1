@@ -1,8 +1,16 @@
 import axios from "axios";
 import { getRandomUserAgent, STANDARD_HEADERS } from "@/lib/utils/userAgents";
 import type { Page } from "puppeteer";
+import { validateAndSanitizeUrl } from "@/lib/utils/validation";
 
 export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise<string[]> {
+    try {
+        websiteUrl = validateAndSanitizeUrl(websiteUrl);
+    } catch (e: any) {
+        console.warn(`Invalid websiteUrl provided to fetchSitemapUrls: ${websiteUrl}`, e.message);
+        return [];
+    }
+
     const userAgent = getRandomUserAgent();
     const config = {
         timeout: 10000,
@@ -19,7 +27,7 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
         if (page) {
             try {
                 console.log(`Fetching via browser: ${url}`);
-                const response = await page.goto(url, {
+                await page.goto(url, {
                     waitUntil: 'domcontentloaded',
                     timeout: 15000
                 });
@@ -61,7 +69,13 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
         if (robotsData && typeof robotsData === 'string') {
             const sitemapMatches = robotsData.matchAll(/^sitemap:\s*(.+)$/gim);
             for (const match of sitemapMatches) {
-                if (match[1]) sitemapsToTry.add(match[1].trim());
+                if (match[1]) {
+                    try {
+                        sitemapsToTry.add(validateAndSanitizeUrl(match[1].trim()));
+                    } catch {
+                        // Skip invalid sitemap URLs in robots.txt
+                    }
+                }
             }
         }
     } catch (e) {
@@ -89,8 +103,14 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
             while ((match = locRegex.exec(data)) !== null) {
                 if (allUrls.size >= MAX_URLS) break;
 
-                const url = (match[1] || match[2] || "").trim();
-                if (!url) continue;
+                const rawUrl = (match[1] || match[2] || "").trim();
+                let url = "";
+                if (!rawUrl) continue;
+                try {
+                    url = validateAndSanitizeUrl(rawUrl);
+                } catch {
+                    continue; // Skip invalid URLs
+                }
 
                 if (url.endsWith('.xml')) {
                     if (nestedSitemapCount >= MAX_NESTED_SITEMAPS) {
@@ -106,8 +126,14 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
                         const nestedLocRegex = /<loc>(.*?)<\/loc>|&lt;loc&gt;(.*?)&lt;\/loc&gt;/gi;
                         while ((nestedMatch = nestedLocRegex.exec(nestedData)) !== null) {
                             if (allUrls.size >= MAX_URLS) break;
-                            const nestedUrl = (nestedMatch[1] || nestedMatch[2] || "").trim();
-                            if (nestedUrl) allUrls.add(nestedUrl);
+                            const rawNestedUrl = (nestedMatch[1] || nestedMatch[2] || "").trim();
+                            if (rawNestedUrl) {
+                                try {
+                                    allUrls.add(validateAndSanitizeUrl(rawNestedUrl));
+                                } catch {
+                                    // Skip invalid nested URLs
+                                }
+                            }
                         }
                     }
                 } else {
@@ -120,7 +146,6 @@ export async function fetchSitemapUrls(websiteUrl: string, page?: Page): Promise
     }
 
     // Filter valid URLs and ensure they belong to the domain
-    const websiteOrigin = new URL(websiteUrl).origin;
     const initialHost = new URL(websiteUrl).hostname.replace('www.', '');
 
     const validUrls = Array.from(allUrls).filter(u => {

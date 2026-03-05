@@ -22,7 +22,9 @@ import { TextLoop } from "@/components/ui/TextLoop"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary"
 import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex, hexToHsl } from "@/lib/utils/colors"
+import { sanitizeCssValue } from "@/lib/utils/validation"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
 
@@ -83,9 +85,11 @@ function TextureOverlay() {
 
 export function AgentChatPage(props: AgentChatPageProps) {
     return (
-        <Suspense fallback={<div className="h-full w-full bg-slate-950 animate-pulse" />}>
-            <AgentChatContent {...props} />
-        </Suspense>
+        <ErrorBoundary label="Chat Widget">
+            <Suspense fallback={<div className="h-full w-full bg-slate-950 animate-pulse" />}>
+                <AgentChatContent {...props} />
+            </Suspense>
+        </ErrorBoundary>
     )
 }
 
@@ -341,7 +345,7 @@ function AgentChatContent({
                   height: 100%; 
                   margin: 0; 
                   padding: 0; 
-                  background: ${theme.backgroundColor.replace(/['"\\;]/g, '')}; 
+                  background: ${sanitizeCssValue(theme.backgroundColor)}; 
                   overflow: hidden; 
                   transition: background 0.5s ease; 
                 }

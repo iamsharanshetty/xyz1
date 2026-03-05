@@ -17,7 +17,7 @@ interface EmailConfig {
  * Email service for sending lead notifications
  */
 export class EmailService {
-  private config: EmailConfig;
+  private config: EmailConfig | null = null;
 
   constructor() {
     // Determine which email provider to use
@@ -39,7 +39,7 @@ export class EmailService {
         fromName: process.env.FROM_NAME || "Alenta AI Notifications",
       };
     } else {
-      throw new Error(
+      logger.warn(
         "No email service configured. Set RESEND_API_KEY or SMTP credentials."
       );
     }
@@ -58,10 +58,10 @@ export class EmailService {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${this.config.apiKey}`,
+          Authorization: `Bearer ${this.config?.apiKey}`,
         },
         body: JSON.stringify({
-          from: `${this.config.fromName} <${this.config.fromEmail}>`,
+          from: `${this.config?.fromName} <${this.config?.fromEmail}>`,
           to: [to],
           subject,
           html,
@@ -74,7 +74,7 @@ export class EmailService {
         try {
           const parsed = JSON.parse(errorText);
           errorMessage = parsed.message || errorText;
-        } catch (e) { }
+        } catch { }
 
         logger.error("Resend API error", { error: errorText, status: response.status });
         return { success: false, error: errorMessage };
@@ -102,17 +102,17 @@ export class EmailService {
       const nodemailer = await import("nodemailer");
 
       const transporter = nodemailer.createTransport({
-        host: this.config.smtpHost,
-        port: this.config.smtpPort,
-        secure: this.config.smtpPort === 465,
+        host: this.config?.smtpHost,
+        port: this.config?.smtpPort,
+        secure: this.config?.smtpPort === 465,
         auth: {
-          user: this.config.smtpUser,
-          pass: this.config.smtpPass,
+          user: this.config?.smtpUser,
+          pass: this.config?.smtpPass,
         },
       });
 
       const info = await transporter.sendMail({
-        from: `"${this.config.fromName}" <${this.config.fromEmail}>`,
+        from: `"${this.config?.fromName}" <${this.config?.fromEmail}>`,
         to,
         subject,
         html,
@@ -260,7 +260,7 @@ export class EmailService {
       });
 
       // Send based on configured provider
-      if (this.config.provider === "resend") {
+      if (this.config?.provider === "resend") {
         const res = await this.sendWithResend(to, subject, html);
         return res;
       } else {
@@ -278,18 +278,22 @@ export class EmailService {
    */
   async sendTestEmail(recipientEmail: string): Promise<{ success: boolean; error?: string }> {
     try {
+      if (!this.config) {
+        return { success: false, error: "Email service not properly configured" };
+      }
+
       const subject = "Test Email from Alenta AI";
       const html = `
         <div style="font-family: Arial, sans-serif; padding: 20px;">
           <h1>✅ Email Configuration Test</h1>
           <p>If you're reading this, your email service is configured correctly!</p>
-          <p>Provider: ${this.config.provider}</p>
-          <p>From: ${this.config.fromEmail}</p>
+          <p>Provider: ${this.config?.provider}</p>
+          <p>From: ${this.config?.fromEmail}</p>
           <p>Timestamp: ${new Date().toISOString()}</p>
         </div>
       `;
 
-      if (this.config.provider === "resend") {
+      if (this.config?.provider === "resend") {
         const res = await this.sendWithResend(recipientEmail, subject, html);
         return res;
       } else {
@@ -311,6 +315,10 @@ export class EmailService {
     inviteLink: string
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      if (!this.config) {
+        return { success: false, error: "Email service not properly configured" };
+      }
+
       const { isValidEmail } = await import("@/lib/utils/validation");
       if (!isValidEmail(to)) {
         logger.error("Invalid recipient email for team invitation", { to });
@@ -340,7 +348,7 @@ export class EmailService {
 
       logger.info("Sending team invitation email", { to, inviterName, orgName });
 
-      if (this.config.provider === "resend") {
+      if (this.config?.provider === "resend") {
         return await this.sendWithResend(to, subject, html);
       } else {
         return await this.sendWithSMTP(to, subject, html);
@@ -386,7 +394,7 @@ export class EmailService {
 
       logger.info("Sending magic link email", { to });
 
-      if (this.config.provider === "resend") {
+      if (this.config?.provider === "resend") {
         return await this.sendWithResend(to, subject, html);
       } else {
         return await this.sendWithSMTP(to, subject, html);
@@ -450,7 +458,7 @@ export class EmailService {
 
       logger.info("Sending demo request notification email", { to, userEmail: data.email });
 
-      if (this.config.provider === "resend") {
+      if (this.config?.provider === "resend") {
         return await this.sendWithResend(to, subject, html);
       } else {
         return await this.sendWithSMTP(to, subject, html);

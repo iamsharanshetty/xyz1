@@ -3,8 +3,9 @@ const { PDFParse } = require('pdf-parse');
 const fs = require('fs');
 
 async function test() {
+    const pdfPath = process.argv[2] || process.env.PDF_PATH || './sample.pdf';
     try {
-        const buffer = fs.readFileSync('C:\\Users\\User\\Documents\\Alenta_dumpers\\alen\\Alenta Website Content .pdf');
+        const buffer = fs.readFileSync(pdfPath);
         const parser = new PDFParse({ verbosity: 0 });
         console.log('Parser instance created');
 
