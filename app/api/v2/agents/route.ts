@@ -89,6 +89,42 @@ export async function POST(request: NextRequest) {
       throw new ValidationError("role is required");
     }
 
+    // ✅ VALIDATION: Role, Persona, Tone, Instructions, Email, and Website
+    const {
+      isValidAgentRole,
+      isValidPersona,
+      isValidTone,
+      isValidInstructions,
+      isValidEmail,
+      validateAndSanitizeUrl
+    } = await import("@/lib/utils/validation");
+
+    if (!isValidAgentRole(body.role)) {
+      throw new ValidationError("Invalid agent role");
+    }
+
+    if (body.persona && !isValidPersona(body.persona)) {
+      throw new ValidationError("Persona is too short (min 10 characters)");
+    }
+
+    if (body.tone && !isValidTone(body.tone)) {
+      throw new ValidationError("Tone setting must be between 2-100 characters");
+    }
+
+    if (body.customInstructions && !isValidInstructions(body.customInstructions)) {
+      throw new ValidationError("Custom instructions are too short (min 20 characters)");
+    }
+
+    if (body.notificationEmail && !isValidEmail(body.notificationEmail)) {
+      throw new ValidationError("Invalid notification email format");
+    }
+
+    try {
+      validateAndSanitizeUrl(body.websiteUrl);
+    } catch (urlErr: any) {
+      throw new ValidationError(urlErr.message || "Invalid website URL");
+    }
+
     // ✅ FIXED: Create agent in database
     const supabase = await createClient();
 

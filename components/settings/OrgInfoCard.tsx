@@ -57,7 +57,6 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         // Update Logo properly on the organization record
         if (logoUrl !== initialLogo) {
             const { updateOrganizationLogo } = await import("@/lib/actions/organization");
-            // @ts-ignore
             const res = await updateOrganizationLogo(organization.id, logoUrl!);
             if (!res.success) {
                 showError("Failed to update organization logo: " + (res.error || "Unknown error"));

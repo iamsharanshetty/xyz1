@@ -8,24 +8,36 @@ export async function middleware(request: NextRequest) {
         },
     });
 
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+        throw new Error("Missing Supabase environment variables in middleware");
+    }
+
     const supabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        supabaseUrl,
+        supabaseAnonKey,
         {
             cookies: {
                 getAll() {
                     return request.cookies.getAll();
                 },
                 setAll(cookiesToSet: { name: string; value: string; options: any }[]) {
-                    cookiesToSet.forEach(({ name, value, options }) =>
-                        request.cookies.set(name, value)
-                    );
-                    response = NextResponse.next({
-                        request,
-                    });
-                    cookiesToSet.forEach(({ name, value, options }) =>
-                        response.cookies.set(name, value, options)
-                    );
+                    try {
+                        cookiesToSet.forEach(({ name, value, options }) =>
+                            request.cookies.set(name, value)
+                        );
+                        response = NextResponse.next({
+                            request,
+                        });
+                        cookiesToSet.forEach(({ name, value, options }) =>
+                            response.cookies.set(name, value, options)
+                        );
+                    } catch (error) {
+                        // Safe fallback for cookie errors
+                        console.error("[Middleware] Cookie set error:", error);
+                    }
                 },
             },
         }
@@ -38,22 +50,17 @@ export async function middleware(request: NextRequest) {
         error,
     } = await supabase.auth.getUser()
 
-    console.log(`[Middleware] Path: ${request.nextUrl.pathname}`)
-    console.log(`[Middleware] User: ${user ? user.id : 'None'}`)
-    if (error) console.log(`[Middleware] Auth Error: ${error.message}`)
-
     // Protect /dashboard routes and other protected areas
     const protectedPaths = ["/dashboard", "/onboarding", "/agent-setup"];
     const isProtected = protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path));
 
     if (isProtected) {
         if (!user) {
-            console.log(`[Middleware] Redirecting unauthenticated user from ${request.nextUrl.pathname} to /login`)
             const loginUrl = new URL("/login", request.url);
             loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
             return NextResponse.redirect(loginUrl);
         } else {
-            console.log(`[Middleware] Allowing authenticated user to access ${request.nextUrl.pathname}`)
+            // User is authenticated and allowed to proceed
         }
     }
 

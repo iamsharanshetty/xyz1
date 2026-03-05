@@ -2,7 +2,7 @@ import axios from "axios";
 import { config } from "../config";
 import { ContentParser, ParsedContent } from "./contentParser";
 import puppeteer from "puppeteer";
-import { ScrapingProgress, ProgressCallback } from "./browserScraper";
+import { ProgressCallback } from "./browserScraper";
 import { getRandomUserAgent, STANDARD_HEADERS } from "@/lib/utils/userAgents";
 import { logger } from "@/lib/utils/logger";
 
@@ -74,7 +74,7 @@ export class WebScraper {
     try {
       const urlObj = new URL(url);
       return `${urlObj.protocol}//${urlObj.host}`;
-    } catch (error) {
+    } catch {
       throw new Error(`Invalid URL provided: ${url}`);
     }
   }
@@ -280,7 +280,7 @@ export class WebScraper {
     }
 
     const inQueue = new Set<string>(seeded ? seedUrls : [startUrl]);
-    let skippedLowQuality = 0;
+    let _skippedLowQuality = 0;
 
     const CONCURRENCY = 10; // Optimized for high throughput
     const activeTasks = new Set<Promise<void>>();
@@ -313,7 +313,7 @@ export class WebScraper {
               }
             }
           } else {
-            skippedLowQuality++;
+            _skippedLowQuality++;
           }
         }
       } catch (e) {

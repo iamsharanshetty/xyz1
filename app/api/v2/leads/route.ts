@@ -80,6 +80,22 @@ async function leadsPostHandler(request: NextRequest) {
       throw new ValidationError("At least email or phone is required");
     }
 
+    // ✅ VALIDATION: Email format
+    if (body.email && (typeof body.email !== 'string' || !body.email.includes('@'))) {
+      throw new ValidationError("Invalid email format");
+    }
+
+    // ✅ VALIDATION: Phone format (basic)
+    const { isValidPhone, isValidCompanyName } = await import("@/lib/utils/validation");
+    if (body.phone && !isValidPhone(body.phone)) {
+      throw new ValidationError("Invalid phone number format");
+    }
+
+    // ✅ VALIDATION: Company format
+    if (body.company && !isValidCompanyName(body.company)) {
+      throw new ValidationError("Invalid company name length (must be 2-100 characters)");
+    }
+
     const supabase = await createClient();
 
     // AUTHENTICATION CHECK: Get authenticated user
@@ -198,9 +214,15 @@ async function leadsPatchHandler(request: NextRequest) {
       .from("leads")
       .update({
         ...(body.name !== undefined && { name: body.name }),
-        ...(body.email !== undefined && { email: body.email }),
-        ...(body.phone !== undefined && { phone: body.phone }),
-        ...(body.company !== undefined && { company: body.company }),
+        ...(body.email !== undefined && {
+          email: (typeof body.email === 'string' && body.email.includes('@')) ? body.email : (function () { throw new ValidationError("Invalid email format") })()
+        }),
+        ...(body.phone !== undefined && {
+          phone: (typeof body.phone === 'string' && body.phone.trim().length >= 5) ? body.phone : (function () { throw new ValidationError("Invalid phone format") })()
+        }),
+        ...(body.company !== undefined && {
+          company: (typeof body.company === 'string' && body.company.length >= 2) ? body.company : (function () { throw new ValidationError("Invalid company name") })()
+        }),
         ...(body.interest !== undefined && { interest: body.interest }),
         ...(body.status !== undefined && { status: body.status }),
         ...(body.metadata !== undefined && { metadata: body.metadata }),

@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       urlVariations.map(async (variant) => {
         const { data, error, count } = await supabase
           .from("website_embeddings")
-          .select("id, website_url, page_url, content_section", {
+          .select("id, website_url, page_url, content", {
             count: "exact",
           })
           .eq("website_url", variant)
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
           samples: data?.slice(0, 2).map((d) => ({
             id: d.id,
             page: d.page_url,
-            preview: d.content_section.substring(0, 150) + "...",
+            preview: d.content.substring(0, 150) + "...",
           })),
         };
       })
@@ -120,13 +120,13 @@ export async function GET(request: NextRequest) {
         );
         recommendations.push(
           "Current scores: " +
-            searchTest.topScores.map((s: number) => s.toFixed(3)).join(", ")
+          searchTest.topScores.map((s: number) => s.toFixed(3)).join(", ")
         );
       } else {
         recommendations.push("✅ Similarity scores look good!");
         recommendations.push(
           "Scores: " +
-            searchTest.topScores.map((s: number) => s.toFixed(3)).join(", ")
+          searchTest.topScores.map((s: number) => s.toFixed(3)).join(", ")
         );
       }
     }
@@ -152,17 +152,17 @@ export async function GET(request: NextRequest) {
       nextSteps:
         totalFound === 0
           ? [
-              "1. Run website ingestion",
-              "2. Check Supabase logs for errors",
-              "3. Verify SQL migrations were applied",
-            ]
+            "1. Run website ingestion",
+            "2. Check Supabase logs for errors",
+            "3. Verify SQL migrations were applied",
+          ]
           : [
-              "1. Embeddings exist ✓",
-              "2. Try lowering similarity threshold",
-              "3. Test with: /api/debug/embeddings?url=" +
-                url +
-                "&query=test%20query",
-            ],
+            "1. Embeddings exist ✓",
+            "2. Try lowering similarity threshold",
+            "3. Test with: /api/debug/embeddings?url=" +
+            url +
+            "&query=test%20query",
+          ],
     });
   } catch (error) {
     console.error("Debug endpoint error:", error);

@@ -33,13 +33,18 @@ export class DeduplicationService {
     url: string,
     title: string,
     content: string
-  ): PageFingerprint {
-    return {
-      url,
-      contentHash: this.createHash(content),
-      titleHash: this.createHash(title),
-      length: content.length,
-    };
+  ): PageFingerprint | null {
+    try {
+      return {
+        url,
+        contentHash: this.createHash(content),
+        titleHash: this.createHash(title),
+        length: content.length,
+      };
+    } catch (error) {
+      logger.error("Failed to create fingerprint", { url, error });
+      return null;
+    }
   }
 
   /**
@@ -77,6 +82,7 @@ export class DeduplicationService {
     threshold: number = 0.90
   ): boolean {
     const fingerprint = this.createFingerprint(url, title, content);
+    if (!fingerprint) return false;
 
     // Check against existing fingerprints
     for (const [

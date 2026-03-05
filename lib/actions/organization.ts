@@ -1,10 +1,10 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { Organization, OrganizationMember, Invitation, OrgRole } from "@/types/organization";
+import { logger } from "@/lib/utils/logger";
 
 /**
  * Ensure the current user has at least one organization.
@@ -24,7 +24,7 @@ export async function ensurePersonalOrganization() {
         .rpc('ensure_personal_organization', { org_name: orgName });
 
     if (rpcError) {
-        console.error("Failed to ensure personal org via RPC:", rpcError);
+        logger.error("Failed to ensure personal org via RPC:", { error: rpcError });
         return null;
     }
 
@@ -55,7 +55,7 @@ export async function getUserOrganizations(user?: any) {
 
     if (!user) return [];
 
-    console.log(`[getUserOrganizations] Fetching for user: ${user.id}`);
+    logger.debug(`[getUserOrganizations] Fetching for user: ${user.id}`);
 
     // 1. Get memberships
     const { data: memberships, error: memError } = await supabase
@@ -64,7 +64,7 @@ export async function getUserOrganizations(user?: any) {
         .eq("user_id", user.id);
 
     if (memError) {
-        console.error("[getUserOrganizations] Membership fetch error:", {
+        logger.error("[getUserOrganizations] Membership fetch error:", {
             message: memError.message,
             details: memError.details,
             hint: memError.hint,
@@ -74,16 +74,16 @@ export async function getUserOrganizations(user?: any) {
     }
 
     if (!memberships || memberships.length === 0) {
-        console.log("[getUserOrganizations] No memberships found.");
+        logger.debug("[getUserOrganizations] No memberships found.");
         return [];
     }
 
     const orgIds = memberships.map(m => m.organization_id);
-    console.log(`[getUserOrganizations] Found ${orgIds.length} org IDs:`, orgIds);
+    logger.debug(`[getUserOrganizations] Found ${orgIds.length} org IDs:`, { orgIds });
 
     // Safety check: if no org IDs, return empty array
     if (orgIds.length === 0) {
-        console.log("[getUserOrganizations] No organization IDs to fetch.");
+        logger.debug("[getUserOrganizations] No organization IDs to fetch.");
         return [];
     }
 
@@ -91,7 +91,7 @@ export async function getUserOrganizations(user?: any) {
     // Supabase/PostgREST has limits on IN clause size
     const MAX_ORGS = 100;
     if (orgIds.length > MAX_ORGS) {
-        console.warn(`[getUserOrganizations] User has ${orgIds.length} orgs, limiting to ${MAX_ORGS}`);
+        logger.warn(`[getUserOrganizations] User has ${orgIds.length} orgs, limiting to ${MAX_ORGS}`);
     }
     const limitedOrgIds = orgIds.slice(0, MAX_ORGS);
 
@@ -102,8 +102,7 @@ export async function getUserOrganizations(user?: any) {
         .in("id", limitedOrgIds);
 
     if (orgError) {
-        console.error("[getUserOrganizations] Organization fetch error (Full Event):", orgError);
-        console.error("[getUserOrganizations] Organization fetch error (Stringified):", JSON.stringify(orgError));
+        logger.error("[getUserOrganizations] Organization fetch error:", { error: orgError });
         return [];
     }
 
@@ -125,7 +124,7 @@ export async function getUserOrganizations(user?: any) {
         })
     );
 
-    console.log(`[getUserOrganizations] Successfully fetched ${organizations?.length || 0} organizations.`);
+    logger.debug(`[getUserOrganizations] Successfully fetched ${organizations?.length || 0} organizations.`);
 
     // Map back with roles and calculated agent counts
     const results = (organizations || []).map((org: any) => {
@@ -139,7 +138,7 @@ export async function getUserOrganizations(user?: any) {
         };
     }) as (Organization & { role: OrgRole; agent_count: number })[];
 
-    console.log(`[getUserOrganizations] Returning ${results.length} mapped organizations.`);
+    logger.debug(`[getUserOrganizations] Returning ${results.length} mapped organizations.`);
     return results;
 }
 
@@ -157,7 +156,7 @@ export async function createOrganization(name: string) {
         .rpc('create_new_organization', { org_name: name });
 
     if (rpcError) {
-        console.error("RPC creation failed:", rpcError);
+        logger.error("RPC creation failed:", { error: rpcError });
         // Fallback or handle error
         return { success: false, error: rpcError.message };
     }
@@ -178,15 +177,15 @@ export async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return false;
 
-    console.log(`[checkUserRole] Fetching role for user ${user.id} in org ${orgId}`);
+    logger.debug(`[checkUserRole] Fetching role for user ${user.id} in org ${orgId}`);
     const { data } = await supabase
-        .from("organization_members" as any)
+        .from("organization_members")
         .select("role")
         .eq("organization_id", orgId)
         .eq("user_id", user.id)
         .single();
 
-    console.log(`[checkUserRole] Role data:`, data);
+    logger.debug(`[checkUserRole] Role data:`, { data });
 
     return data && allowedRoles.includes((data as any).role);
 }
@@ -225,7 +224,8 @@ export async function getOrganizationDetails(user?: any) {
 
     // 3. Fallback to default users first org
     if (!orgId) {
-        orgId = await ensurePersonalOrganization();
+        const ensuredOrgId = await ensurePersonalOrganization();
+        orgId = ensuredOrgId ?? undefined;
         // Cannot set cookie here ( Server Component read-only phase). 
         // We will just use the value for this request.
     }
@@ -233,14 +233,19 @@ export async function getOrganizationDetails(user?: any) {
     if (!orgId) return { error: "Could not find or create organization" };
 
     // Fetch Org
-    const { data: org } = await supabase
+    const { data: org, error: orgFetchError } = await supabase
         .from("organizations" as any)
         .select("*")
         .eq("id", orgId)
         .single();
 
+    if (orgFetchError || !org) {
+        logger.error("Failed to fetch organization details", { orgId, error: orgFetchError });
+        return { error: "Organization not found" };
+    }
+
     // Fetch Members with Profiles
-    const { data: members } = await supabase
+    const { data: members, error: memError } = await supabase
         .from("organization_members" as any)
         .select(`
       *,
@@ -252,16 +257,24 @@ export async function getOrganizationDetails(user?: any) {
     `)
         .eq("organization_id", orgId);
 
+    if (memError) {
+        logger.error("Failed to fetch organization members", { orgId, error: memError });
+    }
+
     // Find current user role
     const currentUserMember = (members || []).find((m: any) => m.user_id === user.id);
     const userRole = currentUserMember ? (currentUserMember as any).role : null;
 
     // Fetch Pending Invitations
-    const { data: invitations } = await supabase
+    const { data: invitations, error: invError } = await supabase
         .from("invitations" as any)
         .select("*")
         .eq("organization_id", orgId)
         .eq("status", "pending");
+
+    if (invError) {
+        logger.error("Failed to fetch organization invitations", { orgId, error: invError });
+    }
 
     return {
         organization: org as unknown as Organization,
@@ -290,15 +303,16 @@ export async function inviteMember(email: string, role: OrgRole, orgId?: string)
 
     if (!targetOrgId) {
         // Final fallback to personal org
-        targetOrgId = await ensurePersonalOrganization();
+        const ensuredOrgId = await ensurePersonalOrganization();
+        targetOrgId = ensuredOrgId ?? undefined;
     }
 
     if (!targetOrgId) return { success: false, error: "No organization found" };
 
     // Permission Check
-    console.log(`[inviteMember] Checking permissions for user ${user.id} in org ${targetOrgId}`);
+    logger.debug(`[inviteMember] Checking permissions for user ${user.id} in org ${targetOrgId}`);
     const isAllowed = await checkUserRole(targetOrgId, ['owner', 'admin']);
-    console.log(`[inviteMember] isAllowed: ${isAllowed}`);
+    logger.debug(`[inviteMember] isAllowed: ${isAllowed}`);
 
     if (!isAllowed) {
         return { success: false, error: "Permission denied. Only Owners and Admins can invite members." };
@@ -317,7 +331,7 @@ export async function inviteMember(email: string, role: OrgRole, orgId?: string)
     });
 
     if (error) {
-        console.error("Invite error:", error);
+        logger.error("Invite error:", { error });
         return { success: false, error: error.message };
     }
 
@@ -348,7 +362,7 @@ export async function inviteMember(email: string, role: OrgRole, orgId?: string)
             emailWarning = emailResult.error || "Mail service error";
         }
     } catch (emailError: any) {
-        console.error("Failed to send invite email:", emailError);
+        logger.error("Failed to send invite email:", { error: emailError });
         emailWarning = emailError.message || "Unknown error";
     }
 
@@ -532,7 +546,7 @@ export async function updateOrganizationName(orgId: string, newName: string) {
         .eq("id", orgId);
 
     if (error) {
-        console.error("Update org error:", error);
+        logger.error("Update org error:", { error });
         return { success: false, error: error.message };
     }
 
@@ -563,7 +577,7 @@ export async function updateOrganizationLogo(orgId: string, logoUrl: string) {
         .eq("id", orgId);
 
     if (error) {
-        console.error("Update org logo error:", error);
+        logger.error("Update org logo error:", { error });
         return { success: false, error: error.message };
     }
 
@@ -603,7 +617,7 @@ export async function deleteOrganization(orgId: string) {
         .eq("id", orgId);
 
     if (error) {
-        console.error("Delete org error:", error);
+        logger.error("Delete org error:", { error });
         return { success: false, error: error.message };
     }
 

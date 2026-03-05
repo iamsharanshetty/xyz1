@@ -138,12 +138,12 @@ export default async function BlogPost({ params }: PageProps) {
                                 <div className="w-px h-4 bg-border" />
                                 <div className="flex items-center gap-2">
                                     <Calendar className="w-4 h-4" />
-                                    <time dateTime={post.publishedAt} suppressHydrationWarning>
-                                        {new Date(post.publishedAt).toLocaleDateString(undefined, {
+                                    <time dateTime={post.publishedAt || undefined} suppressHydrationWarning>
+                                        {post.publishedAt ? new Date(post.publishedAt).toLocaleDateString(undefined, {
                                             year: 'numeric',
                                             month: 'long',
                                             day: 'numeric'
-                                        })}
+                                        }) : 'Recently Published'}
                                     </time>
                                 </div>
                                 {/* <div className="w-px h-4 bg-border hidden sm:block" />
@@ -155,7 +155,7 @@ export default async function BlogPost({ params }: PageProps) {
                         </header>
 
                         {/* Featured Image - Wide & Cinematic */}
-                        {post.image && typeof post.image !== 'string' && post.image.url && (
+                        {post.image && typeof post.image === 'object' && post.image.url && (
                             <div className="mb-16 md:mb-24 w-full">
                                 <div className="relative aspect-[21/9] md:aspect-[2.4/1] w-full rounded-2xl md:rounded-3xl overflow-hidden border border-white/10 shadow-2xl group">
                                     <Image
@@ -205,7 +205,7 @@ function RichText({ content }: { content: any }) {
 
     return content.root.children.map((node: any, i: number) => {
         if (node.type === 'heading') {
-            const Component = node.tag as keyof JSX.IntrinsicElements
+            const Component = node.tag as any;
             const sizeClass =
                 node.tag === 'h1' ? 'text-4xl md:text-5xl mt-12 mb-6' :
                     node.tag === 'h2' ? 'text-3xl md:text-4xl mt-10 mb-5' :

@@ -520,17 +520,33 @@ export const validateAgentSettings = (
     errors.push(`Summary cannot exceed ${c.summary.maxLength} characters`);
   }
 
-  if (settings.tone && settings.tone.length > c.tone.maxLength) {
-    errors.push(`Tone cannot exceed ${c.tone.maxLength} characters`);
+  if (settings.tone !== undefined) {
+    if (settings.tone.length < 2) {
+      errors.push("Tone must be at least 2 characters");
+    }
+    if (settings.tone.length > c.tone.maxLength) {
+      errors.push(`Tone cannot exceed ${c.tone.maxLength} characters`);
+    }
   }
 
-  if (
-    settings.customInstructions &&
-    settings.customInstructions.length > c.customInstructions.maxLength
-  ) {
-    errors.push(
-      `Custom instructions cannot exceed ${c.customInstructions.maxLength} characters`
-    );
+  if (settings.customInstructions !== undefined) {
+    if (settings.customInstructions.length > 0 && settings.customInstructions.length < 20) {
+      errors.push("Custom instructions are too short (min 20 characters)");
+    }
+    if (settings.customInstructions.length > c.customInstructions.maxLength) {
+      errors.push(
+        `Custom instructions cannot exceed ${c.customInstructions.maxLength} characters`
+      );
+    }
+  }
+
+  // ===== CRM VALIDATION =====
+  if (settings.crmEnabled) {
+    if (!settings.crmType) {
+      errors.push("CRM type is required when CRM integration is enabled");
+    } else if (!["hubspot", "salesforce"].includes(settings.crmType)) {
+      errors.push("Invalid CRM type selected");
+    }
   }
 
   // ===== NUMERIC RANGE VALIDATION =====

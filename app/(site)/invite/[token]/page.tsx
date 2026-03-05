@@ -6,13 +6,13 @@ import { CheckCircle2, ArrowRight, AlertCircle } from "lucide-react";
 import Link from "next/link";
 
 interface InvitePageProps {
-    params: {
+    params: Promise<{
         token: string;
-    };
+    }>;
 }
 
 export default async function InvitePage({ params }: InvitePageProps) {
-    const { token } = params;
+    const { token } = await params;
 
     // Fetch invitation details
     const invitation = await getInvitation(token);

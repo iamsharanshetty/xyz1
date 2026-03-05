@@ -8,6 +8,9 @@ import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
 import { AIAgentService } from "@/lib/services/aiAgent";
 import {
+  validateAndSanitizeUrl,
+} from "@/lib/utils/validation";
+import {
   withRateLimit,
   webhookRateLimiter,
 } from "@/lib/middleware/rateLimiter";
@@ -65,11 +68,12 @@ async function webhookPostHandler(request: NextRequest) {
       throw new ValidationError("webhookUrl is required");
     }
 
-    // Validate webhook URL
+    // Validate webhook URL (prevent SSRF)
+    let validatedUrl: string;
     try {
-      new URL(body.webhookUrl);
-    } catch {
-      throw new ValidationError("Invalid webhook URL");
+      validatedUrl = validateAndSanitizeUrl(body.webhookUrl);
+    } catch (urlError) {
+      throw new ValidationError(urlError instanceof Error ? urlError.message : "Invalid or dangerous webhook URL");
     }
 
     const supabase = await createClient();
@@ -85,15 +89,31 @@ async function webhookPostHandler(request: NextRequest) {
       throw new ValidationError("Lead not found");
     }
 
+    // ✅ FIXED: Validate lead data before sending to webhook
+    const { isValidPhone, isValidCompanyName } = await import("@/lib/utils/validation");
+    if (!lead || (!lead.email && !lead.phone)) {
+      throw new ValidationError("Lead must have at least an email or phone number to be sent to webhook");
+    }
+
+    // ✅ VALIDATION: Phone format
+    if (lead.phone && !isValidPhone(lead.phone)) {
+      throw new ValidationError("Saved lead has invalid phone format, fix before sending");
+    }
+
+    // ✅ VALIDATION: Company format
+    if (lead.company && !isValidCompanyName(lead.company)) {
+      throw new ValidationError("Saved lead has invalid company name, fix before sending");
+    }
+
     // Send to webhook
     const aiService = new AIAgentService();
-    const success = await aiService.sendLeadToWebhook(body.webhookUrl, {
+    const success = await aiService.sendLeadToWebhook(validatedUrl, {
       name: lead.name || undefined,
       email: lead.email || undefined,
       phone: lead.phone || undefined,
       company: lead.company || undefined,
       interest: lead.interest || undefined,
-      capturedAt: lead.captured_at,
+      capturedAt: lead.captured_at || new Date().toISOString(),
       conversationId: lead.conversation_id || "",
     });
 
@@ -112,7 +132,7 @@ async function webhookPostHandler(request: NextRequest) {
 
     logger.info("Lead sent to webhook", {
       leadId: body.leadId,
-      webhookUrl: body.webhookUrl,
+      webhookUrl: validatedUrl,
     });
 
     return NextResponse.json({
@@ -138,7 +158,7 @@ async function validateWebhookResponse(
   options?: WebhookValidationOptions
 ): Promise<{
   valid: boolean;
-  parsed?: any;
+  parsed?: unknown;
   error?: string;
   missingFields?: string[];
 }> {
@@ -149,7 +169,7 @@ async function validateWebhookResponse(
 
   try {
     const contentType = response.headers.get("content-type") || "";
-    let parsed: any;
+    let parsed: unknown;
 
     // Parse based on content type
     if (contentType.includes("application/json")) {
@@ -181,15 +201,15 @@ async function validateWebhookResponse(
           let found = true;
 
           for (const part of fieldParts) {
-            if (current && typeof current === "object" && part in current) {
-              current = current[part];
+            if (current && typeof current === "object" && part in (current as Record<string, any>)) {
+              current = (current as Record<string, any>)[part];
             } else {
               found = false;
               break;
             }
           }
 
-          if (!found) {
+          if (!found || current === undefined || current === null) {
             missingFields.push(field);
           }
         }
@@ -197,7 +217,7 @@ async function validateWebhookResponse(
         if (missingFields.length > 0) {
           return {
             valid: false,
-            parsed,
+            parsed: parsed as any,
             error: `Missing required fields: ${missingFields.join(", ")}`,
             missingFields,
           };
@@ -263,11 +283,12 @@ async function webhookTestHandler(request: NextRequest) {
       throw new ValidationError("webhookUrl is required");
     }
 
-    // Validate webhook URL
+    // Validate webhook URL (prevent SSRF)
+    let validatedUrl: string;
     try {
-      new URL(body.webhookUrl);
-    } catch {
-      throw new ValidationError("Invalid webhook URL");
+      validatedUrl = validateAndSanitizeUrl(body.webhookUrl);
+    } catch (urlError) {
+      throw new ValidationError(urlError instanceof Error ? urlError.message : "Invalid or dangerous webhook URL");
     }
 
     // ✅ NEW: Parse validation options
@@ -323,7 +344,7 @@ async function webhookTestHandler(request: NextRequest) {
     const startTime = Date.now();
     let response: Response;
     try {
-      response = await fetch(body.webhookUrl, {
+      response = await fetch(validatedUrl, {
         method: "POST",
         headers,
         body: payloadString,
@@ -332,14 +353,14 @@ async function webhookTestHandler(request: NextRequest) {
     } catch (fetchError: any) {
       // Handle network errors
       logger.error("Webhook test request failed", {
-        webhookUrl: body.webhookUrl,
+        webhookUrl: validatedUrl,
         error: fetchError.message,
       });
 
       return NextResponse.json({
         success: false,
         error: {
-          webhookUrl: body.webhookUrl,
+          webhookUrl: validatedUrl,
           testSuccessful: false,
           statusCode: 0,
           responseTime: Date.now() - startTime,
@@ -368,7 +389,7 @@ async function webhookTestHandler(request: NextRequest) {
 
     // ✅ NEW: Build test result with detailed validation
     const testResult: WebhookTestResult = {
-      webhookUrl: body.webhookUrl,
+      webhookUrl: validatedUrl,
       testSuccessful: response.ok && responseValidation.valid,
       statusCode: response.status,
       responseTime,
@@ -443,7 +464,7 @@ async function webhookTestHandler(request: NextRequest) {
     }
 
     logger.info("Webhook test completed", {
-      webhookUrl: body.webhookUrl,
+      webhookUrl: validatedUrl,
       success: testResult.testSuccessful,
       statusCode: response.status,
       responseTime,

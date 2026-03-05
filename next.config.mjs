@@ -3,12 +3,12 @@ import { withPayload } from '@payloadcms/next/withPayload'
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   eslint: {
-    // This will still show warnings but won't fail the build
-    ignoreDuringBuilds: true,
+    // Fail the build if there are eslint errors
+    ignoreDuringBuilds: false,
   },
   typescript: {
-    // Ignore TypeScript errors during build (temporary)
-    ignoreBuildErrors: true,
+    // Fail the build if there are typescript errors
+    ignoreBuildErrors: false,
   },
   // Optimize for production
   reactStrictMode: true,

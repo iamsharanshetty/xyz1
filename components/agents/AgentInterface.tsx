@@ -253,7 +253,7 @@ export function AgentInterface({ agent }: { agent: any }) {
 
         try {
             const result = await syncAgentBrandingAction(agent.id);
-            let b = result.success ? result.branding : null;
+            const b = result.success ? result.branding : null;
 
             const { formatAgentName } = await import("@/lib/utils");
 

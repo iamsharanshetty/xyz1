@@ -79,7 +79,7 @@ export async function updateOrganizationSettings(updates: {
     // Get Active Org
     const { cookies } = await import("next/headers");
     const cookieStore = await cookies();
-    let orgId = cookieStore.get("active_org_id")?.value;
+    const orgId = cookieStore.get("active_org_id")?.value;
 
     if (!orgId) {
         // Fallback or Error? 

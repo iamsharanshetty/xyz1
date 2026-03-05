@@ -52,11 +52,19 @@ class RateLimiter {
       if (oldestRequest) {
         const waitTime = oldestRequest.timestamp + this.windowMs - Date.now();
         if (waitTime > 0) {
-          await new Promise((resolve) => setTimeout(resolve, waitTime + 100)); // Add 100ms buffer
+          let timeoutId: NodeJS.Timeout;
+          await new Promise((resolve) => {
+            timeoutId = setTimeout(resolve, waitTime + 100);
+          });
+          clearTimeout(timeoutId!);
         }
       } else {
-        // Shouldn't happen, but just in case
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        // Fallback sleep
+        let timeoutId: NodeJS.Timeout;
+        await new Promise((resolve) => {
+          timeoutId = setTimeout(resolve, 500);
+        });
+        clearTimeout(timeoutId!);
       }
       this.cleanup();
     }

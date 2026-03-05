@@ -81,23 +81,37 @@ async function analyticsGetHandler(request: NextRequest) {
     let conversationsByDay: any[] = [];
     if (agentId === "all") {
       // Fetch raw for aggregation if multiple agents (or we could RPC for all, but let's do a simple count for now)
-      const { data: rawConvs } = await supabase
+      const { data: rawConvs, error: queryError } = await supabase
         .from("conversations")
         .select("created_at")
         .in("agent_id", agentIds)
         .gte("created_at", startDate.toISOString());
 
+      if (queryError) {
+        logger.error("Error fetching raw conversations for aggregation", { error: queryError });
+      }
+
       const counts: Record<string, number> = {};
-      rawConvs?.forEach(c => {
-        const date = c.created_at.split('T')[0];
-        counts[date] = (counts[date] || 0) + 1;
-      });
+      if (rawConvs) {
+        rawConvs.forEach(c => {
+          const timestamp = c.created_at || new Date().toISOString();
+          // Ensure it's in ISO format or similar before splitting
+          const date = timestamp && typeof timestamp === 'string' && timestamp.includes('T')
+            ? timestamp.split('T')[0]
+            : new Date().toISOString().split('T')[0];
+          counts[date] = (counts[date] || 0) + 1;
+        });
+      }
       conversationsByDay = Object.entries(counts).map(([date, count]) => ({ date, count }));
     } else {
-      const { data: rpcData } = (await supabase.rpc(
+      const { data: rpcData, error: rpcError } = (await supabase.rpc(
         "get_conversations_by_day",
         { p_agent_id: agentId, p_start_date: startDate.toISOString() } as any
       )) as any;
+
+      if (rpcError) {
+        logger.error("Error calling get_conversations_by_day RPC", { error: rpcError, agentId });
+      }
       conversationsByDay = rpcData || [];
     }
 

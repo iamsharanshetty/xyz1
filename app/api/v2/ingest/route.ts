@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { tasks } from "@trigger.dev/sdk/v3";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { ingestWebsiteTask, ingestWebsiteHandler } from "@/jobs/ingest-website";
 import {
   validateAndSanitizeUrl,
@@ -19,9 +20,12 @@ export async function POST(request: NextRequest) {
     logger.info("Received v2 ingest request", { url: body.url });
 
     // Validate inputs
+    if (!body || typeof body !== 'object') {
+      throw new ValidationError("Invalid request body. Expected JSON object.");
+    }
     const url = validateAndSanitizeUrl(body.url);
     const maxPages = validateMaxPages(body.maxPages);
-    const useBrowser = validateBoolean(body.useBrowser, false);
+    const useBrowser = validateBoolean(body.useBrowser, false); // Default to fast HTTP scraper; fallback to browser is built into the job
     const forceRefresh = validateBoolean(body.forceRefresh, false);
 
     logger.debug("Validation passed", {
@@ -37,12 +41,18 @@ export async function POST(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    // Check for critical environment variables
-    if (!process.env.TRIGGER_SECRET_KEY) {
-      throw new ValidationError("Missing TRIGGER_SECRET_KEY in environment variables");
+    // Check for critical environment variables with basic format validation
+    const triggerSecretKey = process.env.TRIGGER_SECRET_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+    if (!triggerSecretKey || typeof triggerSecretKey !== 'string' || !triggerSecretKey.startsWith('tr_')) {
+      logger.error("Invalid or missing TRIGGER_SECRET_KEY");
+      throw new ValidationError("Server configuration error: Ingest service unavailable");
     }
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-      throw new ValidationError("Missing NEXT_PUBLIC_SUPABASE_URL in environment variables");
+
+    if (!supabaseUrl || typeof supabaseUrl !== 'string' || !supabaseUrl.startsWith('https://')) {
+      logger.error("Invalid or missing NEXT_PUBLIC_SUPABASE_URL");
+      throw new ValidationError("Server configuration error: Database service unavailable");
     }
 
     if (!user) {
@@ -76,73 +86,61 @@ export async function POST(request: NextRequest) {
         logger.info("⚠️ DEV MODE: Running ingestion directly (skipping Trigger.dev queue)");
 
         const mockId = `dev_job_${Date.now()}`;
-        const globalStore = (globalThis as any).__DEV_JOBS__ = (globalThis as any).__DEV_JOBS__ || {};
-
-        // Initialize job status
-        globalStore[mockId] = {
-          jobId: mockId,
-          status: "running",
-          progress: 0,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
 
         // Create progress record in database BEFORE starting the job
+        // Use service client for background compatibility
+        const serviceClient = createServiceClient();
+
         try {
-          await supabase
+          const { error: insertError } = await serviceClient
             .from('scraping_progress')
             .insert({
               job_id: mockId,
               website_url: url,
               user_id: user?.id,
-              total_pages: effectiveMaxPages, // Use strict limit
+              total_pages: effectiveMaxPages,
               pages_scraped: 0,
               pages_processed: 0,
               status: 'pending',
             });
-          logger.info("Progress record created", { jobId: mockId });
+
+          if (insertError) throw insertError;
+          logger.info("Progress record created for local dev", { jobId: mockId });
         } catch (progressError) {
-          logger.warn("Failed to create progress record", { error: progressError });
+          logger.error("Failed to create progress record", { error: progressError });
+          throw new Error("Failed to initialize job tracking. Please check your database connection.");
         }
 
-        // Run async
+        // Run in background for DEV local testing
+        // Note: In serverless this may be unreliable, but safe for local dev
         (async () => {
           try {
-            logger.info("Starting direct execution...");
-            const result = await ingestWebsiteHandler({
+            logger.info("Starting direct execution (Background)...");
+            await ingestWebsiteHandler({
               url,
-              maxPages: effectiveMaxPages, // Pass strictly enforced limit
+              maxPages: effectiveMaxPages,
               useBrowser,
               forceRefresh,
               userId: user?.id,
             }, { ctx: { run: { id: mockId } } } as any);
-
             logger.info("Direct execution completed.");
-            globalStore[mockId] = {
-              ...globalStore[mockId],
-              status: "completed",
-              progress: 100,
-              updatedAt: new Date(),
-              finishedAt: new Date(),
-              result: result, // Store for our internal logic
-              jobResult: result, // ✅ CRITICAL: Frontend expects 'jobResult' specifically
-              output: result // Map to 'output' as expected by the status route
-            };
           } catch (e) {
             logger.error("Direct execution failed", { error: e });
-            globalStore[mockId] = {
-              ...globalStore[mockId],
-              status: "failed",
-              progress: 0,
-              updatedAt: new Date(),
-              finishedAt: new Date(),
-              error: {
-                message: e instanceof Error ? e.message : "Unknown error",
-                name: "JobError"
-              }
-            };
+            try {
+              await serviceClient
+                .from('scraping_progress')
+                .update({
+                  status: 'failed',
+                  error_message: e instanceof Error ? e.message : String(e)
+                })
+                .eq('job_id', mockId);
+            } catch (dbErr) {
+              logger.error("Failed to report dev job failure to DB", { error: dbErr });
+            }
           }
-        })();
+        })().catch(err => {
+          logger.error("Fatal error in dev background ingest", { error: err });
+        });
 
         // Return the mock handle
         handle = { id: mockId };

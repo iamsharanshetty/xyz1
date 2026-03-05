@@ -40,9 +40,29 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
   const startTime = Date.now();
   const deduplicationService = new DeduplicationService();
 
-  console.log("Starting website ingestion task", {
+  logger.info("Starting website ingestion task", {
     url: payload.url,
   });
+
+  // ✅ VALIDATION: URL security and format
+  try {
+    const { validateAndSanitizeUrl } = await import("@/lib/utils/validation");
+    validateAndSanitizeUrl(payload.url);
+  } catch (urlErr: any) {
+    logger.error("Invalid ingestion URL", { url: payload.url, error: urlErr.message });
+    return {
+      success: false,
+      websiteUrl: payload.url,
+      pagesScraped: 0,
+      pagesProcessed: 0,
+      embeddingsCreated: 0,
+      skippedDuplicates: 0,
+      scraperUsed: "axios",
+      duration: 0,
+      error: `Invalid URL: ${urlErr.message}`,
+      deduplication: { uniquePages: 0, duplicatesFound: 0, duplicateRate: 0 }
+    };
+  }
 
   const supabase = createServiceClient();
   let progressRecord: any = null;
@@ -85,7 +105,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       if (progressRecord) {
         // Log locally but only update DB occasionally to save calls? 
         // Actually for Trigger.dev duration, DB calls are fine.
-        console.log(`🔄 Updating progress: ${progress.pagesScraped}/${progress.totalPages} (${progress.percentage}%)`);
+        logger.debug(`🔄 Updating progress: ${progress.pagesScraped}/${progress.totalPages} (${progress.percentage}%)`);
 
         const { error: updateError } = await supabase
           .from('scraping_progress')
@@ -97,7 +117,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           .eq('id', progressRecord.id);
 
         if (updateError) {
-          console.error('❌ Failed to update progress:', updateError);
+          logger.error('❌ Failed to update progress:', { updateError });
         }
       }
     };
@@ -233,9 +253,10 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         p.content && p.content.length > 500 && !isBotProtectionPage(p.content)
       );
 
-      if ((!pages || pages.length === 0 || !hasMeaningfulContent) && payload.useBrowser) {
+      // ✅ Always fall back to browser when HTTP scraper returns bot-blocked / empty content
+      if (!pages || pages.length === 0 || !hasMeaningfulContent) {
         await logger.warn(
-          "Insufficient content found with HTTP scraper, switching to browser since useBrowser is set..."
+          "Insufficient content found with HTTP scraper, auto-switching to browser scraper..."
         );
         const browserScraper = new BrowserScraper(
           payload.url,
@@ -245,19 +266,15 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         );
         pages = await browserScraper.scrapeWebsite(sitemapUrls);
         scraperUsed = "puppeteer";
-      } else if (!pages || pages.length === 0 || !hasMeaningfulContent) {
-        await logger.warn(
-          "Insufficient content found with HTTP scraper, but browser fallback disabled to save memory."
-        );
       }
     }
 
     if (!pages || pages.length === 0) {
-      console.error("No content found on the website");
+      logger.error("No content found on the website");
       throw new Error("No content found on the website");
     }
 
-    console.log(`✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`);
+    logger.info(`✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`);
     await logger.info(
       `✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`
     );
@@ -274,6 +291,18 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
     // ✅ Final status update
     if (progressRecord) {
+      const finalResult: IngestWebsiteResult = {
+        success: true,
+        websiteUrl: payload.url,
+        pagesScraped: pages.length,
+        pagesProcessed: processedPages,
+        skippedDuplicates,
+        embeddingsCreated: totalEmbeddings,
+        scraperUsed: scraperUsed || "axios",
+        duration,
+        deduplication: dedupStats,
+      };
+
       await supabase
         .from('scraping_progress')
         .update({
@@ -281,9 +310,11 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           updated_at: new Date().toISOString(),
           completed_at: new Date().toISOString(),
           pages_processed: processedPages, // Ensure final count is accurate
+          output: finalResult as any, // Store JSON result
         })
         .eq('id', progressRecord.id);
     }
+
 
     const result: IngestWebsiteResult = {
       success: true,
@@ -330,7 +361,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
         .update({
           status: 'failed',
           updated_at: new Date().toISOString(),
-          error: errorMessage
+          error_message: errorMessage
         })
         .eq('id', progressRecord.id);
     }

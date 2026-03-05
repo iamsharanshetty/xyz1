@@ -50,6 +50,9 @@ export class LangChainService {
     templateString += `\n\nPersona: {persona}`;
     templateString += `\n\nTone: {tone}`;
 
+    // ✅ ADDED: Custom instructions support
+    templateString += `\n\nAdditional Instructions:\n{customInstructions}`;
+
     // Role-specific instructions
     if (role === "sales") {
       templateString += `\n\nYour goal is to help potential customers understand the product/service and guide them toward making a purchase. Be helpful, persuasive, and professional. When you sense interest, ask for contact information to follow up.
@@ -59,6 +62,7 @@ PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and
       templateString += `\n\nYour goal is to help users solve problems and answer their questions about the product/service. Be patient, clear, and helpful.`;
     } else if (role === "training") {
       templateString += `\n\nYour goal is to educate users about how to use the product/service effectively. Be clear, instructive, and encouraging.`;
+    } else {
       templateString += `\n\nYour goal is to assist users with their questions and provide helpful information.`;
     }
 
@@ -106,6 +110,7 @@ IMPORTANT INSTRUCTIONS:
       "role",
       "persona",
       "tone",
+      "customInstructions",
       "context",
       "conversationHistory",
       "userMessage",
@@ -121,13 +126,14 @@ IMPORTANT INSTRUCTIONS:
    * Format conversation history for prompt
    */
   private formatConversationHistory(
-    history: Array<{ role: string; content: string }>
+    history?: Array<{ role: string; content: string }>
   ): string {
-    if (!history || history.length === 0) {
+    if (!history || !Array.isArray(history) || history.length === 0) {
       return "No previous conversation.";
     }
 
     return history
+      .filter(msg => msg && typeof msg.content === 'string')
       .map((msg) => {
         const role = msg.role === "user" ? "User" : "Assistant";
         return `${role}: ${msg.content}`;
@@ -173,12 +179,13 @@ IMPORTANT INSTRUCTIONS:
     const chain = RunnableSequence.from([
       // Input transformation: map external inputs to template variables
       {
-        role: () => context.role,
-        persona: () => defaults.persona,
-        tone: () => defaults.tone,
-        context: (input: any) => input.context,
-        conversationHistory: (input: any) => input.conversationHistory,
-        userMessage: (input: any) => input.userMessage,
+        role: () => context?.role ?? "assistant",
+        persona: () => defaults?.persona ?? "Professional assistant",
+        tone: () => defaults?.tone ?? "Friendly",
+        customInstructions: () => context?.customInstructions ?? "Follow the provided role and persona.",
+        context: (input: any) => input?.context ?? "",
+        conversationHistory: (input: any) => input?.conversationHistory ?? "",
+        userMessage: (input: any) => input?.userMessage ?? "",
       },
       promptTemplate,
       model, // ✅ Use the dynamically created model

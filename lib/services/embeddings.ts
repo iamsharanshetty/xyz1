@@ -4,6 +4,7 @@
 import OpenAI from "openai";
 import { createServiceClient } from "@/lib/supabase/service";
 import crypto from "crypto";
+import { logger } from "@/lib/utils/logger";
 
 // Lazy initialization to avoid build-time errors
 let openaiClient: OpenAI | null = null;
@@ -131,7 +132,7 @@ function normalizeUrl(url: string): string[] {
     }
 
     return Array.from(variations);
-  } catch (error) {
+  } catch {
     return [url];
   }
 }
@@ -217,7 +218,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 
     return embedding;
   } catch (error: any) {
-    console.error("❌ Embedding error:", error.message);
+    logger.error("❌ Embedding error:", { message: error.message, stack: error.stack });
     throw error;
   }
 }
@@ -250,10 +251,10 @@ async function semanticSearch(
   const allResults: SearchResult[] = [];
 
   for (const url of websiteUrls) {
-    const { data, error } = await (supabase.rpc as any)(
+    const { data, error } = await supabase.rpc(
       "match_website_embeddings",
       {
-        query_embedding: queryEmbedding,
+        query_embedding: queryEmbedding as unknown as string,
         match_threshold: threshold,
         match_count: matchCount * 2,
         p_website_url: url,
@@ -261,7 +262,7 @@ async function semanticSearch(
     );
 
     if (error) {
-      console.warn(`⚠️  RPC error for ${url}:`, error);
+      logger.warn(`⚠️  RPC error for ${url}:`, { error });
       continue;
     }
 
@@ -293,13 +294,21 @@ async function keywordSearch(
   if (keywords.length === 0) return [];
 
   try {
+    // ✅ FIXED: Thorough sanitization for user input to prevent injection
+    const safeKeywords = keywords
+      .map(k => k.replace(/[()[\],.:*%_"'\\;|!&|<>]/g, '').trim())
+      .filter(k => k.length >= 2) // At least 2 chars
+      .slice(0, 3); // Limit to top 3 keywords
+
+    if (safeKeywords.length === 0) return [];
+
     const { data, error } = await supabase
       .from("website_embeddings")
       .select("*")
       .in("website_url", websiteUrls)
       .or(
-        keywords
-          .map((keyword) => `content.ilike.%${keyword}%`) // ✅ Updated column name
+        safeKeywords
+          .map((keyword) => `content.ilike.%${keyword}%`)
           .join(",")
       )
       .limit(matchCount);
@@ -310,13 +319,13 @@ async function keywordSearch(
       id: item.id,
       website_url: item.website_url,
       page_url: item.page_url,
-      content: item.content, // ✅ Updated column name
+      content: item.content,
       similarity: 0.5,
       metadata: item.metadata,
       match_type: "keyword" as const,
     }));
   } catch (error) {
-    console.error("❌ Keyword search error:", error);
+    logger.error("❌ Keyword search error:", { error });
     return [];
   }
 }
@@ -340,7 +349,7 @@ export class EmbeddingService {
       throw new Error(`Failed to delete embeddings: ${error.message}`);
     }
 
-    console.log(`🗑️ Deleted embeddings for ${websiteUrl}`);
+    logger.info(`🗑️ Deleted embeddings for ${websiteUrl}`);
   }
 
   /**
@@ -358,7 +367,7 @@ export class EmbeddingService {
         seen.add(fingerprint);
         unique.push(chunk);
       } else {
-        console.log(`  Skipped duplicate chunk`);
+        logger.debug(`  Skipped duplicate chunk`);
       }
     }
 
@@ -416,7 +425,7 @@ export class EmbeddingService {
   /**
    * Generate embedding with retry logic and rate limiting
    */
-  async generateEmbedding(text: string, retryCount = 0): Promise<number[]> {
+  async generateEmbedding(text: string, _retryCount = 0): Promise<number[]> {
     if (!text || text.trim().length === 0) {
       throw new Error("Cannot generate embedding for empty text");
     }
@@ -542,7 +551,7 @@ export class EmbeddingService {
   async testEmbeddingSearch(
     websiteUrl: string,
     query: string,
-    supabase: any
+    _supabase: any
   ): Promise<{
     success: boolean;
     query: string;
@@ -578,7 +587,7 @@ export class EmbeddingService {
         avgSimilarity,
       };
     } catch (error) {
-      console.error("Test search error:", error);
+      logger.error("Test search error:", { error });
       return {
         success: false,
         query,
@@ -610,7 +619,7 @@ export async function searchSimilarContent(
     adaptiveThreshold = EMBEDDING_CONFIG.search.adaptiveThreshold,
   } = options;
 
-  console.log("🔍 Search start:", {
+  logger.info("🔍 Search start:", {
     query: query.substring(0, 50),
     websiteUrl,
     threshold,
@@ -642,7 +651,7 @@ export async function searchSimilarContent(
           EMBEDDING_CONFIG.search.minThreshold
         );
         attempts++;
-        console.log(`🔄 Lowering threshold to ${currentThreshold}`);
+        logger.debug(`🔄 Lowering threshold to ${currentThreshold}`);
       } else {
         break;
       }
@@ -687,7 +696,7 @@ export async function searchSimilarContent(
 
     return finalResults;
   } catch (error: any) {
-    console.error("❌ Search error:", error.message);
+    logger.error("❌ Search error:", { message: error.message, stack: error.stack });
     throw error;
   }
 }

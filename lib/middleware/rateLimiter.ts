@@ -85,17 +85,18 @@ class APIRateLimiter {
   private readonly windowMs: number;
   private readonly redis: RedisClient | null;
   private readonly keyPrefix: string;
-
   private static hasloggedInit = false;
+  private cleanupInterval: NodeJS.Timeout | null = null;
 
   constructor(
     maxRequests: number = 10,
     windowMs: number = 60000,
     keyPrefix: string = "ratelimit"
   ) {
-    this.maxRequests = maxRequests;
-    this.windowMs = windowMs;
-    this.keyPrefix = keyPrefix;
+    // ✅ NEW: Validate rate limit parameters
+    this.maxRequests = Math.max(1, Math.floor(maxRequests));
+    this.windowMs = Math.max(1000, Math.floor(windowMs));
+    this.keyPrefix = keyPrefix || "ratelimit";
     this.redis = createRedisAdapter();
 
     // Only setup cleanup for in-memory mode
@@ -106,7 +107,7 @@ class APIRateLimiter {
         );
         APIRateLimiter.hasloggedInit = true;
       }
-      setInterval(() => this.cleanup(), 60000);
+      this.cleanupInterval = setInterval(() => this.cleanup(), 60000);
     } else {
       if (!APIRateLimiter.hasloggedInit) {
         logger.info("Rate limiter initialized in REDIS mode (production-ready)");
@@ -116,27 +117,48 @@ class APIRateLimiter {
   }
 
   /**
+   * ✅ NEW: Cleanup method to stop intervals
+   */
+  public destroy(): void {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
+    }
+  }
+
+  /**
    * Get identifier for rate limiting (IP address or user ID)
    */
   private getIdentifier(request: NextRequest): string {
-    // Priority order: x-forwarded-for > x-real-ip > fallback
-    const forwarded = request.headers.get("x-forwarded-for");
-    const realIp = request.headers.get("x-real-ip");
-    const cfConnectingIp = request.headers.get("cf-connecting-ip"); // Cloudflare
+    // 1. Try Next.js built-in IP (most reliable on Vercel/proxies)
+    let ip = (request as any).ip;
 
-    if (forwarded) {
-      return forwarded.split(",")[0].trim();
+    // 2. Fallback to headers if request.ip is missing
+    if (!ip) {
+      const forwarded = request.headers.get("x-forwarded-for");
+      const realIp = request.headers.get("x-real-ip");
+      const cfConnectingIp = request.headers.get("cf-connecting-ip");
+
+      if (cfConnectingIp) {
+        ip = cfConnectingIp.trim();
+      } else if (realIp) {
+        ip = realIp.trim();
+      } else if (forwarded) {
+        // Use the first IP in the list, but be aware it can be spoofed 
+        // if not behind a trusted proxy
+        ip = forwarded.split(",")[0].trim();
+      }
     }
 
-    if (realIp) {
-      return realIp.trim();
+    // 3. Validate the IP format to prevent potential key injection or malformed keys
+    const ipv4Regex = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/;
+    const ipv6Regex = /^(?:(?:[a-fA-F\d]{1,4}:){7}(?:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){6}(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){5}(?::(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,2}|:)|(?:[a-fA-F\d]{1,4}:){4}(?:(?::[a-fA-F\d]{1,4}){0,1}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,3}|:)|(?:[a-fA-F\d]{1,4}:){3}(?:(?::[a-fA-F\d]{1,4}){0,2}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,4}|:)|(?:[a-fA-F\d]{1,4}:){2}(?:(?::[a-fA-F\d]{1,4}){0,3}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,5}|:)|(?:[a-fA-F\d]{1,4}:){1}(?:(?::[a-fA-F\d]{1,4}){0,4}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,6}|:)|(?::(?:(?::[a-fA-F\d]{1,4}){0,5}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,7}|:)))(?:%[0-9a-zA-Z]{1,})?$/;
+
+    if (ip && (ipv4Regex.test(ip) || ipv6Regex.test(ip))) {
+      return ip;
     }
 
-    if (cfConnectingIp) {
-      return cfConnectingIp.trim();
-    }
-
-    // In production with proper deployment, you should always get an IP
+    // 4. In production with proper deployment, you should always get a valid IP
     // For development/testing, use a consistent identifier
     return process.env.NODE_ENV === "development"
       ? "dev-client"
@@ -171,19 +193,14 @@ class APIRateLimiter {
 
     try {
       const key = this.getRedisKey(identifier);
-      const now = Date.now();
 
-      // Try to get current count
-      const countStr = await this.redis.get(key);
-
-      if (!countStr) {
-        // First request - initialize counter
-        await this.redis.set(key, "1", "PX", this.windowMs);
-        return false;
-      }
-
-      // Increment counter
+      // Increment counter atomically
       const count = await this.redis.incr(key);
+
+      if (count === 1) {
+        // First request - set expiry
+        await this.redis.expire(key, Math.ceil(this.windowMs / 1000));
+      }
 
       // Check if over limit
       if (count > this.maxRequests) {
@@ -200,11 +217,11 @@ class APIRateLimiter {
 
       return false;
     } catch (error) {
-      logger.error("Redis rate limit check failed, falling back to allow", {
+      logger.error("Redis rate limit check failed, failing CLOSED for security", {
         error,
       });
-      // Fail open - allow request if Redis fails
-      return false;
+      // ✅ Fixed: Fail closed - block request if Redis fails to prevent bypass
+      return true;
     }
   }
 
@@ -289,12 +306,22 @@ class APIRateLimiter {
       }
 
       const count = parseInt(countStr, 10);
+
+      // ✅ NEW: Handle invalid parseInt result
+      if (isNaN(count)) {
+        return {
+          limit: this.maxRequests,
+          remaining: this.maxRequests,
+          reset: Date.now() + this.windowMs,
+        };
+      }
+
       const remaining = Math.max(0, this.maxRequests - count);
 
       return {
         limit: this.maxRequests,
         remaining,
-        reset: Date.now() + this.windowMs, // Approximate
+        reset: Date.now() + this.windowMs, // Approximate reset
       };
     } catch (error) {
       logger.error("Redis getInfo failed", { error });

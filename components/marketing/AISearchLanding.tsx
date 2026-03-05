@@ -82,6 +82,12 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
             const supabase = createClient()
             const { data: { user } } = await supabase.auth.getUser()
             setUser(user)
+
+            // Prefetch dashboard route immediately so navigation is instant
+            if (user) {
+                router.prefetch('/dashboard/create')
+                router.prefetch('/dashboard')
+            }
         }
         checkUser()
     }, [])
@@ -166,11 +172,11 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                     const supabase = createClient()
                     await supabase.auth.signInAnonymously()
                     router.push(`/try?url=${encodeURIComponent(finalUrl)}`)
-                }, 1000)
+                }, 50)
             } else {
                 setTimeout(() => {
                     router.push(`/dashboard/create?url=${encodeURIComponent(finalUrl)}`)
-                }, 1500)
+                }, 50)
             }
 
             return;
@@ -247,10 +253,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
         // Set redirecting message instead of adding a message bubble
         setRedirectingMessage(`Perfect! I'll help you set up an AI agent for ${websiteUrl}. Redirecting...`)
 
-        // Redirect to dashboard with URL
+        // Redirect to dashboard with URL - near-instant for best UX
         setTimeout(() => {
             router.push(`/dashboard/create?url=${encodeURIComponent(websiteUrl)}`)
-        }, 1500)
+        }, 50)
     }
 
     const suggestions = [

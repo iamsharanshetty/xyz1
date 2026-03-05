@@ -85,38 +85,55 @@ export class ContentParser {
    * Main parsing function with edge case detection
    */
   parse(html: string, url: string): ParsedContent {
-    const $ = cheerio.load(html);
+    try {
+      const $ = cheerio.load(html);
 
-    // Step 1: Remove all junk elements
-    this.removeJunkElements($);
+      // Step 1: Remove all junk elements
+      this.removeJunkElements($);
 
-    // Step 2: Extract main content
-    const mainContent = this.extractMainContent($);
+      // Step 2: Extract main content
+      const mainContent = this.extractMainContent($);
 
-    // Step 3: Extract structured data
-    const title = this.extractTitle($);
-    const description = this.extractDescription($);
-    const headings = this.extractHeadings($);
-    const { paragraphs, hasBoilerplate } = this.extractParagraphs($);
+      // Step 3: Extract structured data
+      const title = this.extractTitle($);
+      const description = this.extractDescription($);
+      const headings = this.extractHeadings($);
+      const { paragraphs, hasBoilerplate } = this.extractParagraphs($);
 
-    // Step 4: Clean and normalize text
-    const cleanedContent = this.cleanText(mainContent);
+      // Step 4: Clean and normalize text
+      const cleanedContent = this.cleanText(mainContent);
 
-    // Step 5: Generate metadata with enhanced detection
-    const metadata = this.generateEnhancedMetadata(
-      cleanedContent,
-      paragraphs,
-      hasBoilerplate
-    );
+      // Step 5: Generate metadata with enhanced detection
+      const metadata = this.generateEnhancedMetadata(
+        cleanedContent,
+        paragraphs,
+        hasBoilerplate
+      );
 
-    return {
-      title,
-      description,
-      mainContent: cleanedContent,
-      headings,
-      paragraphs,
-      metadata,
-    };
+      return {
+        title,
+        description,
+        mainContent: cleanedContent,
+        headings,
+        paragraphs,
+        metadata,
+      };
+    } catch (error) {
+      console.error(`Error parsing content from ${url}:`, error);
+      return {
+        title: "Error Parsing Page",
+        description: "",
+        mainContent: "",
+        headings: [],
+        paragraphs: [],
+        metadata: {
+          wordCount: 0,
+          estimatedReadTime: 0,
+          uniqueWordRatio: 0,
+          hasBoilerplate: false,
+        },
+      };
+    }
   }
 
   /**

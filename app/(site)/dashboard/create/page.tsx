@@ -56,12 +56,16 @@ function CreateAgentPageContent() {
 
   // Auto-start if URL is provided
   React.useEffect(() => {
+    let timeout: NodeJS.Timeout | null = null;
     if (urlFromParam && !isLoading && step === "input") {
-      // Small delay to show the UI first
-      setTimeout(() => {
+      // Immediately start to avoid any visible delay for the user
+      timeout = setTimeout(() => {
         handleStart();
-      }, 500);
+      }, 0);
     }
+    return () => {
+      if (timeout) clearTimeout(timeout);
+    };
   }, [urlFromParam]);
 
   // ✅ Supabase Realtime Subscription
@@ -286,6 +290,11 @@ function CreateAgentPageContent() {
 
     // Start polling immediately, then every 500ms for real-time updates
     poll();
+
+    // Clear existing interval if any
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current);
+    }
     pollingIntervalRef.current = setInterval(poll, 500); // Fast polling for real-time progress
   };
 
@@ -318,9 +327,9 @@ function CreateAgentPageContent() {
         },
         body: JSON.stringify({
           url: url,
-          useBrowser: true,
+          useBrowser: false,   // Start fast with HTTP scraper; job auto-falls back to browser if needed
           forceRefresh: true,
-          maxPages: 100, // Increased limit for large websites
+          maxPages: 50,         // Sensible limit; avoids long queue initialisation
         }),
       });
 

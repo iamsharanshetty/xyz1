@@ -46,7 +46,7 @@ export class ErrorHandlingService {
     const errorContext: ErrorContext = {
       type: this.classifyError(error),
       originalError: error,
-      userMessage: "",
+      userMessage: "An unexpected error occurred. Please try again.",
       agentId: context?.agentId,
       sessionId: context?.sessionId,
       timestamp: new Date().toISOString(),
@@ -434,7 +434,12 @@ export class ErrorHandlingService {
   /**
    * Validate and sanitize error messages before showing to users
    */
-  static sanitizeErrorMessage(message: string): string {
+  static sanitizeErrorMessage(message: any): string {
+    if (typeof message !== 'string') {
+      try { return JSON.stringify(message).substring(0, 200); }
+      catch { return "An unexpected error occurred"; }
+    }
+
     // Remove sensitive information
     const sensitivePatterns = [
       /api[_\s]?key/gi,

@@ -42,7 +42,6 @@ export async function saveOnboardingData(data: {
     }
 
     // Call RPC to create org and set owner
-    // @ts-ignore
     const { error: orgError } = await supabase.rpc('create_organization_v2', {
       org_name: orgName
     });

@@ -66,7 +66,11 @@ export function ScrapingProgressLoader({
     }, []);
 
     useEffect(() => {
-        let intervalId: NodeJS.Timeout;
+        const timer = { id: null as NodeJS.Timeout | null };
+
+        const clearTimer = () => {
+            if (timer.id !== null) clearInterval(timer.id);
+        };
 
         const fetchProgress = async () => {
             try {
@@ -83,14 +87,14 @@ export function ScrapingProgressLoader({
                     // Check if completed
                     if (result.data.status === 'completed') {
                         setIsComplete(true);
-                        clearInterval(intervalId);
+                        clearTimer();
 
                         // Wait a bit to show completion animation
                         setTimeout(() => {
                             onComplete?.();
                         }, 2000);
                     } else if (result.data.status === 'failed') {
-                        clearInterval(intervalId);
+                        clearTimer();
                         onError?.(result.data.error || "Scraping failed");
                     }
                 }
@@ -98,7 +102,7 @@ export function ScrapingProgressLoader({
                 console.error("Error fetching progress:", error);
                 const errorMessage = error instanceof Error ? error.message : "Unknown error";
                 onError?.(errorMessage);
-                clearInterval(intervalId);
+                clearTimer();
             }
         };
 
@@ -106,12 +110,10 @@ export function ScrapingProgressLoader({
         fetchProgress();
 
         // Poll every 500ms for real-time updates
-        intervalId = setInterval(fetchProgress, 500);
+        timer.id = setInterval(fetchProgress, 500);
 
         return () => {
-            if (intervalId) {
-                clearInterval(intervalId);
-            }
+            clearTimer();
         };
     }, [jobId, onComplete, onError]);
 
