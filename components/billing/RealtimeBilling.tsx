@@ -11,9 +11,9 @@ import { useRouter } from "next/navigation";
 
 interface Profile {
     id: string;
-    plan_tier?: string;
-    subscription_status?: string;
-    stripe_card_last4?: string; // We might add this to profile schema later, or pass separately
+    plan_tier?: string | null;
+    subscription_status?: string | null;
+    stripe_card_last4?: string | null; // We might add this to profile schema later, or pass separately
 }
 
 interface UsageStats {

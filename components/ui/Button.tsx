@@ -34,6 +34,8 @@ const buttonVariants = cva(
     },
 )
 
+import { Loader2 } from "lucide-react"
+
 export interface ButtonProps
     extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
@@ -46,7 +48,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ({ className, variant, size, asChild = false, isLoading, icon: Icon, children, ...props }, ref) => {
         const Comp = asChild ? Slot : "button"
         return (
-            <Comp
+            <button
                 className={cn(buttonVariants({ variant, size, className }))}
                 ref={ref}
                 disabled={isLoading || props.disabled}

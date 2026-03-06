@@ -12,6 +12,7 @@ import { CRMService } from "./crmService";
 import type { AgentSettings, LeadData } from "@/types/agent";
 import { AGENT_SETTINGS_DEFAULTS } from "@/types/agent";
 import { parsePhoneNumber, isValidPhoneNumber } from "libphonenumber-js";
+import { isValidCompanyName, validateAndSanitizeUrl } from "@/lib/utils/validation";
 
 // Helper for comprehensive URL normalization
 function normalizeUrlVariations(url: string): string[] {
@@ -1243,7 +1244,7 @@ Answer:`;
     leadData: LeadData
   ): Promise<boolean> {
     // ✅ VALIDATION: Webhook URL (SSRF protection)
-    const { validateAndSanitizeUrl } = require("@/lib/utils/validation");
+    // Using import from top of file
     let validatedUrl: string;
     try {
       validatedUrl = validateAndSanitizeUrl(webhookUrl);

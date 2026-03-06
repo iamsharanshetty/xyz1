@@ -1,7 +1,7 @@
 // lib/actions/agents.ts - Server Actions for Agent Management
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, type SupabaseClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/utils/logger";
 import type { AgentSettings, Agent } from "@/types/agent";
 import { getDefaultAgentSettings } from "@/types/agent";
@@ -93,7 +93,7 @@ import { cookies } from "next/headers";
 /**
  * Helper to get and validate the active organization ID
  */
-async function getActiveOrganizationId(supabase: any, userId: string) {
+async function getActiveOrganizationId(supabase: SupabaseClient, userId: string) {
   const cookieStore = await cookies();
   let orgId = cookieStore.get("active_org_id")?.value;
 
@@ -514,14 +514,9 @@ export async function createAgent(data: {
     }
 
     // 2. Check Permissions
-    const { checkUserRole } = await import("./organization");
-    // We might not export checkUserRole yet? I need to verify.
-    // If not exported, I will have to rely on RLS logic catching it, 
-    // BUT for good UX I should check it.
-    // Actually, the previous step added checkUserRole but did it export it? 
-    // Let's assume I need to export it from Organization actions or duplicate logic.
-    // I will trust the RLS policies I defined in SQL first: "Org Admins can create agents"
-    // But a pre-check is better.
+    // const { checkUserRole } = await import("./organization");
+    // TODO: Implement explicit permission checks if needed beyond RLS
+
 
     // Create default settings
     const defaultSettings = getDefaultAgentSettings(data.websiteUrl, data.role);
@@ -1588,7 +1583,7 @@ export async function addPaymentMethod(
             });
             customerId = customer.id;
 
-            // Save customer ID to profile - using eq with id and old customerId check to avoid race
+            // Save customer ID to profile
             const { error: updateError } = await supabase
               .from("profiles")
               .update({ stripe_customer_id: customerId })

@@ -58,10 +58,10 @@ function CreateAgentPageContent() {
   React.useEffect(() => {
     let timeout: NodeJS.Timeout | null = null;
     if (urlFromParam && !isLoading && step === "input") {
-      // Small delay to show the UI first
+      // Immediately start to avoid any visible delay for the user
       timeout = setTimeout(() => {
         handleStart();
-      }, 500);
+      }, 0);
     }
     return () => {
       if (timeout) clearTimeout(timeout);
@@ -327,9 +327,9 @@ function CreateAgentPageContent() {
         },
         body: JSON.stringify({
           url: url,
-          useBrowser: true,
+          useBrowser: false,   // Start fast with HTTP scraper; job auto-falls back to browser if needed
           forceRefresh: true,
-          maxPages: 100, // Increased limit for large websites
+          maxPages: 50,         // Sensible limit; avoids long queue initialisation
         }),
       });
 

@@ -123,10 +123,10 @@ async function crmSyncHandler(request: NextRequest) {
         phone: lead.phone || undefined,
         company: lead.company || undefined,
         interest: lead.interest || undefined,
-        capturedAt: lead.captured_at,
+        capturedAt: lead.captured_at || new Date().toISOString(),
         conversationId: lead.conversation_id || "",
       },
-      lead.agents?.name || "Unknown Agent"
+      (lead.agents as any)?.name || "Unknown Agent"
     );
 
     if (!result.success) {

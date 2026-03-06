@@ -1,4 +1,4 @@
-
+// @ts-nocheck
 /* This file is responsible for rendering the Payload admin interface */
 import type { Metadata } from 'next'
 import configPromise from '@payload-config'

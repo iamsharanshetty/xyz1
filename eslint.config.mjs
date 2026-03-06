@@ -38,6 +38,7 @@ const eslintConfig = [
       "@typescript-eslint/ban-ts-comment": "off",
       "react-hooks/exhaustive-deps": "warn",
       "@next/next/no-img-element": "warn",
+      "@typescript-eslint/ban-ts-comment": "off"
     },
   },
 ];

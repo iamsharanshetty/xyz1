@@ -105,7 +105,7 @@ export function UrlInputForm() {
             setUrl(e.target.value);
             if (error) setError("");
           }}
-          disabled={isLoading || isChecking}
+          disabled={isChecking}
           autoFocus
         />
         <div className="absolute right-2 top-2 bottom-2">
@@ -115,7 +115,7 @@ export function UrlInputForm() {
             className="h-full px-6 bg-primary hover:bg-primary/90 text-white shadow-md hover:shadow-lg transition-all rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
             disabled={isLoading || isChecking}
           >
-            {isChecking ? "Checking..." : isLoading ? "Analyzing..." : "Generate Agent"}
+            {isChecking ? "Checking..." : "Generate Agent"}
           </Button>
         </div>
       </form>

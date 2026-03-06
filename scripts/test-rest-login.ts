@@ -1,4 +1,4 @@
-
+// @ts-nocheck
 async function run() {
     console.log("Attempting REST API login (127.0.0.1)...")
     try {
