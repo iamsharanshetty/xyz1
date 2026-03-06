@@ -5,7 +5,7 @@ import { logger } from "@/lib/utils/logger";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { agentId, websiteUrl, query } = body;
+    const { agentId, websiteUrl, query, previousAssistantMessage, shownImageUrls } = body;
 
     if (!websiteUrl) {
       return NextResponse.json(
@@ -17,7 +17,9 @@ export async function POST(request: NextRequest) {
     const aiService = new AIAgentService();
     const { buttons, images } = await aiService.getButtonsAndImages(
       websiteUrl,
-      query
+      query,
+      previousAssistantMessage,
+      shownImageUrls
     );
 
     return NextResponse.json({ buttons, images });

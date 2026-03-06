@@ -1030,7 +1030,9 @@ Answer:`;
    */
   public async getButtonsAndImages(
     websiteUrl: string,
-    query?: string
+    query?: string,
+    previousAssistantMessage?: string,
+    shownImageUrls?: string[]
   ): Promise<{ buttons: any[]; images: any[] }> {
     try {
       const supabase = createServiceClient();
@@ -1040,11 +1042,63 @@ Answer:`;
       const buttons = await embeddingService.getPageButtons(websiteUrl, undefined, supabase);
       const images = await embeddingService.getPageImages(websiteUrl, undefined, supabase);
       
-      // If query provided, filter buttons by relevance
-      let relevantButtons = buttons;
-      if (query) {
+      // Exclude already-shown images so follow-up requests show fresh content
+      const alreadyShown = new Set(shownImageUrls || []);
+      const nonDecorativeImages = images.filter(
+        (img: any) => img.type !== 'decorative' && !alreadyShown.has(img.src)
+      );
+      
+      // If no query, return only the top priority action button (no images by default)
+      if (!query) {
+        const priorityTypes = ['booking', 'contact', 'purchase'];
+        for (const type of priorityTypes) {
+          const typeButtons = buttons.filter((b: any) => b.actionType === type);
+          if (typeButtons.length > 0) {
+            return { buttons: typeButtons.slice(0, 1), images: [] };
+          }
+        }
+        return { buttons: [], images: [] };
+      }
+
+      // Detect user intent from the query
+      const wantsImages = /\b(image|photo|picture|show me|look|visual|gallery|result|portfolio|work|example|see|view|display|nail|before|after)\b/i.test(query);
+      const wantsAction = /\b(book|appointment|contact|buy|purchase|sign.?up|register|get started|schedule|reserve)\b/i.test(query);
+
+      // Detect follow-up phrases like "do you have more?", "show more", "yes", "anything else?"
+      const isFollowUpQuery = /\b(more|another|others|additional|else|yes|sure|please|any more|show more|got more)\b/i.test(query) && query.trim().split(/\s+/).length <= 8;
+
+      // If this is a short follow-up and the previous assistant message was about images,
+      // continue showing images
+      const previousWasAboutImages = previousAssistantMessage
+        ? /\b(photo|image|picture|here are|showcasing|visual|gallery|work|result)\b/i.test(previousAssistantMessage)
+        : false;
+
+      logger.debug('getButtonsAndImages intent detection', {
+        query: query.substring(0, 60),
+        wantsImages,
+        wantsAction,
+        isFollowUpQuery,
+        previousWasAboutImages,
+        totalButtons: buttons.length,
+        totalImages: nonDecorativeImages.length,
+      });
+
+      // IMAGE INTENT: direct request OR follow-up after an image response
+      if ((wantsImages || (isFollowUpQuery && previousWasAboutImages)) && !wantsAction) {
+        const freshImages = nonDecorativeImages.slice(0, 4);
+        
+        // If no fresh images remain (all have been shown), return empty so the AI
+        // responds naturally without images rather than repeating old ones
+        return {
+          buttons: [],
+          images: freshImages,
+        };
+      }
+
+      // ACTION INTENT: user wants to do something (book, contact, buy)
+      if (wantsAction) {
         const lowerQuery = query.toLowerCase();
-        relevantButtons = buttons.filter((button: any) => {
+        let relevantButtons = buttons.filter((button: any) => {
           const buttonText = (button.text || '').toLowerCase();
           const actionType = (button.actionType || '').toLowerCase();
           return buttonText.includes(lowerQuery) || 
@@ -1052,23 +1106,36 @@ Answer:`;
                  lowerQuery.includes(actionType);
         });
         
-        // If no relevant buttons found, return top buttons by action type
+        // Fallback to priority types if no direct match
         if (relevantButtons.length === 0) {
-          // Prioritize booking, contact, purchase buttons
           const priorityTypes = ['booking', 'contact', 'purchase'];
           for (const type of priorityTypes) {
             const typeButtons = buttons.filter((b: any) => b.actionType === type);
             if (typeButtons.length > 0) {
-              relevantButtons = typeButtons.slice(0, 3);
+              relevantButtons = typeButtons.slice(0, 2);
               break;
             }
           }
         }
+        return {
+          buttons: relevantButtons.slice(0, 3),
+          images: [],
+        };
       }
-      
+
+      // AMBIGUOUS INTENT: return only directly matched buttons, no images
+      const lowerQuery = query.toLowerCase();
+      const matchedButtons = buttons.filter((button: any) => {
+        const buttonText = (button.text || '').toLowerCase();
+        const actionType = (button.actionType || '').toLowerCase();
+        return buttonText.includes(lowerQuery) || 
+               actionType.includes(lowerQuery) ||
+               lowerQuery.includes(actionType);
+      });
+
       return {
-        buttons: relevantButtons.slice(0, 5), // Limit to 5 buttons
-        images: images.filter((img: any) => img.type !== 'decorative').slice(0, 3), // Limit to 3 non-decorative images
+        buttons: matchedButtons.slice(0, 2),
+        images: [],
       };
     } catch (error) {
       logger.warn("Failed to get buttons and images", { error });

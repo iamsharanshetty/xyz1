@@ -33,6 +33,7 @@ export default async function AgentPreviewPage({ params }: PageProps) {
             chatBubbleShape={settings.chatBubbleShape}
             headerStyle={settings.headerStyle}
             suggestedQuestions={settings.suggestedQuestions}
+            isPreview={true}
         />
     );
 }

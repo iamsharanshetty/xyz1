@@ -39,7 +39,7 @@ export class LangChainService {
    * Build dynamic system prompt template with proper LangChain syntax
    * All placeholders must be defined as input variables
    */
-  private buildSystemPromptTemplate(context: AgentContext): {
+  private buildSystemPromptTemplate(context: AgentContext, includeAvailableActions: boolean = false): {
     template: string;
     inputVariables: string[];
   } {
@@ -72,11 +72,10 @@ PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and
     - Avoid fluff, pleasantries, and long introductions.
     - ONLY provide long, detailed responses if the user explicitly asks for them or if the topic is complex and requires deep detail.
     - If a short answer suffices, provide ONLY the short answer.
-
-    SPECIAL HANDLING:
-    - IF the user asks to "analyze my website", "audit my site", "check my website", or similar:
-      Respond enthusiastically: "I'd love to help with that! Please enter your website URL below so I can analyze it and set up your AI agent."
-      (This is CRITICAL to trigger the UI form).`;
+    - You are an AI assistant representing THIS specific business. Never ask users to "enter a website URL" or suggest setting up an AI agent — you are already deployed and operational.
+    - NEVER say "I can't provide images", "I can't show images directly", or "I am unable to display images". Images are rendered automatically as UI components below your message.
+    - If photos or visuals are relevant and available, respond as if sharing them (e.g. "Here are some photos of our work!" or "Here are a few more examples!").
+    - If a user asks for more images but none remain, respond honestly but warmly (e.g. "That's all the photos I have available right now — feel free to visit our website to see more!").`;
 
     // ✅ FIXED: More confident prompt
     templateString += `\n\n=== WEBSITE INFORMATION & UPLOADED FILES ===
@@ -94,12 +93,17 @@ IMPORTANT INSTRUCTIONS:
 7. [CRITICAL] If you see content marked with "[File: ...]", this is from the user's uploaded documents. PRIORITIZE this information to answer questions about specific files, documents, resumes, or letters.
 === END WEBSITE INFORMATION ===`;
 
-    // Add available actions section if buttons are provided
-    templateString += `\n\n=== AVAILABLE ACTIONS ===
+    // Add available actions section conditionally
+    if (includeAvailableActions) {
+      templateString += `\n\n=== AVAILABLE ACTIONS ===
 {availableActions}
 
-IMPORTANT: When the user asks about booking, contacting, purchasing, or similar actions, you can reference the available buttons/actions above. Mention them naturally in your response (e.g., "You can book an appointment using the button below" or "Click the contact button to get in touch"). Only mention actions that are relevant to the user's query.
+IMPORTANT: The buttons and images listed above will be displayed automatically as interactive UI components beneath your message. Do NOT repeat, list, or include button text, URLs, image filenames, or raw action details in your response text.
+- If there are BUTTONS: refer to them naturally, e.g. "You can book using the button below" or "Use the button below to get started". Never write the button label or URL.
+- If there are IMAGES: mention that you're sharing some visuals, e.g. "Here are some examples of my work" or "Here are a few photos for you". Never describe the image filename or URL.
+The UI renders these elements automatically — your job is only to acknowledge their existence conversationally.
 === END AVAILABLE ACTIONS ===`;
+    }
 
     // Lead capture...
     templateString += `\n\nLEAD CAPTURE: If the user expresses interest (e.g., wants a demo, quote, more information, or to purchase), politely ask for their contact information.`;
@@ -119,7 +123,7 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
       "tone",
       "customInstructions",
       "context",
-      "availableActions",
+      ...(includeAvailableActions ? ["availableActions"] : []),
       "conversationHistory",
       "userMessage",
     ];
@@ -203,10 +207,11 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
    */
   private createAgentChain(
     context: AgentContext,
-    settings?: { temperature?: number; maxTokens?: number }
+    settings?: { temperature?: number; maxTokens?: number },
+    includeAvailableActions: boolean = false
   ) {
     const { template, inputVariables } =
-      this.buildSystemPromptTemplate(context);
+      this.buildSystemPromptTemplate(context, includeAvailableActions);
     const defaults = this.getDefaultValues(context);
 
     // ✅ Create model with settings
@@ -227,6 +232,9 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
         tone: () => defaults?.tone ?? "Friendly",
         customInstructions: () => context?.customInstructions ?? "Follow the provided role and persona.",
         context: (input: any) => input?.context ?? "",
+        // IMPORTANT: must be forwarded when the prompt template includes {availableActions}
+        // Safe to always include; PromptTemplate only requires keys listed in inputVariables.
+        availableActions: (input: any) => input?.availableActions ?? "",
         conversationHistory: (input: any) => input?.conversationHistory ?? "",
         userMessage: (input: any) => input?.userMessage ?? "",
       },
@@ -249,7 +257,11 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
     settings?: { temperature?: number; maxTokens?: number }
   ): Promise<string> {
     try {
-      const chain = this.createAgentChain(context, settings);
+      // Check if available actions exist before creating chain
+      const hasAvailableActions = (context as any).availableActions && 
+        ((context as any).availableActions.buttons?.length > 0 || (context as any).availableActions.images?.length > 0);
+      
+      const chain = this.createAgentChain(context, settings, hasAvailableActions);
 
       // ✅ ENHANCED: Better context formatting with debugging
       let contextText = "No specific information available.";
@@ -275,27 +287,29 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
         context.conversationHistory
       );
 
-      // Format available actions if provided
-      const availableActionsText = (context as any).availableActions 
-        ? this.formatAvailableActions((context as any).availableActions)
-        : "No specific actions available.";
-
       logger.debug("Invoking LangChain agent", {
         contextLength: contextText.length,
         historyLength: conversationHistoryText.length,
         role: context.role,
         temperature: settings?.temperature ?? 0.7,
         maxTokens: settings?.maxTokens ?? 500,
-        hasContext: relevantContext.length > 0, // ✅ Track this
+        hasContext: relevantContext.length > 0,
+        hasAvailableActions,
       });
 
       // Invoke the chain with properly mapped inputs
-      const response = await chain.invoke({
+      const invokeInput: any = {
         context: contextText,
-        availableActions: availableActionsText,
         conversationHistory: conversationHistoryText,
         userMessage: userMessage,
-      });
+      };
+      
+      // Only include availableActions if it exists and has content
+      if (hasAvailableActions) {
+        invokeInput.availableActions = this.formatAvailableActions((context as any).availableActions);
+      }
+
+      const response = await chain.invoke(invokeInput);
 
       // ✅ NEW: Detect if response indicates missing info
       const noInfoIndicators = [
@@ -336,8 +350,12 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
     settings?: { temperature?: number; maxTokens?: number } // ✅ NEW parameter
   ): Promise<string[]> {
     try {
+      // Check if available actions exist before creating chain
+      const hasAvailableActions = (context as any).availableActions && 
+        ((context as any).availableActions.buttons?.length > 0 || (context as any).availableActions.images?.length > 0);
+      
       // ✅ Pass settings to chain creation
-      const chain = this.createAgentChain(context, settings);
+      const chain = this.createAgentChain(context, settings, hasAvailableActions);
 
       const contextText =
         relevantContext.length > 0
@@ -348,12 +366,23 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
         context.conversationHistory
       );
 
+      // Format available actions if provided
+      const availableActionsText = hasAvailableActions
+        ? this.formatAvailableActions((context as any).availableActions)
+        : undefined;
+
       // Batch invoke with properly formatted inputs
-      const inputs = questions.map((question) => ({
-        context: contextText,
-        conversationHistory: conversationHistoryText,
-        userMessage: question,
-      }));
+      const inputs = questions.map((question) => {
+        const input: any = {
+          context: contextText,
+          conversationHistory: conversationHistoryText,
+          userMessage: question,
+        };
+        if (hasAvailableActions && availableActionsText) {
+          input.availableActions = availableActionsText;
+        }
+        return input;
+      });
 
       const responses = await chain.batch(inputs);
 
@@ -376,8 +405,12 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
     settings?: { temperature?: number; maxTokens?: number } // ✅ NEW parameter
   ): Promise<void> {
     try {
+      // Check if available actions exist before creating chain
+      const hasAvailableActions = (context as any).availableActions && 
+        ((context as any).availableActions.buttons?.length > 0 || (context as any).availableActions.images?.length > 0);
+      
       // ✅ Pass settings to chain creation
-      const chain = this.createAgentChain(context, settings);
+      const chain = this.createAgentChain(context, settings, hasAvailableActions);
 
       const contextText =
         relevantContext.length > 0
@@ -388,17 +421,19 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
         context.conversationHistory
       );
 
-      // Format available actions if provided
-      const availableActionsText = (context as any).availableActions 
-        ? this.formatAvailableActions((context as any).availableActions)
-        : "No specific actions available.";
-
-      const stream = await chain.stream({
+      // Build stream input conditionally
+      const streamInput: any = {
         context: contextText,
-        availableActions: availableActionsText,
         conversationHistory: conversationHistoryText,
         userMessage: userMessage,
-      });
+      };
+      
+      // Only include availableActions if it exists and has content
+      if (hasAvailableActions) {
+        streamInput.availableActions = this.formatAvailableActions((context as any).availableActions);
+      }
+
+      const stream = await chain.stream(streamInput);
 
       for await (const chunk of stream) {
         onToken(chunk);

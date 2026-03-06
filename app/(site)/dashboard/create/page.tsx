@@ -21,6 +21,8 @@ import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
 import { validateUrl } from "@/lib/validation";
 import { AGENT_ROLES, AgentRole, SUGGESTED_FUNCTIONS } from "@/types/agent";
+import { useRealtimeSubscription } from "@/lib/hooks/useRealtimeSubscription";
+import { getSharedPollingService, removeSharedPollingService } from "@/lib/services/pollingService";
 
 const PROGRESS_STEPS = [
   "Scraping website content...",
@@ -52,7 +54,7 @@ function CreateAgentPageContent() {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [analysisResult, setAnalysisResult] = React.useState<any>(null);
   const [currentJobId, setCurrentJobId] = React.useState<string | null>(null);
-  const pollingIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
+  // Note: pollingIntervalRef removed - using PollingService now
 
   // Auto-start if URL is provided
   React.useEffect(() => {
@@ -68,232 +70,191 @@ function CreateAgentPageContent() {
     };
   }, [urlFromParam]);
 
-  // ✅ Supabase Realtime Subscription
-  React.useEffect(() => {
-    if (!currentJobId) return;
+  // ✅ Supabase Realtime Subscription with status tracking
+  const { isActive: isRealtimeActive } = useRealtimeSubscription({
+    channelName: `job-${currentJobId}`,
+    table: 'scraping_progress',
+    filter: currentJobId ? `job_id=eq.${currentJobId}` : undefined,
+    event: 'UPDATE',
+    enabled: !!currentJobId,
+    onUpdate: (payload) => {
+      const newData = payload.new as any;
+      console.log("⚡ Realtime Update:", newData);
 
-    console.log("🔌 Setting up Supabase Realtime for job:", currentJobId);
+      if (newData.total_pages > 0) {
+        // Calculate progress based on scraping + processing
+        // Logic: 50% for scraping, 50% for processing
+        const scrapingProgress = Math.min((newData.pages_scraped / newData.total_pages) * 50, 50);
 
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`job-${currentJobId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'scraping_progress',
-          filter: `job_id=eq.${currentJobId}`,
-        },
-        (payload) => {
-          const newData = payload.new as any;
-          console.log("⚡ Realtime Update:", newData);
-
-          if (newData.total_pages > 0) {
-            // Calculate progress based on scraping + processing
-            // Logic: 50% for scraping, 50% for processing
-            const scrapingProgress = Math.min((newData.pages_scraped / newData.total_pages) * 50, 50);
-
-            let processingProgress = 0;
-            // Processing denominator is pages_scraped (if available) or total_pages
-            const totalToProcess = newData.pages_scraped || newData.total_pages;
-            if (totalToProcess > 0) {
-              processingProgress = Math.min((newData.pages_processed / totalToProcess) * 50, 50);
-            }
-
-            const totalProgress = Math.round(scrapingProgress + processingProgress);
-
-            setRealProgress(totalProgress);
-            setPagesScraped(newData.pages_scraped);
-            setPagesProcessed(newData.pages_processed);
-
-            // Map progress to steps
-            const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
-            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
-
-            if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
-              setRealProgress(100);
-              setProgressIndex(PROGRESS_STEPS.length - 1);
-              setIsLoading(false);
-              setStep("settings");
-              setAnalysisResult({
-                success: true,
-                pages: newData.pages_processed
-              }); // Basic result, details fetched by component if needed
-            } else if (newData.status === 'failed') {
-              showError(newData.error_message || "Job failed");
-              setIsLoading(false);
-              setStep("input");
-            }
-          }
+        let processingProgress = 0;
+        // Processing denominator is pages_scraped (if available) or total_pages
+        const totalToProcess = newData.pages_scraped || newData.total_pages;
+        if (totalToProcess > 0) {
+          processingProgress = Math.min((newData.pages_processed / totalToProcess) * 50, 50);
         }
-      )
-      .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [currentJobId]);
+        const totalProgress = Math.round(scrapingProgress + processingProgress);
 
-  // Cleanup polling interval on unmount (keeping polling as fallback/initial check)
-  React.useEffect(() => {
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
+        setRealProgress(totalProgress);
+        setPagesScraped(newData.pages_scraped);
+        setPagesProcessed(newData.pages_processed);
+
+        // Map progress to steps
+        const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
+        setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+
+        if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
+          setRealProgress(100);
+          setProgressIndex(PROGRESS_STEPS.length - 1);
+          setIsLoading(false);
+          setStep("settings");
+          setAnalysisResult({
+            success: true,
+            pages: newData.pages_processed
+          }); // Basic result, details fetched by component if needed
+        } else if (newData.status === 'failed') {
+          showError(newData.error_message || "Job failed");
+          setIsLoading(false);
+          setStep("input");
+        }
       }
-    };
-  }, []);
+    },
+  });
+
+  // Note: Polling cleanup is now handled by the polling service effect
 
 
   /**
-   * Poll job status from Trigger.dev
+   * Poll job status from Trigger.dev with optimized polling service
    */
-  const pollJobStatus = async (jobId: string) => {
-    const maxAttempts = 600; // Poll for up to 30 minutes (600 × 3000ms = 30 minutes)
-    let attempts = 0;
+  React.useEffect(() => {
+    if (!currentJobId) return;
 
-    const poll = async () => {
-      try {
-        console.log(
-          `Polling job status... Attempt ${attempts + 1}/${maxAttempts}`
-        );
+    let lastProgress = -1;
+    let lastPagesProcessed = -1;
+    let lastPagesScraped = -1;
 
-        const response = await fetch(`/api/v2/jobs/${jobId}`);
-        const result = await response.json();
+    const pollingService = getSharedPollingService(
+      `job-status-${currentJobId}`,
+      {
+        interval: 3000, // Start with 3 seconds
+        maxInterval: 30000, // Max 30 seconds
+        backoffMultiplier: 1.5, // Exponential backoff
+        enabled: !isRealtimeActive, // Disable polling when Realtime is active
+        onPoll: async () => {
+          try {
+            const response = await fetch(`/api/v2/jobs/${currentJobId}`);
+            const result = await response.json();
 
-        console.log("Job status response:", result);
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message ||
-            `Failed to check job status: ${response.status}`
-          );
-        }
-
-        if (result.success) {
-          const { status, progress, result: jobResult } = result.data;
-
-          console.log("📊 Job status data:", { status, progress, jobResult });
-
-          // Update progress indicator based on job progress
-          if (progress !== undefined) {
-            // Store real progress percentage
-            console.log("✅ Progress value received:", progress);
-            setRealProgress(Math.round(progress));
-
-            if (jobResult && jobResult.pagesProcessed !== undefined) {
-              setPagesProcessed(jobResult.pagesProcessed);
-            } else if (result.data.pagesProcessed !== undefined) {
-              setPagesProcessed(result.data.pagesProcessed);
-            }
-
-            if (jobResult && jobResult.pagesScraped !== undefined) {
-              setPagesScraped(jobResult.pagesScraped);
-            } else if (result.data.pagesScraped !== undefined) {
-              setPagesScraped(result.data.pagesScraped);
-            }
-
-            const stepIndex = Math.floor(
-              (progress / 100) * PROGRESS_STEPS.length
-            );
-            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
-            console.log(
-              `Progress: ${progress}% - Step ${stepIndex + 1}/${PROGRESS_STEPS.length
-              }`
-            );
-          } else if (status === "running") {
-            console.log("⚠️ No progress value, status is running");
-            // Fallback: slowly increment progress if no specific progress reported
-            setProgressIndex((prev) => {
-              const next = prev + 1;
-              return next < PROGRESS_STEPS.length - 1 ? next : prev;
-            });
-          }
-
-          if (status === "completed" || (status === "running" && pagesProcessed > 0 && pagesProcessed >= pagesScraped)) {
-            // ✅ Job finished successfully or all scraped pages are processed
-            console.log("Job completed or fully processed:", jobResult);
-
-            // Stop polling
-            if (pollingIntervalRef.current) {
-              clearInterval(pollingIntervalRef.current);
-              pollingIntervalRef.current = null;
-            }
-
-            // Complete the progress animation
-            setProgressIndex(PROGRESS_STEPS.length - 1);
-
-            // Wait a moment to show completion
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-
-            // Store analysis results
-            setAnalysisResult(result.data.result || { success: true, pages: pagesProcessed });
-
-            // Move to settings step
-            setStep("settings");
-            setIsLoading(false);
-            return;
-          } else if (status === "failed") {
-            // ❌ Job failed
-            throw new Error(
-              result.data.error?.message || "Job processing failed"
-            );
-          } else if (status === "running" || status === "pending") {
-            // 🔄 Still processing
-            attempts++;
-
-            if (attempts >= maxAttempts) {
+            if (!response.ok) {
               throw new Error(
-                "The ingestion job is taking longer than expected due to the website's size. It's still running in the background, but this view has timed out. Please check your dashboard in a few minutes."
+                result.error?.message ||
+                `Failed to check job status: ${response.status}`
               );
             }
-            // Continue polling (interval will call this function again)
-          } else if (status === "canceled") {
-            // 🚫 Job was canceled
-            // Stop polling immediately
-            if (pollingIntervalRef.current) {
-              clearInterval(pollingIntervalRef.current);
-              pollingIntervalRef.current = null;
+
+            if (result.success) {
+              const { status, progress, result: jobResult } = result.data;
+
+              // Check if data changed
+              const progressChanged = progress !== undefined && progress !== lastProgress;
+              const pagesChanged = 
+                (jobResult?.pagesProcessed !== undefined && jobResult.pagesProcessed !== lastPagesProcessed) ||
+                (result.data.pagesProcessed !== undefined && result.data.pagesProcessed !== lastPagesProcessed) ||
+                (jobResult?.pagesScraped !== undefined && jobResult.pagesScraped !== lastPagesScraped) ||
+                (result.data.pagesScraped !== undefined && result.data.pagesScraped !== lastPagesScraped);
+
+              if (progressChanged || pagesChanged) {
+                pollingService.markChange(); // Reset backoff on change
+                lastProgress = progress;
+                if (jobResult?.pagesProcessed !== undefined) lastPagesProcessed = jobResult.pagesProcessed;
+                else if (result.data.pagesProcessed !== undefined) lastPagesProcessed = result.data.pagesProcessed;
+                if (jobResult?.pagesScraped !== undefined) lastPagesScraped = jobResult.pagesScraped;
+                else if (result.data.pagesScraped !== undefined) lastPagesScraped = result.data.pagesScraped;
+              }
+
+              // Update progress indicator based on job progress
+              if (progress !== undefined) {
+                setRealProgress(Math.round(progress));
+
+                if (jobResult && jobResult.pagesProcessed !== undefined) {
+                  setPagesProcessed(jobResult.pagesProcessed);
+                } else if (result.data.pagesProcessed !== undefined) {
+                  setPagesProcessed(result.data.pagesProcessed);
+                }
+
+                if (jobResult && jobResult.pagesScraped !== undefined) {
+                  setPagesScraped(jobResult.pagesScraped);
+                } else if (result.data.pagesScraped !== undefined) {
+                  setPagesScraped(result.data.pagesScraped);
+                }
+
+                const stepIndex = Math.floor(
+                  (progress / 100) * PROGRESS_STEPS.length
+                );
+                setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+              } else if (status === "running") {
+                // Fallback: slowly increment progress if no specific progress reported
+                setProgressIndex((prev) => {
+                  const next = prev + 1;
+                  return next < PROGRESS_STEPS.length - 1 ? next : prev;
+                });
+              }
+
+              if (status === "completed" || (status === "running" && pagesProcessed > 0 && pagesProcessed >= pagesScraped)) {
+                // ✅ Job finished successfully
+                pollingService.stop();
+                setProgressIndex(PROGRESS_STEPS.length - 1);
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                setAnalysisResult(result.data.result || { success: true, pages: pagesProcessed });
+                setStep("settings");
+                setIsLoading(false);
+              } else if (status === "failed") {
+                pollingService.stop();
+                throw new Error(
+                  result.data.error?.message || "Job processing failed"
+                );
+              } else if (status === "canceled") {
+                pollingService.stop();
+                setIsLoading(false);
+                setStep("input");
+                showInfo("Job was canceled", {
+                  description: "The agent creation process has been stopped.",
+                });
+              }
+            } else {
+              throw new Error(result.error?.message || "Failed to get job status");
+            }
+          } catch (error) {
+            pollingService.stop();
+            const errorMessage =
+              error instanceof Error ? error.message : "Failed to check job status";
+            if (errorMessage !== "Job was canceled") {
+              showError(errorMessage);
             }
             setIsLoading(false);
             setStep("input");
-            showInfo("Job was canceled", {
-              description: "The agent creation process has been stopped.",
-            });
-            return;
           }
-        } else {
-          throw new Error(result.error?.message || "Failed to get job status");
-        }
-      } catch (error) {
-
-        console.error("Error polling job status:", error);
-
-        // Stop polling on error
-        if (pollingIntervalRef.current) {
-          clearInterval(pollingIntervalRef.current);
-          pollingIntervalRef.current = null;
-        }
-
-        const errorMessage =
-          error instanceof Error ? error.message : "Failed to check job status";
-
-        // Don't set error if it's just a cancellation
-        if (errorMessage !== "Job was canceled") {
-          showError(errorMessage);
-        }
-
-        setIsLoading(false);
-        setStep("input");
+        },
+        onError: (error) => {
+          console.error("Polling error:", error);
+        },
       }
-    };
+    );
 
-    // Start polling immediately, then every 3 seconds as fallback
-    // Note: Supabase Realtime subscription handles most updates, polling is just a fallback
-    poll();
-    // Use longer interval since Realtime subscription is primary mechanism
-    pollingIntervalRef.current = setInterval(poll, 3000); // 3 second fallback polling
-  };
+    // Update enabled state when Realtime status changes
+    pollingService.setEnabled(!isRealtimeActive);
+
+    // Start polling if Realtime is not active
+    if (!isRealtimeActive) {
+      pollingService.start();
+    }
+
+    return () => {
+      pollingService.destroy();
+      removeSharedPollingService(`job-status-${currentJobId}`);
+    };
+  }, [currentJobId, isRealtimeActive]);
 
   /**
    * Handle form submission - trigger background job
@@ -347,13 +308,10 @@ function CreateAgentPageContent() {
         );
       }
 
-      // Start polling for job status
+      // Set job ID - polling will start automatically via useEffect
       const jobId = result.data.jobId;
       console.log("Job created with ID:", jobId);
       setCurrentJobId(jobId);
-
-      // Start polling
-      await pollJobStatus(jobId);
     } catch (err) {
       console.error("Analysis error:", err);
       const errorMessage =
@@ -391,11 +349,8 @@ function CreateAgentPageContent() {
       console.error("Error canceling job:", error);
       showError("Failed to cancel job");
     } finally {
-      // Stop polling
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
+      // Stop polling (handled by polling service cleanup)
+      removeSharedPollingService(`job-status-${currentJobId}`);
 
       // Reset state
       setIsLoading(false);

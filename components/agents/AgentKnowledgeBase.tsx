@@ -5,9 +5,9 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
 import { Label } from '@/components/ui/Label';
-import { Loader2, RefreshCw, Globe, FileText, CheckCircle, ExternalLink, Upload, Trash2, File as FileIcon } from 'lucide-react';
+import { Loader2, RefreshCw, Globe, FileText, CheckCircle, ExternalLink, Upload, Trash2, File as FileIcon, Image as ImageIcon, MousePointer, ChevronDown, ChevronUp } from 'lucide-react';
 import { updateAgentSettings } from '@/lib/actions/agents';
-import { getAgentKnowledgeBase } from '@/lib/actions/knowledge-base';
+import { getAgentKnowledgeBase, getAgentMediaAssets, type ScrapedButton, type ScrapedImage } from '@/lib/actions/knowledge-base';
 import { uploadFile, deleteFile } from '@/lib/actions/files';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -50,6 +50,11 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
     const [isUploading, setIsUploading] = useState(false);
     const [isLive, setIsLive] = useState(false);
 
+    // Media assets (buttons + images)
+    const [scrapedButtons, setScrapedButtons] = useState<ScrapedButton[]>([]);
+    const [scrapedImages, setScrapedImages] = useState<ScrapedImage[]>([]);
+    const [isLoadingMedia, setIsLoadingMedia] = useState(true);
+
     // Fetch pages on mount
     const fetchPages = useCallback(async () => {
         setIsLoadingItems(true);
@@ -60,9 +65,20 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
         setIsLoadingItems(false);
     }, [agent.id]);
 
+    const fetchMedia = useCallback(async () => {
+        setIsLoadingMedia(true);
+        const res = await getAgentMediaAssets(agent.id);
+        if (res.success) {
+            setScrapedButtons(res.buttons);
+            setScrapedImages(res.images);
+        }
+        setIsLoadingMedia(false);
+    }, [agent.id]);
+
     useEffect(() => {
         fetchPages();
-    }, [fetchPages]);
+        fetchMedia();
+    }, [fetchPages, fetchMedia]);
 
     // Real-time subscription
     useEffect(() => {
@@ -309,6 +325,18 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
                         onRefresh={fetchPages}
                         isLive={isLive}
                     />
+
+                    <ScrapedImagesCard
+                        images={scrapedImages}
+                        isLoading={isLoadingMedia}
+                        onRefresh={fetchMedia}
+                    />
+
+                    <ScrapedButtonsCard
+                        buttons={scrapedButtons}
+                        isLoading={isLoadingMedia}
+                        onRefresh={fetchMedia}
+                    />
                 </TabsContent>
 
                 <TabsContent value="documents" className="space-y-6">
@@ -360,6 +388,230 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
     );
 }
 
+// ---------------------------------------------------------------------------
+// Scraped Images Card
+// ---------------------------------------------------------------------------
+function ScrapedImagesCard({
+    images,
+    isLoading,
+    onRefresh,
+}: {
+    images: ScrapedImage[];
+    isLoading: boolean;
+    onRefresh: () => void;
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const visible = expanded ? images : images.slice(0, 12);
+
+    const typeColor: Record<string, string> = {
+        content: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+        hero: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+        product: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+        logo: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
+        decorative: 'bg-gray-500/10 text-gray-400 border-gray-500/20',
+    };
+
+    return (
+        <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div className="flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4 text-purple-400" />
+                        <CardTitle>Scraped Images</CardTitle>
+                    </div>
+                    <CardDescription>Images extracted from your website pages.</CardDescription>
+                </div>
+                <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading} className="self-start sm:self-center shrink-0">
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+                    Refresh
+                </Button>
+            </CardHeader>
+            <CardContent>
+                {isLoading ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        {Array.from({ length: 8 }).map((_, i) => (
+                            <div key={i} className="aspect-video rounded-lg bg-muted/40 animate-pulse" />
+                        ))}
+                    </div>
+                ) : images.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border/40 rounded-2xl bg-muted/5">
+                        <ImageIcon className="w-12 h-12 mx-auto mb-4 opacity-20 text-purple-500" />
+                        <p className="text-base font-medium">No images found.</p>
+                        <p className="text-sm opacity-70">Re-ingest your website to extract images.</p>
+                    </div>
+                ) : (
+                    <>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                            {visible.map((img, i) => (
+                                <a
+                                    key={i}
+                                    href={img.src}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group relative rounded-xl overflow-hidden border border-border/30 bg-muted/20 hover:border-purple-500/40 transition-all"
+                                >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                        src={img.src}
+                                        alt={img.alt || 'Scraped image'}
+                                        className="w-full aspect-video object-cover group-hover:scale-105 transition-transform duration-200"
+                                        onError={(e) => {
+                                            (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                        }}
+                                    />
+                                    <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                                        {img.type && (
+                                            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${typeColor[img.type] || typeColor.content}`}>
+                                                {img.type}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                </a>
+                            ))}
+                        </div>
+                        {images.length > 12 && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="mt-3 w-full text-muted-foreground"
+                                onClick={() => setExpanded(e => !e)}
+                            >
+                                {expanded ? (
+                                    <><ChevronUp className="w-4 h-4 mr-1" /> Show less</>
+                                ) : (
+                                    <><ChevronDown className="w-4 h-4 mr-1" /> Show {images.length - 12} more</>
+                                )}
+                            </Button>
+                        )}
+                    </>
+                )}
+            </CardContent>
+            <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4">
+                Total Images: <span className="ml-1 font-semibold text-foreground">{isLoading ? '...' : images.length}</span>
+            </CardFooter>
+        </Card>
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Scraped Buttons Card
+// ---------------------------------------------------------------------------
+const ACTION_TYPE_COLORS: Record<string, string> = {
+    booking: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+    contact: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+    purchase: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
+    navigation: 'bg-gray-500/10 text-gray-400 border-gray-500/20',
+    social: 'bg-pink-500/10 text-pink-400 border-pink-500/20',
+    cta: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
+};
+
+function ScrapedButtonsCard({
+    buttons,
+    isLoading,
+    onRefresh,
+}: {
+    buttons: ScrapedButton[];
+    isLoading: boolean;
+    onRefresh: () => void;
+}) {
+    return (
+        <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div className="flex items-center gap-2">
+                        <MousePointer className="w-4 h-4 text-emerald-400" />
+                        <CardTitle>Scraped Buttons & Links</CardTitle>
+                    </div>
+                    <CardDescription>Interactive elements extracted from your website.</CardDescription>
+                </div>
+                <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading} className="self-start sm:self-center shrink-0">
+                    <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+                    Refresh
+                </Button>
+            </CardHeader>
+            <CardContent>
+                {isLoading ? (
+                    <div className="rounded-xl border border-border/40 overflow-hidden bg-background/30 backdrop-blur-sm">
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="border-white/5 hover:bg-transparent">
+                                    <TableHead className="text-muted-foreground/70">Label</TableHead>
+                                    <TableHead className="text-muted-foreground/70">Type</TableHead>
+                                    <TableHead className="text-muted-foreground/70">Link</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {Array.from({ length: 4 }).map((_, i) => (
+                                    <TableRow key={i} className="border-white/5">
+                                        <TableCell><div className="h-4 bg-muted/40 rounded animate-pulse w-32" /></TableCell>
+                                        <TableCell><div className="h-4 bg-muted/40 rounded animate-pulse w-20" /></TableCell>
+                                        <TableCell><div className="h-4 bg-muted/40 rounded animate-pulse w-48" /></TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                ) : buttons.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground border-2 border-dashed border-border/40 rounded-2xl bg-muted/5">
+                        <MousePointer className="w-12 h-12 mx-auto mb-4 opacity-20 text-emerald-500" />
+                        <p className="text-base font-medium">No buttons found.</p>
+                        <p className="text-sm opacity-70">Re-ingest your website to extract buttons.</p>
+                    </div>
+                ) : (
+                    <div className="rounded-xl border border-border/40 overflow-hidden overflow-x-auto bg-background/30 backdrop-blur-sm">
+                        <ScrollArea className="h-[320px]">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="border-white/5 hover:bg-transparent">
+                                        <TableHead className="text-muted-foreground/70">Label</TableHead>
+                                        <TableHead className="text-muted-foreground/70">Type</TableHead>
+                                        <TableHead className="text-muted-foreground/70">Link / URL</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {buttons.map((btn, i) => (
+                                        <TableRow key={i} className="border-white/5 hover:bg-white/5 transition-colors">
+                                            <TableCell className="font-medium max-w-[180px] truncate" title={btn.text}>
+                                                <div className="flex items-center gap-2">
+                                                    <MousePointer className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                                    {btn.text}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                {btn.actionType && (
+                                                    <Badge variant="outline" className={`text-[10px] capitalize ${ACTION_TYPE_COLORS[btn.actionType] || ACTION_TYPE_COLORS.navigation}`}>
+                                                        {btn.actionType}
+                                                    </Badge>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="max-w-[280px] truncate text-xs">
+                                                {btn.href ? (
+                                                    <a href={btn.href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-500/80 hover:text-blue-400 hover:underline">
+                                                        <span className="truncate">{btn.href}</span>
+                                                        <ExternalLink className="w-3 h-3 shrink-0 opacity-50" />
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-muted-foreground/40">—</span>
+                                                )}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </ScrollArea>
+                    </div>
+                )}
+            </CardContent>
+            <CardFooter className="bg-muted/30 text-xs text-muted-foreground border-t border-border/20 p-4">
+                Total Buttons: <span className="ml-1 font-semibold text-foreground">{isLoading ? '...' : buttons.length}</span>
+            </CardFooter>
+        </Card>
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Scraped Pages Card (original)
+// ---------------------------------------------------------------------------
 function ScrapedPagesCard({
     title,
     description,

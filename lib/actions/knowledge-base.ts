@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export async function getAgentKnowledgeBase(agentId: string) {
     const supabase = await createClient();
@@ -96,4 +97,94 @@ export async function getAgentKnowledgeBase(agentId: string) {
     });
 
     return { success: true, data: Array.from(uniquePages.values()) };
+}
+
+export interface ScrapedButton {
+    text: string;
+    href?: string;
+    actionType?: string;
+    pageUrl?: string;
+}
+
+export interface ScrapedImage {
+    src: string;
+    alt?: string;
+    type?: string;
+    pageUrl?: string;
+}
+
+/**
+ * Returns all unique buttons and images scraped for the given agent's website.
+ */
+export async function getAgentMediaAssets(agentId: string): Promise<{
+    success: boolean;
+    buttons: ScrapedButton[];
+    images: ScrapedImage[];
+    error?: string;
+}> {
+    // Need the agent URL first
+    const supabase = await createClient();
+    const { data: agent, error: agentError } = await supabase
+        .from('agents')
+        .select('settings')
+        .eq('id', agentId)
+        .single();
+
+    if (agentError || !agent) {
+        return { success: false, buttons: [], images: [], error: 'Agent not found' };
+    }
+
+    const sourceUrl = (agent.settings as any)?.url;
+    if (!sourceUrl) {
+        return { success: true, buttons: [], images: [] };
+    }
+
+    let urlWithSlash = sourceUrl;
+    let urlWithoutSlash = sourceUrl;
+    try {
+        const normalized = new URL(sourceUrl).href;
+        urlWithSlash = normalized;
+        urlWithoutSlash = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+    } catch { /* use as-is */ }
+
+    // Use service client so we can read all embeddings regardless of RLS
+    const serviceClient = createServiceClient();
+    const { data, error } = await serviceClient
+        .from('website_embeddings')
+        .select('page_url, metadata')
+        .in('website_url', [urlWithSlash, urlWithoutSlash]);
+
+    if (error) {
+        return { success: false, buttons: [], images: [], error: error.message };
+    }
+
+    const seenButtons = new Map<string, boolean>();
+    const seenImages = new Set<string>();
+    const buttons: ScrapedButton[] = [];
+    const images: ScrapedImage[] = [];
+
+    for (const row of data || []) {
+        const meta = (row.metadata || {}) as any;
+
+        if (Array.isArray(meta.buttons)) {
+            for (const b of meta.buttons) {
+                const key = `${b.text}_${b.href || ''}`;
+                if (!seenButtons.has(key)) {
+                    seenButtons.set(key, true);
+                    buttons.push({ text: b.text, href: b.href, actionType: b.actionType, pageUrl: row.page_url });
+                }
+            }
+        }
+
+        if (Array.isArray(meta.images)) {
+            for (const img of meta.images) {
+                if (!seenImages.has(img.src)) {
+                    seenImages.add(img.src);
+                    images.push({ src: img.src, alt: img.alt, type: img.type, pageUrl: row.page_url });
+                }
+            }
+        }
+    }
+
+    return { success: true, buttons, images };
 }

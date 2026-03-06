@@ -154,10 +154,10 @@ export class ImageExtractor {
             return { type: 'product', confidence: 0.85 };
           }
 
-          // Decorative (small images, icons, tracking pixels)
+          // Decorative — only flag obvious tracking/icon assets, not images with empty alt
           if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') ||
               lowerSrc.includes('tracking') || lowerSrc.includes('spacer') ||
-              alt === '' || alt.length < 3) {
+              lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
             return { type: 'decorative', confidence: 0.7 };
           }
 
@@ -307,10 +307,11 @@ export class ImageExtractor {
       return { type: 'product', confidence: 0.85 };
     }
 
-    // Decorative (small images, icons, tracking pixels)
+    // Decorative (icons, tracking pixels, spacers) — do NOT mark as decorative
+    // just because alt text is empty. Many real photos lack alt text.
     if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') ||
         lowerSrc.includes('tracking') || lowerSrc.includes('spacer') ||
-        alt === '' || alt.length < 3) {
+        lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
       return { type: 'decorative', confidence: 0.7 };
     }
 
