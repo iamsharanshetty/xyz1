@@ -149,7 +149,7 @@ function CreateAgentPageContent() {
    * Poll job status from Trigger.dev
    */
   const pollJobStatus = async (jobId: string) => {
-    const maxAttempts = 3600; // Poll for up to 30 minutes (3600 × 500ms = 30 minutes)
+    const maxAttempts = 600; // Poll for up to 30 minutes (600 × 3000ms = 30 minutes)
     let attempts = 0;
 
     const poll = async () => {
@@ -288,14 +288,11 @@ function CreateAgentPageContent() {
       }
     };
 
-    // Start polling immediately, then every 500ms for real-time updates
+    // Start polling immediately, then every 3 seconds as fallback
+    // Note: Supabase Realtime subscription handles most updates, polling is just a fallback
     poll();
-
-    // Clear existing interval if any
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
-    }
-    pollingIntervalRef.current = setInterval(poll, 500); // Fast polling for real-time progress
+    // Use longer interval since Realtime subscription is primary mechanism
+    pollingIntervalRef.current = setInterval(poll, 3000); // 3 second fallback polling
   };
 
   /**

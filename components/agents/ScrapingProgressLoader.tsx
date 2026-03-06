@@ -109,8 +109,9 @@ export function ScrapingProgressLoader({
         // Initial fetch
         fetchProgress();
 
-        // Poll every 500ms for real-time updates
-        timer.id = setInterval(fetchProgress, 500);
+        // Poll every 2 seconds for updates (reduced from 500ms to reduce server load)
+        // Note: Supabase Realtime should handle most updates, polling is fallback
+        timer.id = setInterval(fetchProgress, 2000);
 
         return () => {
             clearTimer();

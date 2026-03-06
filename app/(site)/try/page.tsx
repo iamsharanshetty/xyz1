@@ -288,7 +288,8 @@ function CreateAgentPageContent() {
 
     // Start polling immediately, then every 500ms for real-time updates
     poll();
-    pollingIntervalRef.current = setInterval(poll, 500); // Fast polling for real-time progress
+    // Use longer interval since Supabase Realtime subscription handles most updates
+    pollingIntervalRef.current = setInterval(poll, 3000); // 3 second fallback polling
   };
 
   /**

@@ -150,6 +150,41 @@ IMPORTANT: When the user asks about booking, contacting, purchasing, or similar 
   }
 
   /**
+   * Format available actions (buttons) for prompt
+   */
+  private formatAvailableActions(actions: { buttons?: any[]; images?: any[] }): string {
+    if (!actions || (!actions.buttons || actions.buttons.length === 0) && (!actions.images || actions.images.length === 0)) {
+      return "No specific actions available.";
+    }
+
+    let text = "";
+    
+    if (actions.buttons && actions.buttons.length > 0) {
+      text += "Available Actions/Buttons:\n";
+      actions.buttons.forEach((button, idx) => {
+        text += `${idx + 1}. [${button.actionType.toUpperCase()}] ${button.text}`;
+        if (button.href) {
+          text += ` (${button.href})`;
+        }
+        text += "\n";
+      });
+    }
+    
+    if (actions.images && actions.images.length > 0) {
+      text += "\nAvailable Images:\n";
+      actions.images.forEach((image, idx) => {
+        text += `${idx + 1}. [${image.type.toUpperCase()}] ${image.alt || image.title || 'Image'}`;
+        if (image.src) {
+          text += ` (${image.src})`;
+        }
+        text += "\n";
+      });
+    }
+    
+    return text;
+  }
+
+  /**
    * Get default values for optional context fields
    */
   private getDefaultValues(context: AgentContext): {

@@ -9,6 +9,7 @@ import { config } from "@/lib/config";
 import { CacheService } from "./cache";
 import { LangChainService } from "./langchainService";
 import { CRMService } from "./crmService";
+import { EmbeddingService } from "./embeddings";
 import type { AgentSettings, LeadData } from "@/types/agent";
 import { AGENT_SETTINGS_DEFAULTS } from "@/types/agent";
 import { parsePhoneNumber, isValidPhoneNumber } from "libphonenumber-js";
