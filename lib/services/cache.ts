@@ -1,7 +1,6 @@
 // lib/services/cache.ts
 import { createClient } from "@/lib/supabase/server";
-import { logger } from "@/lib/utils/logger";
-import { Database } from "@/lib/database.types";
+
 
 
 interface CacheEntry {

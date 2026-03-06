@@ -25,8 +25,8 @@ interface UsageStats {
 
 export default function RealtimeBilling({ initialProfile }: { initialProfile: Profile | null }) {
     const [profile, setProfile] = useState<Profile | null>(initialProfile);
-    const [usage, setUsage] = useState<UsageStats | null>(null);
-    const [usageError, setUsageError] = useState(false);
+    const [_usage, setUsage] = useState<UsageStats | null>(null);
+    const [_usageError, setUsageError] = useState(false);
     const supabase = createClient();
     const router = useRouter();
 

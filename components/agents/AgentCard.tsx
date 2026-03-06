@@ -46,7 +46,7 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // We can rely on realtime / page refresh from actions, so simple state is enough for confirmation
-  const router = useRouter();
+  const _router = useRouter();
 
   const handleDuplicate = async () => {
     setIsLoading(true);

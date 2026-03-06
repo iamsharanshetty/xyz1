@@ -168,7 +168,7 @@ export const PUT = withRateLimit(crmRateLimiter, crmSyncHandler);
  * GET /api/v2/crm/status - Get CRM integration status
  * Rate Limited: 10 requests per minute per IP
  */
-async function crmStatusHandler(request: NextRequest) {
+async function crmStatusHandler(_request: NextRequest) {
   try {
     const crmService = new CRMService();
 

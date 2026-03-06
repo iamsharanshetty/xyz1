@@ -1,12 +1,12 @@
 import { Sidebar } from "@/components/Sidebar"
 import { MobileNav } from "@/components/MobileNav"
-import { ChevronDown } from "lucide-react"
+
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { DynamicPageTitle } from "@/components/DynamicPageTitle"
+
 import { UserNav } from "@/components/dashboard/UserNav"
 import { createClient } from "@/lib/supabase/server"
 import { cookies } from "next/headers"
-import { redirect } from "next/navigation"
+
 import { TeamSwitcher } from "@/components/dashboard/TeamSwitcher"
 
 export default async function DashboardLayout({

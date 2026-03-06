@@ -8,7 +8,7 @@ import { Menu, X, Sparkles } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/Button"
+
 import { NeonButton } from "@/components/ui/NeonButton"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { createClient } from "@/lib/supabase/client"

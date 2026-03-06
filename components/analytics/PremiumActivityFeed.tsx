@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ScrollArea } from "@/components/ui/ScrollArea";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
+
 import { Badge } from "@/components/ui/Badge";
 import { MessageSquare, MousePointerClick, UserPlus, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ const getIcon = (type: string) => {
     }
 };
 
-const getBadgeVariant = (type: string) => {
+const _getBadgeVariant = (type: string) => {
     switch (type) {
         case "message":
             return "default";

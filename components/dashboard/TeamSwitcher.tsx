@@ -4,7 +4,6 @@ import * as React from "react"
 import { createClient } from "@/lib/supabase/client"
 import {
     ChevronsUpDown,
-    Users,
     Building2,
     Check,
     Loader2
@@ -42,7 +41,7 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
     const router = useRouter()
 
     // Manual refresh for real-time feel
-    const refreshOrgs = React.useCallback(async () => {
+    const _refreshOrgs = React.useCallback(async () => {
         try {
             const freshOrgs = await getUserOrganizations();
             setUserOrgs(freshOrgs);

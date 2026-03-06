@@ -56,7 +56,7 @@ export async function getAgentKnowledgeBase(agentId: string) {
 
         // 3. Fetch distinct files for this Agent (uploaded docs)
         // Files have metadata->>agentId = agentId and metadata->>sourceType = 'file'
-        const { data: fileEmbeddings, error: fileError } = await supabase
+        const { data: fileEmbeddings, error: _fileError } = await supabase
             .from('website_embeddings')
             .select('page_url, created_at, metadata')
             .eq('metadata->>agentId', agentId)

@@ -4,14 +4,14 @@ import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
-import { updateSettings } from "@/lib/actions/settings";
+
 import { createClient } from "@/lib/supabase/client";
 import { Loader2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { showError, showSuccess } from "@/lib/utils/notifications";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/utils/logger";
-import Image from "next/image";
+
 
 import { Organization } from "@/types/organization";
 

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
-import { AIAgentService } from "@/lib/services/aiAgent";
+
 import { withRateLimit, leadsRateLimiter } from "@/lib/middleware/rateLimiter";
 
 /**

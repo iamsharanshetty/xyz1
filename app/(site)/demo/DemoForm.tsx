@@ -18,11 +18,11 @@ export function DemoForm() {
 
         const formData = new FormData(e.currentTarget);
         const data = {
-            firstName: formData.get("firstName"),
-            lastName: formData.get("lastName"),
-            email: formData.get("email"),
-            website: formData.get("website"),
-            goals: formData.get("goals"),
+            firstName: formData.get("firstName") as string | null,
+            lastName: formData.get("lastName") as string | null,
+            email: formData.get("email") as string | null,
+            website: formData.get("website") as string | null,
+            goals: formData.get("goals") as string | null,
         };
 
         try {

@@ -565,7 +565,7 @@ export class AIAgentService {
     }
 
     // Company extraction
-    const { isValidCompanyName, isValidPhone } = require("@/lib/utils/validation");
+    const { isValidCompanyName, _isValidPhone } = require("@/lib/utils/validation");
 
     for (const pattern of AIAgentService.COMPANY_PATTERNS) {
       const companyMatch = message.match(pattern);

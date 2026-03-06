@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/Card";
 import { CreditCard, Plus, Trash2, Loader2 } from "lucide-react";
 import { AddPaymentMethodModal } from "@/components/billing/AddPaymentMethodModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";

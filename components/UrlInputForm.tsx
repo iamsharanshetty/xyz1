@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, CheckCircle, Globe } from "lucide-react";
+import { CheckCircle, Globe } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+
 import { validateUrl as importValidateUrl } from "@/lib/validation";
 
 export function UrlInputForm() {

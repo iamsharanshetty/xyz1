@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
-import { logger } from "@/lib/utils/logger";
+
 import {
   withRateLimit,
   analyticsRateLimiter,

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react"
 import { useChat } from "@ai-sdk/react"
-import type { Message } from "ai"
+
 import ReactMarkdown from "react-markdown"
 import {
     PromptInput,
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/PromptInput"
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid } from "lucide-react"
+import { ArrowLeft, Globe, Bot, Send } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -23,7 +23,7 @@ import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary"
-import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex, hexToHsl } from "@/lib/utils/colors"
+import { generateTheme, hexWithAlpha, darkenHex, hexToHsl } from "@/lib/utils/colors"
 import { sanitizeCssValue } from "@/lib/utils/validation"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
@@ -114,7 +114,7 @@ function AgentChatContent({
 
     // ── Live Streaming Overrides ──
     const agentName = decodeHTMLEntities(searchParams.get('name') || propAgentName)
-    const welcomeMessage = decodeHTMLEntities(searchParams.get('welcome') || propWelcome)
+    const _welcomeMessage = decodeHTMLEntities(searchParams.get('welcome') || propWelcome)
     const overLogo = searchParams.get('logo') || propLogoUrl
     const overPrimary = searchParams.get('primary') || propPrimaryColor
     const overSecondary = searchParams.get('secondary') || propSecondaryColor
@@ -176,7 +176,7 @@ function AgentChatContent({
     }, [isPreview, overLogo, overPrimary, overSecondary, overBg, overFont, searchParams])
 
     const chatBubbleShape = isPreview ? overShape : overShape
-    const headerStyle = isPreview ? overHeader : overHeader
+    const _headerStyle = isPreview ? overHeader : overHeader
     const suggestedQuestions = isPreview ? overQuestions : overQuestions
 
     // Auto-fetch branding

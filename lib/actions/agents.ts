@@ -1129,7 +1129,7 @@ export async function getTrafficData() {
       let formattedDate = "";
       try {
         formattedDate = date.toISOString().split("T")[0];
-      } catch (e) {
+      } catch {
         formattedDate = new Date().toISOString().split("T")[0];
       }
       return {
@@ -1395,7 +1395,7 @@ export async function getAnalyticsEvents(orgId?: string) {
   const agentIds = agents?.map(a => a.id) || [];
   if (agentIds.length === 0) return [];
 
-  const { data, error } = await supabase
+  const { data, error: _error } = await supabase
     .from("analytics_events")
     .select("id, event_type, created_at, metadata")
     .in("agent_id", agentIds)

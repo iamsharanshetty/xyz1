@@ -13,7 +13,7 @@ interface SecurityAccessCardProps {
 }
 
 export function SecurityAccessCard({ email: initialEmail }: SecurityAccessCardProps) {
-    const [currentEmail, setCurrentEmail] = useState(initialEmail);
+    const [currentEmail, _setCurrentEmail] = useState(initialEmail);
     const [newEmail, setNewEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirm, setConfirm] = useState("");

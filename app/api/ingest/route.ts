@@ -1,10 +1,10 @@
 // app/api/ingest/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+
 import { WebScraper } from "@/lib/services/scraper";
 import { BrowserScraper } from "@/lib/services/browserScraper";
 import { EmbeddingService } from "@/lib/services/embeddings";
-import { config } from "@/lib/config";
+
 import { createClient } from "@/lib/supabase/server";
 import {
   validateAndSanitizeUrl,

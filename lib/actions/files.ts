@@ -61,7 +61,7 @@ export async function uploadFile(formData: FormData) {
         const fileBuffer = Buffer.from(fileArrayBuffer);
 
         // Upload options
-        const { data: uploadData, error: uploadError } = await supabase.storage
+        const { data: _uploadData, error: uploadError } = await supabase.storage
             .from('agent-documents')
             .upload(fileName, fileBuffer, {
                 contentType: file.type,

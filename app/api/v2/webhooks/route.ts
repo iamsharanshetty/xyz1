@@ -73,7 +73,7 @@ async function webhookPostHandler(request: NextRequest) {
     let body;
     try {
       body = JSON.parse(payload);
-    } catch (e) {
+    } catch {
       throw new ValidationError("Invalid JSON payload");
     }
 
@@ -269,7 +269,7 @@ async function validateWebhookResponse(
 /**
  * ✅ NEW: Verify webhook signature (for webhooks that support it)
  */
-export function verifyWebhookSignature(
+function verifyWebhookSignature(
   payload: string,
   signature: string,
   secret: string

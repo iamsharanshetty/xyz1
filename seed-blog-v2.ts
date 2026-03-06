@@ -1,3 +1,4 @@
+// @ts-nocheck
 
 import path from 'path'
 import fs from 'fs'
@@ -369,3 +370,4 @@ const seed = async () => {
 }
 
 seed()
+

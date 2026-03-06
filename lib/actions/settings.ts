@@ -92,7 +92,7 @@ export async function updateSettings(updates: OnboardingUpdates) {
         // 3. Update profile
         const { error: updateError } = await supabase
             .from("profiles")
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
             .update({ onboarding_answers: newAnswers as any })
             .eq("id", user.id);
 

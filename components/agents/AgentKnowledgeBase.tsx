@@ -18,7 +18,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/Table";
-import { Badge } from "@/components/ui/Badge";
+
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { showError, showSuccess } from "@/lib/utils/notifications";
@@ -230,7 +230,7 @@ export function AgentKnowledgeBase({ agent }: AgentKnowledgeBaseProps) {
             } else {
                 showError(result.error || "Unknown error");
             }
-        } catch (error) {
+        } catch {
             showError('Failed to delete file');
         }
     };

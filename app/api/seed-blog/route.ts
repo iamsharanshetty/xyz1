@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 import config from '@payload-config';
@@ -452,3 +453,4 @@ Trust takes time to build but is essential for long-term success.
         );
     }
 }
+

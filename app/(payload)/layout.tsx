@@ -9,11 +9,10 @@ import { serverFunction } from './admin/serverFunction'
 
 type Args = {
     params: Promise<any>
-    searchParams: Promise<any>
 }
 
-export async function generateMetadata({ params, searchParams }: Args): Promise<Metadata> {
-    return generatePageMetadata({ config: configPromise, params, searchParams })
+export async function generateMetadata({ params }: Args): Promise<Metadata> {
+    return generatePageMetadata({ config: configPromise, params, searchParams: Promise.resolve({}) })
 }
 
 const Layout = ({ children }: { children: React.ReactNode }) => {

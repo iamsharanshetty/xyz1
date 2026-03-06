@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { MessageCircle, User, Bot, ExternalLink, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatDistanceToNow } from "date-fns";
-import { cn } from "@/lib/utils";
+
 import ReactMarkdown from "react-markdown";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import {
@@ -14,7 +14,6 @@ import {
     DialogContent,
     DialogHeader,
     DialogTitle,
-    DialogDescription,
 } from "@/components/ui/Dialog";
 
 interface Message {
