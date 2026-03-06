@@ -103,13 +103,13 @@ function CreateAgentPageContent() {
 
             const totalProgress = Math.round(scrapingProgress + processingProgress);
 
-            setRealProgress(totalProgress);
-            setPagesScraped(newData.pages_scraped);
-            setPagesProcessed(newData.pages_processed);
+            setRealProgress((prev) => Math.max(prev, totalProgress));
+            setPagesScraped((prev) => Math.max(prev, newData.pages_scraped));
+            setPagesProcessed((prev) => Math.max(prev, newData.pages_processed));
 
             // Map progress to steps
             const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
-            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+            setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
 
             if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
               setRealProgress(100);
@@ -177,26 +177,26 @@ function CreateAgentPageContent() {
 
           // Update progress indicator based on job progress
           if (progress !== undefined) {
-            // Store real progress percentage
+            // Store real progress percentage monotonically
             console.log("✅ Progress value received:", progress);
-            setRealProgress(Math.round(progress));
+            setRealProgress((prev) => Math.max(prev, Math.round(progress)));
 
             if (jobResult && jobResult.pagesProcessed !== undefined) {
-              setPagesProcessed(jobResult.pagesProcessed);
+              setPagesProcessed((prev) => Math.max(prev, jobResult.pagesProcessed));
             } else if (result.data.pagesProcessed !== undefined) {
-              setPagesProcessed(result.data.pagesProcessed);
+              setPagesProcessed((prev) => Math.max(prev, result.data.pagesProcessed));
             }
 
             if (jobResult && jobResult.pagesScraped !== undefined) {
-              setPagesScraped(jobResult.pagesScraped);
+              setPagesScraped((prev) => Math.max(prev, jobResult.pagesScraped));
             } else if (result.data.pagesScraped !== undefined) {
-              setPagesScraped(result.data.pagesScraped);
+              setPagesScraped((prev) => Math.max(prev, result.data.pagesScraped));
             }
 
             const stepIndex = Math.floor(
               (progress / 100) * PROGRESS_STEPS.length
             );
-            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+            setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
             console.log(
               `Progress: ${progress}% - Step ${stepIndex + 1}/${PROGRESS_STEPS.length
               }`

@@ -78,7 +78,13 @@ export function ScrapingProgressLoader({
                 }
 
                 if (result.success && result.data) {
-                    setProgress(result.data);
+                    setProgress((prev) => {
+                        // Ensure percentage never goes backwards visually (fixes jiggling)
+                        if (prev && result.data.percentage < prev.percentage && result.data.status !== "failed" && result.data.status !== "completed") {
+                            return { ...result.data, percentage: prev.percentage };
+                        }
+                        return result.data;
+                    });
 
                     // Check if completed
                     if (result.data.status === 'completed') {
