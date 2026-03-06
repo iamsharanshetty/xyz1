@@ -63,6 +63,8 @@ export async function generateContentEmbeddings(
                     {
                         title: page.title,
                         scrapedAt: new Date().toISOString(),
+                        buttons: page.buttons || [],
+                        images: page.images || [],
                     },
                     supabase
                 );

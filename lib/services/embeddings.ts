@@ -468,6 +468,10 @@ export class EmbeddingService {
 
     const embeddings = await generateEmbeddings(augmentedChunks);
 
+    // Extract buttons and images from metadata if present
+    const buttons = metadata?.buttons || [];
+    const images = metadata?.images || [];
+
     // Prepare records for insertion
     const records = chunks.map((chunk, index) => ({
       website_url: websiteUrl,
@@ -478,6 +482,11 @@ export class EmbeddingService {
         ...metadata,
         chunkIndex: index,
         totalChunks: chunks.length,
+        // Store buttons and images in first chunk only (to avoid duplication)
+        ...(index === 0 && {
+          buttons: buttons.length > 0 ? buttons : undefined,
+          images: images.length > 0 ? images : undefined,
+        }),
       },
     }));
 
@@ -493,6 +502,119 @@ export class EmbeddingService {
       chunksCreated: records.length,
       chunksSkipped: 0
     };
+  }
+
+  /**
+   * Get buttons for a website or specific page
+   */
+  async getPageButtons(
+    websiteUrl: string,
+    pageUrl?: string,
+    supabase: any = null
+  ): Promise<any[]> {
+    if (!supabase) supabase = createServiceClient();
+    
+    try {
+      let query = supabase
+        .from("website_embeddings")
+        .select("metadata")
+        .eq("website_url", websiteUrl);
+      
+      if (pageUrl) {
+        query = query.eq("page_url", pageUrl);
+      }
+      
+      const { data, error } = await query;
+      
+      if (error) {
+        logger.warn("Failed to retrieve buttons", { error });
+        return [];
+      }
+      
+      // Extract buttons from metadata (stored in first chunk)
+      const buttons: any[] = [];
+      const seen = new Map<string, boolean>();
+      
+      for (const item of data || []) {
+        const metadata = item.metadata || {};
+        if (metadata.buttons && Array.isArray(metadata.buttons)) {
+          for (const button of metadata.buttons) {
+            const key = `${button.text}_${button.href || ''}`;
+            if (!seen.has(key)) {
+              seen.set(key, true);
+              buttons.push(button);
+            }
+          }
+        }
+      }
+      
+      return buttons;
+    } catch (error) {
+      logger.warn("Error retrieving buttons", { error });
+      return [];
+    }
+  }
+
+  /**
+   * Get images for a website or specific page
+   */
+  async getPageImages(
+    websiteUrl: string,
+    pageUrl?: string,
+    supabase: any = null
+  ): Promise<any[]> {
+    if (!supabase) supabase = createServiceClient();
+    
+    try {
+      let query = supabase
+        .from("website_embeddings")
+        .select("metadata")
+        .eq("website_url", websiteUrl);
+      
+      if (pageUrl) {
+        query = query.eq("page_url", pageUrl);
+      }
+      
+      const { data, error } = await query;
+      
+      if (error) {
+        logger.warn("Failed to retrieve images", { error });
+        return [];
+      }
+      
+      // Extract images from metadata (stored in first chunk)
+      const images: any[] = [];
+      const seen = new Set<string>();
+      
+      for (const item of data || []) {
+        const metadata = item.metadata || {};
+        if (metadata.images && Array.isArray(metadata.images)) {
+          for (const image of metadata.images) {
+            if (!seen.has(image.src)) {
+              seen.add(image.src);
+              images.push(image);
+            }
+          }
+        }
+      }
+      
+      return images;
+    } catch (error) {
+      logger.warn("Error retrieving images", { error });
+      return [];
+    }
+  }
+
+  /**
+   * Get buttons filtered by action type
+   */
+  async getButtonsByActionType(
+    websiteUrl: string,
+    actionType: string,
+    supabase: any = null
+  ): Promise<any[]> {
+    const allButtons = await this.getPageButtons(websiteUrl, undefined, supabase);
+    return allButtons.filter((button: any) => button.actionType === actionType);
   }
 
   private splitIntoChunks(text: string, chunkSize: number): string[] {

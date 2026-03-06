@@ -94,6 +94,13 @@ IMPORTANT INSTRUCTIONS:
 7. [CRITICAL] If you see content marked with "[File: ...]", this is from the user's uploaded documents. PRIORITIZE this information to answer questions about specific files, documents, resumes, or letters.
 === END WEBSITE INFORMATION ===`;
 
+    // Add available actions section if buttons are provided
+    templateString += `\n\n=== AVAILABLE ACTIONS ===
+{availableActions}
+
+IMPORTANT: When the user asks about booking, contacting, purchasing, or similar actions, you can reference the available buttons/actions above. Mention them naturally in your response (e.g., "You can book an appointment using the button below" or "Click the contact button to get in touch"). Only mention actions that are relevant to the user's query.
+=== END AVAILABLE ACTIONS ===`;
+
     // Lead capture...
     templateString += `\n\nLEAD CAPTURE: If the user expresses interest (e.g., wants a demo, quote, more information, or to purchase), politely ask for their contact information.`;
 
@@ -112,6 +119,7 @@ IMPORTANT INSTRUCTIONS:
       "tone",
       "customInstructions",
       "context",
+      "availableActions",
       "conversationHistory",
       "userMessage",
     ];
@@ -232,6 +240,11 @@ IMPORTANT INSTRUCTIONS:
         context.conversationHistory
       );
 
+      // Format available actions if provided
+      const availableActionsText = (context as any).availableActions 
+        ? this.formatAvailableActions((context as any).availableActions)
+        : "No specific actions available.";
+
       logger.debug("Invoking LangChain agent", {
         contextLength: contextText.length,
         historyLength: conversationHistoryText.length,
@@ -244,6 +257,7 @@ IMPORTANT INSTRUCTIONS:
       // Invoke the chain with properly mapped inputs
       const response = await chain.invoke({
         context: contextText,
+        availableActions: availableActionsText,
         conversationHistory: conversationHistoryText,
         userMessage: userMessage,
       });
@@ -339,8 +353,14 @@ IMPORTANT INSTRUCTIONS:
         context.conversationHistory
       );
 
+      // Format available actions if provided
+      const availableActionsText = (context as any).availableActions 
+        ? this.formatAvailableActions((context as any).availableActions)
+        : "No specific actions available.";
+
       const stream = await chain.stream({
         context: contextText,
+        availableActions: availableActionsText,
         conversationHistory: conversationHistoryText,
         userMessage: userMessage,
       });

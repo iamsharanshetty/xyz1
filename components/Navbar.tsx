@@ -131,15 +131,22 @@ export function Navbar({ forceScrolled }: { forceScrolled?: boolean }) {
                                                 Log in
                                             </NeonButton>
                                         </Link>
-                                        <NeonButton
+                                        <button
                                             onClick={handleCreateAgent}
-                                            variant="solid"
-                                            size="sm"
-                                            className="rounded-full px-6 transition-all duration-300 transform hover:-translate-y-0.5 flex items-center gap-2"
+                                            className={cn(
+                                                "relative px-5 py-2.5 rounded-full overflow-hidden",
+                                                "bg-gradient-to-r from-primary via-primary to-purple-600 text-white font-semibold text-sm",
+                                                "transition-all duration-300 hover:scale-105 active:scale-95",
+                                                "flex items-center gap-2 group",
+                                                "shadow-[0_4px_16px_rgba(139,92,246,0.4)] hover:shadow-[0_6px_24px_rgba(139,92,246,0.6)]",
+                                                "border border-white/20 hover:border-white/30",
+                                                "before:absolute before:inset-0 before:bg-gradient-to-r before:from-white/0 before:via-white/30 before:to-white/0 before:opacity-0 hover:before:opacity-100 before:transition-opacity before:duration-500 before:-translate-x-full hover:before:translate-x-full",
+                                                "after:absolute after:inset-0 after:bg-gradient-to-br after:from-white/10 after:to-transparent after:opacity-0 hover:after:opacity-100 after:transition-opacity after:duration-300"
+                                            )}
                                         >
-                                            <Sparkles className="h-4 w-4" />
-                                            Create your agent
-                                        </NeonButton>
+                                            <Sparkles className="h-4 w-4 relative z-10 group-hover:rotate-12 group-hover:scale-110 transition-all duration-300" />
+                                            <span className="relative z-10">Create your agent</span>
+                                        </button>
                                     </>
                                 )}
                             </div>
@@ -177,15 +184,22 @@ export function Navbar({ forceScrolled }: { forceScrolled?: boolean }) {
                                 </Link>
                             ))}
                             <div className="flex flex-col gap-4 mt-8">
-                                <NeonButton
+                                <button
                                     onClick={handleCreateAgent}
-                                    variant="solid"
-                                    className="w-full justify-center flex items-center gap-2"
-                                    size="lg"
+                                    className={cn(
+                                        "relative w-full px-6 py-3.5 rounded-full overflow-hidden",
+                                        "bg-gradient-to-r from-primary via-primary to-purple-600 text-white font-semibold",
+                                        "transition-all duration-300 hover:scale-[1.02] active:scale-98",
+                                        "flex items-center justify-center gap-2 group",
+                                        "shadow-[0_4px_16px_rgba(139,92,246,0.4)] hover:shadow-[0_6px_24px_rgba(139,92,246,0.6)]",
+                                        "border border-white/20 hover:border-white/30",
+                                        "before:absolute before:inset-0 before:bg-gradient-to-r before:from-white/0 before:via-white/30 before:to-white/0 before:opacity-0 hover:before:opacity-100 before:transition-opacity before:duration-500 before:-translate-x-full hover:before:translate-x-full",
+                                        "after:absolute after:inset-0 after:bg-gradient-to-br after:from-white/10 after:to-transparent after:opacity-0 hover:after:opacity-100 after:transition-opacity after:duration-300"
+                                    )}
                                 >
-                                    <Sparkles className="h-5 w-5" />
-                                    Create your agent
-                                </NeonButton>
+                                    <Sparkles className="h-5 w-5 relative z-10 group-hover:rotate-12 group-hover:scale-110 transition-all duration-300" />
+                                    <span className="relative z-10">Create your agent</span>
+                                </button>
                                 <Link href="/login" onClick={() => setIsMenuOpen(false)}>
                                     <NeonButton variant="ghost" className="w-full justify-center" size="lg">
                                         Log in

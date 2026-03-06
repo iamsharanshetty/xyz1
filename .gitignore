@@ -50,3 +50,4 @@ app/api/test-parser/route.ts
 
 .trigger
 
+.pnpm-store/

@@ -420,23 +420,23 @@ function CreateAgentPageContent() {
 
       {/* Step 1: Input */}
       {step === "input" && (
-        <div className="w-full max-w-2xl space-y-8 text-center">
-          <div className="space-y-3">
-            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400">
+        <div className="w-full max-w-6xl space-y-10 text-center">
+          <div className="space-y-4">
+            <h1 className="text-5xl font-bold tracking-tight sm:text-6xl text-foreground">
               Create New Agent
             </h1>
-            <p className="text-base text-muted-foreground max-w-md mx-auto leading-relaxed">
+            <p className="text-lg text-muted-foreground max-w-xl mx-auto leading-relaxed">
               Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
             </p>
           </div>
 
-          <Card className="border-purple-500/20 shadow-2xl shadow-purple-500/10 bg-card/80 backdrop-blur-sm overflow-hidden">
-            <CardContent className="p-8 space-y-7">
+          <Card className="border border-border/60 shadow-xl bg-card/95 backdrop-blur-xl overflow-hidden">
+            <CardContent className="p-10 space-y-8">
 
               {/* Website URL */}
-              <div className="space-y-2 text-left">
-                <label htmlFor="website-url" className="text-sm font-semibold text-foreground ml-1 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+              <div className="space-y-3 text-left">
+                <label htmlFor="website-url" className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary" />
                   Website URL
                 </label>
                 <div className="relative group">
@@ -448,55 +448,65 @@ function CreateAgentPageContent() {
                     placeholder="https://example.com"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    className="h-14 pl-12 text-base bg-secondary/50 border-border/60 focus-visible:ring-0 focus-visible:ring-offset-0 !ring-0 focus:border-primary/60 rounded-xl transition-all placeholder:text-muted-foreground"
+                    className="h-14 pl-12 text-base bg-background border-border focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:ring-offset-0 focus:border-primary rounded-xl transition-all placeholder:text-muted-foreground shadow-sm"
                     disabled={isLoading}
                     autoFocus
                   />
                 </div>
-                <p className="text-[11px] text-muted-foreground ml-1">We'll crawl and index up to 100 pages from this domain.</p>
+                <p className="text-xs text-muted-foreground">We'll crawl and index up to 100 pages from this domain.</p>
               </div>
 
               {/* Agent Personality */}
-              <div className="space-y-3 text-left">
-                <label className="text-sm font-semibold text-foreground ml-1 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block" />
+              <div className="space-y-4 text-left">
+                <label className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary" />
                   Agent Personality
                 </label>
                 <RadioGroup
                   value={selectedRole}
                   onValueChange={(value) => setSelectedRole(value as AgentRole)}
-                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-4"
                   disabled={isLoading}
                 >
                   {AGENT_ROLES.map((role) => {
                     const icons: Record<string, React.ReactNode> = {
-                      sales: <Sparkles className="w-4 h-4" />,
-                      support: <Bot className="w-4 h-4" />,
-                      custom: <Sparkles className="w-4 h-4" />,
+                      sales: <Sparkles className="w-5 h-5" />,
+                      support: <Bot className="w-5 h-5" />,
+                      custom: <Sparkles className="w-5 h-5" />,
                     };
                     return (
                       <label
                         key={role.id}
                         htmlFor={role.id}
                         className={cn(
-                          "relative flex flex-col gap-2 rounded-xl border p-4 cursor-pointer transition-all duration-200 hover:border-purple-500/50 hover:bg-purple-500/5 select-none",
+                          "relative flex flex-col gap-3 rounded-2xl border-2 p-5 cursor-pointer transition-all duration-300 hover:scale-[1.02] select-none group",
                           selectedRole === role.id
-                            ? "border-purple-500 bg-purple-500/10 ring-1 ring-purple-500/50 shadow-lg shadow-purple-500/10"
-                            : "border-border/50 bg-card"
+                            ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
+                            : "border-border bg-background hover:border-primary/30 hover:bg-accent/50"
                         )}
                       >
                         <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1 min-w-0 pr-2">
-                            <p className="font-semibold text-[15px] text-foreground leading-tight">{role.label}</p>
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className={cn(
+                              "w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300",
+                              selectedRole === role.id
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary"
+                            )}>
+                              {icons[role.id]}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-base text-foreground leading-tight">{role.label}</p>
+                            </div>
                           </div>
                           {selectedRole === role.id && (
-                            <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0 mt-0.5">
-                              <Check className="w-3 h-3 text-white" />
+                            <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center shrink-0 shadow-md">
+                              <Check className="w-4 h-4 text-white" />
                             </div>
                           )}
                         </div>
-                        <p className="text-[13px] text-muted-foreground leading-relaxed mt-1">{role.description}</p>
+                        <p className="text-sm text-muted-foreground leading-relaxed">{role.description}</p>
                       </label>
                     );
                   })}
@@ -511,26 +521,28 @@ function CreateAgentPageContent() {
                     transition={{ duration: 0.3, ease: "easeOut" }}
                     className="overflow-hidden"
                   >
-                    <div className="mt-3 rounded-xl border border-purple-500/20 bg-purple-500/5 p-5 space-y-4">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Sparkles className="w-4 h-4 text-purple-400" />
-                        <p className="text-sm font-semibold text-purple-400">Configure your custom persona</p>
+                    <div className="mt-4 rounded-2xl border-2 border-primary/20 bg-primary/5 p-6 space-y-5">
+                      <div className="flex items-center gap-2.5 mb-2">
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Sparkles className="w-4 h-4 text-primary" />
+                        </div>
+                        <p className="text-sm font-semibold text-foreground">Configure your custom persona</p>
                       </div>
 
                       {/* Role / Job Title */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">What role should this agent play?</label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">What role should this agent play?</label>
                         <Input
                           placeholder="e.g. Real Estate Advisor, Fitness Coach, Legal Assistant..."
                           value={customPersona.roleName}
                           onChange={(e) => setCustomPersona(p => ({ ...p, roleName: e.target.value }))}
-                          className="h-10 text-sm bg-background/50 border-border/60 focus:border-purple-500/50 rounded-lg"
+                          className="h-11 text-sm bg-background border-border focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-lg"
                         />
                       </div>
 
                       {/* Tone */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Preferred communication tone</label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">Preferred communication tone</label>
                         <div className="flex flex-wrap gap-2">
                           {["Professional", "Friendly", "Casual", "Formal", "Empathetic", "Concise"].map((t) => (
                             <button
@@ -538,10 +550,10 @@ function CreateAgentPageContent() {
                               type="button"
                               onClick={() => setCustomPersona(p => ({ ...p, tone: t.toLowerCase() }))}
                               className={cn(
-                                "px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
+                                "px-4 py-2 rounded-lg text-sm font-medium border transition-all",
                                 customPersona.tone === t.toLowerCase()
-                                  ? "bg-purple-500/15 text-purple-400 border-purple-500/40"
-                                  : "bg-background/50 border-border/50 text-muted-foreground hover:border-purple-500/30 hover:text-foreground"
+                                  ? "bg-primary/15 text-primary border-primary/40 shadow-sm"
+                                  : "bg-background border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
                               )}
                             >
                               {t}
@@ -551,25 +563,25 @@ function CreateAgentPageContent() {
                       </div>
 
                       {/* Key Topics */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Key topics this agent should specialise in</label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">Key topics this agent should specialise in</label>
                         <Input
                           placeholder="e.g. property listings, mortgage advice, market trends..."
                           value={customPersona.keyTopics}
                           onChange={(e) => setCustomPersona(p => ({ ...p, keyTopics: e.target.value }))}
-                          className="h-10 text-sm bg-background/50 border-border/60 focus:border-purple-500/50 rounded-lg"
+                          className="h-11 text-sm bg-background border-border focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-lg"
                         />
                       </div>
 
                       {/* Special Instructions */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Any special instructions or rules? <span className="opacity-60">(optional)</span></label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">Any special instructions or rules? <span className="opacity-60">(optional)</span></label>
                         <textarea
                           rows={3}
                           placeholder="e.g. Always recommend booking a consultation. Never discuss competitor products..."
                           value={customPersona.specialInstructions}
                           onChange={(e) => setCustomPersona(p => ({ ...p, specialInstructions: e.target.value }))}
-                          className="w-full rounded-lg border border-border/60 bg-background/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-purple-500/50 resize-none transition-colors"
+                          className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 resize-none transition-colors"
                         />
                       </div>
                     </div>
@@ -578,17 +590,18 @@ function CreateAgentPageContent() {
               </div>
 
               <Button
-                className="w-full h-13 text-base font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] mt-2"
+                className="w-full h-14 text-base font-semibold shadow-lg shadow-primary/20 rounded-xl bg-gradient-to-r from-primary via-primary to-purple-600 hover:from-primary/90 hover:via-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] hover:shadow-xl hover:shadow-primary/30 mt-4 flex items-center justify-center gap-2 group"
                 onClick={handleStart}
                 disabled={isLoading}
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" /> Starting...
+                    <Loader2 className="w-5 h-5 animate-spin" /> Starting...
                   </>
                 ) : (
                   <>
-                    Generate Agent <ArrowRight className="w-5 h-5 ml-2" />
+                    Generate Agent
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </>
                 )}
               </Button>

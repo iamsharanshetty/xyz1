@@ -166,6 +166,8 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           {
             title: page.title,
             scrapedAt: new Date().toISOString(),
+            buttons: page.buttons || [],
+            images: page.images || [],
           },
           supabase
         );

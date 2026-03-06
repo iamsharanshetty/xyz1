@@ -331,6 +331,15 @@ async function handleStreamingChat(
           settings
         );
 
+        // Get buttons and images for the website
+        const { buttons, images } = await aiService.getButtonsAndImages(
+          context.websiteUrl,
+          message
+        );
+
+        // Add buttons/images to context
+        (context as any).availableActions = { buttons, images };
+
         const hasInterestSignal = await aiService.detectInterestSignalPublic(
           message,
           context.conversationHistory
@@ -338,11 +347,13 @@ async function handleStreamingChat(
 
         const extractedLeadData = aiService.extractLeadDataPublic(message);
 
-        // Send metadata as Data Part (Type 2)
+        // Send metadata as Data Part (Type 2) - include buttons/images
         const metadata = {
           type: "metadata",
           conversationId,
           contextFound: relevantContent.length > 0,
+          buttons: buttons.length > 0 ? buttons : undefined,
+          images: images.length > 0 ? images : undefined,
         };
 
         try {

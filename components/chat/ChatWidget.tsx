@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { ShiningText } from "@/components/ui/ShiningText";
 import Image from "next/image";
+import { ActionButton } from "./ActionButton";
+import { MessageImage } from "./MessageImage";
+import { ButtonAction, PageImage } from "@/lib/types/extractions";
 
 interface ChatWidgetProps {
   agentId?: string;
@@ -53,6 +56,9 @@ export function ChatWidget({
     }
   }, [propIsOpen]);
 
+  // Store buttons/images per message ID
+  const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[] }>>(new Map());
+
   // AI SDK v4 useChat - simplified configuration
   const { messages, setMessages, isLoading, error, append, reload } = useChat({
     api: "/api/v2/chat",
@@ -62,6 +68,37 @@ export function ChatWidget({
     },
     onError: (err: Error) => {
       console.error("Chat error:", err);
+    },
+    onFinish: async (message) => {
+      // When message finishes, fetch buttons/images if it's an assistant message
+      if (message.role === 'assistant' && websiteUrl) {
+        try {
+          const response = await fetch('/api/v2/chat/actions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              agentId, 
+              websiteUrl,
+              // Use the user's last message as query context
+              query: messages.filter(m => m.role === 'user').slice(-1)[0]?.content
+            }),
+          });
+          
+          const data = await response.json();
+          if (data.buttons || data.images) {
+            setMessageActions(prev => {
+              const newMap = new Map(prev);
+              newMap.set(message.id, {
+                buttons: data.buttons || [],
+                images: data.images || [],
+              });
+              return newMap;
+            });
+          }
+        } catch (err) {
+          console.error('Failed to fetch actions:', err);
+        }
+      }
     },
   });
 
@@ -224,17 +261,41 @@ export function ChatWidget({
                 {m.role === "user" ? (
                   m.content
                 ) : (
-                  <ReactMarkdown
-                    components={{
-                      p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                      strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
-                      ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
-                      ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
-                      li: ({ children }) => <li className="mb-1">{children}</li>,
-                    }}
-                  >
-                    {m.content}
-                  </ReactMarkdown>
+                  <>
+                    <ReactMarkdown
+                      components={{
+                        p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                        strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
+                        ul: ({ children }) => <ul className="list-disc ml-4 mb-2">{children}</ul>,
+                        ol: ({ children }) => <ol className="list-decimal ml-4 mb-2">{children}</ol>,
+                        li: ({ children }) => <li className="mb-1">{children}</li>,
+                      }}
+                    >
+                      {m.content}
+                    </ReactMarkdown>
+                    {/* Render buttons and images from messageActions */}
+                    {(() => {
+                      const actions = messageActions.get(m.id);
+                      return (
+                        <>
+                          {actions?.buttons && actions.buttons.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {actions.buttons.map((button: ButtonAction, idx: number) => (
+                                <ActionButton key={idx} button={button} />
+                              ))}
+                            </div>
+                          )}
+                          {actions?.images && actions.images.length > 0 && (
+                            <div className="mt-3 space-y-2">
+                              {actions.images.map((image: PageImage, idx: number) => (
+                                <MessageImage key={idx} image={image} />
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </>
                 )}
               </div>
             </div>

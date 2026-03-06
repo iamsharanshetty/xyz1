@@ -5,6 +5,9 @@ import puppeteer from "puppeteer";
 import { ProgressCallback } from "./browserScraper";
 import { getRandomUserAgent, STANDARD_HEADERS } from "@/lib/utils/userAgents";
 import { logger } from "@/lib/utils/logger";
+import { ButtonAction, PageImage } from "../types/extractions";
+import { ActionExtractor } from "./actionExtractor";
+import { ImageExtractor } from "./imageExtractor";
 
 export type PageCallback = (page: ScrapedPage) => void | Promise<void>;
 
@@ -15,6 +18,8 @@ export interface ScrapedPage {
   parsedContent: ParsedContent;
   links: string[];
   qualityScore: number;
+  buttons?: ButtonAction[];
+  images?: PageImage[];
 }
 
 interface QueueItem {
@@ -51,6 +56,8 @@ export class WebScraper {
   private originalUrl: string;
   private baseHostname: string;
   private contentParser: ContentParser;
+  private actionExtractor: ActionExtractor;
+  private imageExtractor: ImageExtractor;
   private minQualityScore: number = config.ingestion.minQualityScore;
   private onProgress?: ProgressCallback;
   private onPageScraped?: PageCallback;
@@ -66,6 +73,8 @@ export class WebScraper {
     this.maxPages = maxPages;
     this.baseHostname = new URL(this.baseUrl).hostname;
     this.contentParser = new ContentParser();
+    this.actionExtractor = new ActionExtractor();
+    this.imageExtractor = new ImageExtractor();
     this.onProgress = onProgress;
     this.onPageScraped = onPageScraped;
   }
@@ -218,6 +227,23 @@ export class WebScraper {
         parsedContent.mainContent = metaContext + parsedContent.mainContent;
       }
 
+      // Extract buttons and images
+      let buttons: ButtonAction[] = [];
+      let images: PageImage[] = [];
+      
+      try {
+        buttons = this.actionExtractor.extractFromHTML(html, url);
+        images = this.imageExtractor.extractFromHTML(html, url);
+        logger.debug("Extracted buttons and images", { 
+          url, 
+          buttonCount: buttons.length, 
+          imageCount: images.length 
+        });
+      } catch (error) {
+        logger.warn("Failed to extract buttons/images", { url, error });
+        // Continue without buttons/images if extraction fails
+      }
+
       return {
         url,
         title: parsedContent.title,
@@ -225,6 +251,8 @@ export class WebScraper {
         parsedContent,
         links,
         qualityScore,
+        buttons,
+        images,
       };
     } catch (error) {
       console.error(`Error scraping ${url}:`, error);

@@ -159,52 +159,66 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     <Button
                         variant="outline"
                         role="combobox"
-                        className="w-9 md:w-[200px] justify-center md:justify-between bg-card border-border/50 text-sm font-medium text-foreground hover:bg-secondary hover:text-foreground transition-all h-9 px-2 md:px-3"
+                        className="w-9 md:w-[220px] justify-center md:justify-between bg-background/80 backdrop-blur-sm border-border/60 text-sm font-medium text-foreground hover:bg-background hover:border-border transition-all h-9 px-2 md:px-3 shadow-sm hover:shadow-md group"
                     >
-                        <div className="flex items-center gap-2 min-w-0">
-                            <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground overflow-hidden">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/80 text-primary-foreground overflow-hidden shadow-sm ring-1 ring-primary/20">
                                 {organization?.logo_url ? (
                                     <img src={organization.logo_url} alt={organization.name} className="w-full h-full object-cover" />
                                 ) : (
-                                    <Building2 className="h-3 w-3 text-white" />
+                                    <Building2 className="h-3.5 w-3.5 text-white" />
                                 )}
                             </div>
-                            <span className="truncate hidden md:inline">{displayName}</span>
+                            <span className="truncate hidden md:inline font-semibold">{displayName}</span>
                         </div>
-                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 hidden md:block" />
+                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-60 group-hover:opacity-100 hidden md:block transition-opacity" />
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-[200px]">
-                    <DropdownMenuLabel>Current Team</DropdownMenuLabel>
+                <DropdownMenuContent className="w-[280px] p-2 bg-background/95 backdrop-blur-xl border-border/60 shadow-xl">
+                    <DropdownMenuLabel className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Current Team
+                    </DropdownMenuLabel>
 
-                    <div className="max-h-[300px] overflow-y-auto scrollbar-hide">
+                    <div className="max-h-[300px] overflow-y-auto scrollbar-hide space-y-1">
                         {userOrgs.map((org) => (
-                            <DropdownMenuItem key={org.id} className="gap-2 cursor-pointer" onClick={() => handleSwitch(org)}>
-                                <div className="flex h-5 w-5 items-center justify-center rounded-md border bg-background shrink-0 overflow-hidden">
+                            <DropdownMenuItem 
+                                key={org.id} 
+                                className="gap-3 cursor-pointer px-3 py-2.5 rounded-lg hover:bg-accent/50 transition-colors group/item" 
+                                onClick={() => handleSwitch(org)}
+                            >
+                                <div className="flex h-7 w-7 items-center justify-center rounded-lg border-2 border-border/50 bg-gradient-to-br from-background to-background/80 shrink-0 overflow-hidden shadow-sm group-hover/item:border-primary/30 transition-colors">
                                     {org.logo_url ? (
                                         <img src={org.logo_url} alt={org.name} className="w-full h-full object-cover" />
                                     ) : (
-                                        <Building2 className="h-3 w-3 text-muted-foreground" />
+                                        <Building2 className="h-4 w-4 text-muted-foreground group-hover/item:text-primary transition-colors" />
                                     )}
                                 </div>
                                 <div className="flex flex-col flex-1 min-w-0 gap-0.5">
-                                    <span className="truncate text-sm font-medium text-foreground">{org.name}</span>
-                                    <span className="text-[10px] text-muted-foreground">
+                                    <span className="truncate text-sm font-semibold text-foreground group-hover/item:text-primary transition-colors">{org.name}</span>
+                                    <span className="text-xs text-muted-foreground">
                                         {org.agent_count || 0} {(org.agent_count === 1) ? 'Agent' : 'Agents'}
                                     </span>
                                 </div>
-                                {organization?.id === org.id && <Check className="h-4 w-4 shrink-0 opacity-50" />}
+                                {organization?.id === org.id && (
+                                    <Check className="h-4 w-4 shrink-0 text-primary font-bold" />
+                                )}
                             </DropdownMenuItem>
                         ))}
                     </div>
 
-                    <DropdownMenuSeparator />
+                    <DropdownMenuSeparator className="my-2" />
 
-                    <DropdownMenuItem onClick={() => router.push("/dashboard/settings")} className="cursor-pointer text-sm font-medium">
+                    <DropdownMenuItem 
+                        onClick={() => router.push("/dashboard/settings")} 
+                        className="cursor-pointer text-sm font-medium px-3 py-2.5 rounded-lg hover:bg-accent/50 transition-colors"
+                    >
                         Team Settings
                     </DropdownMenuItem>
 
-                    <DropdownMenuItem onClick={() => setShowCreateModal(true)} className="cursor-pointer text-sm font-medium">
+                    <DropdownMenuItem 
+                        onClick={() => setShowCreateModal(true)} 
+                        className="cursor-pointer text-sm font-medium px-3 py-2.5 rounded-lg hover:bg-accent/50 transition-colors text-primary hover:text-primary"
+                    >
                         Create New Team
                     </DropdownMenuItem>
                 </DropdownMenuContent>

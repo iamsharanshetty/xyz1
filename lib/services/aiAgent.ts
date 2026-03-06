@@ -1024,6 +1024,57 @@ Answer:`;
     return this.searchContext(websiteUrl, query, agentId, settings);
   }
 
+  /**
+   * Get buttons and images for a website
+   */
+  public async getButtonsAndImages(
+    websiteUrl: string,
+    query?: string
+  ): Promise<{ buttons: any[]; images: any[] }> {
+    try {
+      const supabase = createServiceClient();
+      const embeddingService = new EmbeddingService();
+      
+      // Get all buttons and images for the website
+      const buttons = await embeddingService.getPageButtons(websiteUrl, undefined, supabase);
+      const images = await embeddingService.getPageImages(websiteUrl, undefined, supabase);
+      
+      // If query provided, filter buttons by relevance
+      let relevantButtons = buttons;
+      if (query) {
+        const lowerQuery = query.toLowerCase();
+        relevantButtons = buttons.filter((button: any) => {
+          const buttonText = (button.text || '').toLowerCase();
+          const actionType = (button.actionType || '').toLowerCase();
+          return buttonText.includes(lowerQuery) || 
+                 actionType.includes(lowerQuery) ||
+                 lowerQuery.includes(actionType);
+        });
+        
+        // If no relevant buttons found, return top buttons by action type
+        if (relevantButtons.length === 0) {
+          // Prioritize booking, contact, purchase buttons
+          const priorityTypes = ['booking', 'contact', 'purchase'];
+          for (const type of priorityTypes) {
+            const typeButtons = buttons.filter((b: any) => b.actionType === type);
+            if (typeButtons.length > 0) {
+              relevantButtons = typeButtons.slice(0, 3);
+              break;
+            }
+          }
+        }
+      }
+      
+      return {
+        buttons: relevantButtons.slice(0, 5), // Limit to 5 buttons
+        images: images.filter((img: any) => img.type !== 'decorative').slice(0, 3), // Limit to 3 non-decorative images
+      };
+    } catch (error) {
+      logger.warn("Failed to get buttons and images", { error });
+      return { buttons: [], images: [] };
+    }
+  }
+
   public async detectInterestSignalPublic(
     message: string,
     conversationHistory: AgentMessage[]
