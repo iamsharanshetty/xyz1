@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { logger } from "@/lib/utils/logger";
 import { MetricCard } from "@/components/analytics/MetricCard";
 import dynamic from "next/dynamic";
 const AnalyticsChart = dynamic(() => import("@/components/analytics/AnalyticsChart").then(mod => mod.AnalyticsChart), {
@@ -9,7 +10,7 @@ const AnalyticsChart = dynamic(() => import("@/components/analytics/AnalyticsCha
     loading: () => <div className="h-[350px] w-full bg-muted/50 animate-pulse rounded-lg flex items-center justify-center text-muted-foreground">Loading Graphics...</div>
 });
 import { PremiumActivityFeed } from "@/components/analytics/PremiumActivityFeed";
-import { Calendar, Users, MessageSquare, Zap, UserPlus, SlidersHorizontal } from "lucide-react";
+import { Calendar, SlidersHorizontal } from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -43,7 +44,7 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
     const [selectedAgentId] = useState<"all">("all");
     const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("30d");
     const [analyticsData, setAnalyticsData] = useState<any>(null);
-    const [loading, setLoading] = useState(false);
+    const [_loading, setLoading] = useState(false);
     const [isPulsing, setIsPulsing] = useState(false);
 
     const supabase = createClient();
@@ -60,7 +61,7 @@ export default function RealtimeAnalyticsBoard({ initialEvents, initialAgents }:
                 setTimeout(() => setIsPulsing(false), 2000);
             }
         } catch (error) {
-            console.error("Failed to fetch analytics", error);
+            logger.error("Failed to fetch analytics", { error, agentId: selectedAgentId, timeRange });
         } finally {
             setLoading(false);
         }

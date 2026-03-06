@@ -3,6 +3,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/utils/logger";
+import { cache } from "react";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -19,6 +20,22 @@ export async function saveOnboardingData(data: {
     answer: string;
   }>;
 }): Promise<{ success: boolean; error?: string }> {
+  // Input Validation
+  if (typeof data.domain_occupation !== 'string' || data.domain_occupation.length > 100) {
+    return { success: false, error: "Invalid domain or occupation format." };
+  }
+  if (typeof data.project_idea !== 'string' || data.project_idea.length > 500) {
+    return { success: false, error: "Project idea is too long (max 500 characters)." };
+  }
+  if (typeof data.referral_source !== 'string' || data.referral_source.length > 100) {
+    return { success: false, error: "Invalid referral source format." };
+  }
+  if (data.create_team && data.team_name) {
+    if (typeof data.team_name !== 'string' || data.team_name.trim().length < 2 || data.team_name.length > 50) {
+      return { success: false, error: "Team name must be between 2 and 50 characters." };
+    }
+  }
+
   try {
     const supabase = await createClient();
 
@@ -47,7 +64,7 @@ export async function saveOnboardingData(data: {
     });
 
     if (orgError) {
-      console.error("Failed to create organization:", orgError);
+      logger.error("Failed to create organization:", { error: orgError });
       // We log but continue, ensuring the profile is at least saved. 
       // Ideally we might want to fail hard, but for onboarding UX capturing data is key.
       // Actually, for "Team" creation, failing is bad.
@@ -66,14 +83,13 @@ export async function saveOnboardingData(data: {
         domain_occupation: data.domain_occupation,
         project_idea: data.project_idea,
         referral_source: data.referral_source,
-        onboarding_completed: true,
         onboarding_answers: data.onboarding_answers || [],
         updated_at: new Date().toISOString(),
       })
       .select();
 
     if (error) {
-      console.error("❌ Error saving onboarding data:", error);
+      logger.error("Error saving onboarding data:", { error });
       return { success: false, error: error.message };
     }
 
@@ -97,7 +113,7 @@ export async function saveOnboardingData(data: {
 /**
  * Get user profile
  */
-export async function getUserProfile(userId?: string) {
+export const getUserProfile = cache(async (userId?: string) => {
   try {
     const supabase = await createClient();
 
@@ -116,7 +132,7 @@ export async function getUserProfile(userId?: string) {
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("*")
+      .select("id, email, full_name, avatar_url, domain_occupation, website_url, project_idea, referral_source, onboarding_answers, created_at, updated_at")
       .eq("id", resolvedUserId)
       .single();
 
@@ -130,7 +146,7 @@ export async function getUserProfile(userId?: string) {
     logger.error("Exception in getUserProfile", { error });
     return null;
   }
-}
+});
 
 /**
  * Update user profile
@@ -138,9 +154,34 @@ export async function getUserProfile(userId?: string) {
 export async function updateUserProfile(updates: {
   full_name?: string;
   avatar_url?: string;
-  company?: string;
-  website?: string;
+  website_url?: string;
 }): Promise<{ success: boolean; error?: string }> {
+  // Input validation
+  const validUpdates: any = {};
+
+  if (updates.full_name !== undefined) {
+    if (typeof updates.full_name !== 'string' || updates.full_name.length > 100) {
+      return { success: false, error: "Full name is too long or invalid." };
+    }
+    validUpdates.full_name = updates.full_name;
+  }
+
+  if (updates.website_url !== undefined && updates.website_url !== "") {
+    try {
+      // Basic URL verification
+      const url = new URL(updates.website_url.startsWith("http") ? updates.website_url : `https://${updates.website_url}`);
+      validUpdates.website_url = url.href;
+    } catch {
+      return { success: false, error: "Invalid website URL provided." };
+    }
+  } else if (updates.website_url === "") {
+    validUpdates.website_url = "";
+  }
+
+  if (updates.avatar_url !== undefined) {
+    validUpdates.avatar_url = updates.avatar_url;
+  }
+
   try {
     const supabase = await createClient();
 
@@ -155,7 +196,7 @@ export async function updateUserProfile(updates: {
 
     const { error } = await supabase
       .from("profiles")
-      .update(updates as any)
+      .update(validUpdates)
       .eq("id", user.id);
 
     if (error) {

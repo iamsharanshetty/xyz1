@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Switch } from "@/components/ui/Switch";
-import { ChevronDown } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 import {
     Select,

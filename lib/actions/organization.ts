@@ -1,10 +1,13 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { Organization, OrganizationMember, Invitation, OrgRole } from "@/types/organization";
 import { logger } from "@/lib/utils/logger";
+import { validateAndSanitizeUrl } from "@/lib/utils/validation";
 
 /**
  * Ensure the current user has at least one organization.
@@ -35,16 +38,27 @@ export async function ensurePersonalOrganization() {
  * Switch active organization (Perists to Cookie)
  */
 export async function switchOrganization(orgId: string) {
+    if (!orgId || typeof orgId !== 'string' || orgId.trim().length === 0) {
+        return { success: false, error: "Organization ID is required" };
+    }
+
+    // Auth check: only allow authenticated users to set the active org cookie
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+        return { success: false, error: "Unauthorized" };
+    }
+
     const cookieStore = await cookies();
     cookieStore.set("active_org_id", orgId, { path: "/", maxAge: 60 * 60 * 24 * 30 }); // 30 days
-    revalidatePath("/dashboard");
+    revalidatePath("/", "layout"); // Force full refresh of everything
     return { success: true };
 }
 
 /**
  * Get ALL organizations the user belongs to
  */
-export async function getUserOrganizations(user?: any) {
+export const getUserOrganizations = cache(async (user?: any) => {
     const supabase = await createClient();
 
     // If user not provided, fetch it
@@ -98,11 +112,16 @@ export async function getUserOrganizations(user?: any) {
     // 2. Get organizations
     const { data: organizations, error: orgError } = await supabase
         .from("organizations")
-        .select("*")
+        .select("id, name, logo_url, slug, is_personal, created_at")
         .in("id", limitedOrgIds);
 
     if (orgError) {
-        logger.error("[getUserOrganizations] Organization fetch error:", { error: orgError });
+        logger.error("[getUserOrganizations] Organization fetch error:", {
+            message: orgError.message,
+            details: orgError.details,
+            hint: orgError.hint,
+            code: orgError.code
+        });
         return [];
     }
 
@@ -140,35 +159,44 @@ export async function getUserOrganizations(user?: any) {
 
     logger.debug(`[getUserOrganizations] Returning ${results.length} mapped organizations.`);
     return results;
-}
+});
 
 /**
  * Create a new organization and add the user as owner.
  */
 export async function createOrganization(name: string) {
+    if (!name || name.trim().length < 2 || name.trim().length > 50) {
+        return { success: false, error: "Organization name must be between 2 and 50 characters." };
+    }
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    // Use RPC for transactionality and to allow multiple orgs
-    const { data: orgId, error: rpcError } = await supabase
-        .rpc('create_new_organization', { org_name: name });
+    try {
+        // Use RPC for transactionality and to allow multiple orgs
+        const { data: orgId, error: rpcError } = await supabase
+            .rpc('create_new_organization', { org_name: name.trim() });
 
-    if (rpcError) {
-        logger.error("RPC creation failed:", { error: rpcError });
-        // Fallback or handle error
-        return { success: false, error: rpcError.message };
+        if (rpcError) {
+            logger.error("RPC creation failed:", { error: rpcError });
+            // Fallback or handle error
+            return { success: false, error: rpcError.message };
+        }
+
+        // Set active org to the new one
+        const cookieStore = await cookies();
+        cookieStore.set("active_org_id", orgId, { path: "/", maxAge: 60 * 60 * 24 * 30 });
+
+        // Revalidate the entire layout to ensure the Team Switcher updates
+        revalidatePath("/", "layout");
+        revalidatePath("/dashboard", "layout");
+        return { success: true, orgId };
+    } catch (error) {
+        logger.error("Unexpected error creating organization:", { error });
+        return { success: false, error: "An unexpected error occurred." };
     }
-
-    // Set active org to the new one
-    const cookieStore = await cookies();
-    cookieStore.set("active_org_id", orgId, { path: "/", maxAge: 60 * 60 * 24 * 30 });
-
-    // Revalidate the entire layout to ensure the Team Switcher updates
-    revalidatePath("/", "layout");
-    revalidatePath("/dashboard", "layout");
-    return { success: true, orgId };
 }
 
 // Helper to check role
@@ -193,7 +221,7 @@ export async function checkUserRole(orgId: string, allowedRoles: OrgRole[]) {
 /**
  * Get the current user's organization and members
  */
-export async function getOrganizationDetails(user?: any) {
+export const getOrganizationDetails = cache(async (user?: any) => {
     const supabase = await createClient();
 
     // If user not provided, fetch it
@@ -235,12 +263,20 @@ export async function getOrganizationDetails(user?: any) {
     // Fetch Org
     const { data: org, error: orgFetchError } = await supabase
         .from("organizations" as any)
-        .select("*")
+        .select("id, name, logo_url, slug, is_personal, created_at")
         .eq("id", orgId)
         .single();
 
     if (orgFetchError || !org) {
-        logger.error("Failed to fetch organization details", { orgId, error: orgFetchError });
+        logger.error("Failed to fetch organization details", {
+            orgId,
+            error: {
+                message: orgFetchError?.message,
+                details: orgFetchError?.details,
+                hint: orgFetchError?.hint,
+                code: orgFetchError?.code
+            }
+        });
         return { error: "Organization not found" };
     }
 
@@ -268,7 +304,7 @@ export async function getOrganizationDetails(user?: any) {
     // Fetch Pending Invitations
     const { data: invitations, error: invError } = await supabase
         .from("invitations" as any)
-        .select("*")
+        .select("id, organization_id, email, role, status, created_at, token, invited_by")
         .eq("organization_id", orgId)
         .eq("status", "pending");
 
@@ -282,12 +318,21 @@ export async function getOrganizationDetails(user?: any) {
         invitations: (invitations || []) as unknown as Invitation[],
         userRole: userRole as OrgRole | null
     };
-}
+});
 
 /**
  * Invite a new member by email
  */
 export async function inviteMember(email: string, role: OrgRole, orgId?: string) {
+    // Validate email format before anything else
+    if (!email || typeof email !== 'string') {
+        return { success: false, error: "Email address is required" };
+    }
+    const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!EMAIL_REGEX.test(email.trim())) {
+        return { success: false, error: "Invalid email format" };
+    }
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
@@ -374,22 +419,32 @@ export async function inviteMember(email: string, role: OrgRole, orgId?: string)
  * Cancel an invitation
  */
 export async function cancelInvitation(invitationId: string) {
+    logger.info(`[cancelInvitation] Starting for ID: ${invitationId}`);
     const supabase = await createClient();
 
-    // We need to find the orgId for this invitation to check permissions.
-    const { data: invite } = await supabase.from("invitations" as any).select("organization_id").eq("id", invitationId).single();
-    if (!invite) return { success: false, error: "Invitation not found" };
+    const { data: invite } = await supabase.from("invitations").select("organization_id").eq("id", invitationId).single();
+    if (!invite) {
+        logger.warn(`[cancelInvitation] Invitation not found: ${invitationId}`);
+        return { success: false, error: "Invitation not found" };
+    }
 
     const isAllowed = await checkUserRole((invite as any).organization_id, ['owner', 'admin']);
-    if (!isAllowed) return { success: false, error: "Permission denied" };
+    if (!isAllowed) {
+        logger.warn(`[cancelInvitation] Permission denied for invite: ${invitationId}`);
+        return { success: false, error: "Permission denied" };
+    }
 
     const { error } = await supabase
-        .from("invitations" as any)
+        .from("invitations")
         .delete()
         .eq("id", invitationId);
 
-    if (error) return { success: false, error: error.message };
+    if (error) {
+        logger.error(`[cancelInvitation] Delete error:`, error);
+        return { success: false, error: error.message };
+    }
 
+    logger.info(`[cancelInvitation] Successfully cancelled: ${invitationId}`);
     revalidatePath("/dashboard/team");
     return { success: true };
 }
@@ -398,22 +453,38 @@ export async function cancelInvitation(invitationId: string) {
  * Remove a member from the organization
  */
 export async function removeMember(memberId: string) {
+    logger.info(`[removeMember] Starting for ID: ${memberId}`);
     const supabase = await createClient();
 
     // Find orgId
-    const { data: member } = await supabase.from("organization_members" as any).select("organization_id, role").eq("id", memberId).single();
-    if (!member) return { success: false, error: "Member not found" };
+    const { data: member } = await supabase.from("organization_members" as any).select("organization_id, role, user_id").eq("id", memberId).single();
+    if (!member) {
+        logger.warn(`[removeMember] Member not found: ${memberId}`);
+        return { success: false, error: "Member not found" };
+    }
 
     const isAllowed = await checkUserRole((member as any).organization_id, ['owner', 'admin']);
-    if (!isAllowed) return { success: false, error: "Permission denied" };
+    if (!isAllowed) {
+        logger.warn(`[removeMember] Permission denied for member: ${memberId}`);
+        return { success: false, error: "Permission denied" };
+    }
+
+    // Don't allow removing owners
+    if ((member as any).role === 'owner') {
+        return { success: false, error: "Owners cannot be removed" };
+    }
 
     const { error } = await supabase
         .from("organization_members" as any)
         .delete()
         .eq("id", memberId);
 
-    if (error) return { success: false, error: error.message };
+    if (error) {
+        logger.error(`[removeMember] Delete error:`, error);
+        return { success: false, error: error.message };
+    }
 
+    logger.info(`[removeMember] Successfully removed: ${memberId}`);
     revalidatePath("/dashboard/team");
     return { success: true };
 }
@@ -485,7 +556,7 @@ export async function acceptInvitation(token: string) {
     // Fetch invitation again to verify and get details
     const { data: invite, error: fetchError } = await supabase
         .from("invitations" as any)
-        .select("*")
+        .select("id, organization_id, role")
         .eq("token", token)
         .eq("status", "pending")
         .single();
@@ -508,7 +579,7 @@ export async function acceptInvitation(token: string) {
         });
 
     if (joinError) {
-        console.error("Failed to join org:", joinError);
+        logger.error("Failed to join org:", { error: joinError });
         return { success: false, error: "Failed to join organization. You might already be a member." };
     }
 
@@ -528,63 +599,87 @@ export async function acceptInvitation(token: string) {
  * Update organization name
  */
 export async function updateOrganizationName(orgId: string, newName: string) {
+    if (!newName || newName.trim().length < 2 || newName.trim().length > 50) {
+        return { success: false, error: "Organization name must be between 2 and 50 characters." };
+    }
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    // Check permissions (Owner/Admin only)
-    const isAllowed = await checkUserRole(orgId, ['owner', 'admin']);
-    if (!isAllowed) {
-        return { success: false, error: "Permission denied. Only Owners and Admins can update organization settings." };
+    try {
+        // Check permissions (Owner/Admin only)
+        const isAllowed = await checkUserRole(orgId, ['owner', 'admin']);
+        if (!isAllowed) {
+            return { success: false, error: "Permission denied. Only Owners and Admins can update organization settings." };
+        }
+
+        // Update
+        const { error } = await supabase
+            .from("organizations" as any)
+            .update({ name: newName.trim() })
+            .eq("id", orgId);
+
+        if (error) {
+            logger.error("Update org error:", { error });
+            return { success: false, error: error.message };
+        }
+
+        revalidatePath("/dashboard/settings");
+        revalidatePath("/", "layout"); // Update header
+        return { success: true };
+    } catch (error) {
+        logger.error("Unexpected error updating organization name:", { error });
+        return { success: false, error: "An unexpected error occurred." };
     }
-
-    // Update
-    const { error } = await supabase
-        .from("organizations" as any)
-        .update({ name: newName })
-        .eq("id", orgId);
-
-    if (error) {
-        logger.error("Update org error:", { error });
-        return { success: false, error: error.message };
-    }
-
-    revalidatePath("/dashboard/settings");
-    revalidatePath("/", "layout"); // Update header
-    return { success: true };
 }
 
 /**
  * Update organization logo
  */
 export async function updateOrganizationLogo(orgId: string, logoUrl: string) {
+    // Validate the logo URL unless it's an empty string (meaning remove logo)
+    let validLogoUrl = logoUrl;
+    if (logoUrl) {
+        try {
+            validLogoUrl = validateAndSanitizeUrl(logoUrl);
+        } catch {
+            return { success: false, error: "Invalid logo URL provided." };
+        }
+    }
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return { success: false, error: "Unauthorized" };
 
-    // Check permissions (Owner/Admin only)
-    const isAllowed = await checkUserRole(orgId, ['owner', 'admin']);
-    if (!isAllowed) {
-        return { success: false, error: "Permission denied. Only Owners and Admins can update organization settings." };
+    try {
+        // Check permissions (Owner/Admin only)
+        const isAllowed = await checkUserRole(orgId, ['owner', 'admin']);
+        if (!isAllowed) {
+            return { success: false, error: "Permission denied. Only Owners and Admins can update organization settings." };
+        }
+
+        // Update
+        const { error } = await supabase
+            .from("organizations" as any)
+            .update({ logo_url: validLogoUrl })
+            .eq("id", orgId);
+
+        if (error) {
+            logger.error("Update org logo error:", { error });
+            return { success: false, error: error.message };
+        }
+
+        revalidatePath("/dashboard/settings");
+        // Also revalidate layout to update header
+        revalidatePath("/", "layout");
+        return { success: true };
+    } catch (error) {
+        logger.error("Unexpected error updating organization logo:", { error });
+        return { success: false, error: "An unexpected error occurred." };
     }
-
-    // Update
-    const { error } = await supabase
-        .from("organizations" as any)
-        .update({ logo_url: logoUrl })
-        .eq("id", orgId);
-
-    if (error) {
-        logger.error("Update org logo error:", { error });
-        return { success: false, error: error.message };
-    }
-
-    revalidatePath("/dashboard/settings");
-    // Also revalidate layout to update header
-    revalidatePath("/", "layout");
-    return { success: true };
 }
 
 /**

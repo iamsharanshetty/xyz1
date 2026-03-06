@@ -113,6 +113,11 @@ export async function PATCH(
       throw new ValidationError("Agent ID is required");
     }
 
+    // Validate UUID format to prevent malformed strings from reaching the DB
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(agentId)) {
+      throw new ValidationError("Invalid Agent ID format");
+    }
+
     logger.info("Updating agent", { agentId, updates: body });
 
     // ✅ FIXED: Update in database
@@ -200,6 +205,11 @@ export async function DELETE(
 
     if (!agentId) {
       throw new ValidationError("Agent ID is required");
+    }
+
+    // Validate UUID format to prevent malformed strings from reaching the DB
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(agentId)) {
+      throw new ValidationError("Invalid Agent ID format");
     }
 
     logger.info("Deleting agent", { agentId });

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Plus, Users, Loader2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { showError, showSuccess } from "@/lib/utils/notifications";
 
@@ -17,6 +18,7 @@ export function CreateOrgModal({ isOpen, onClose }: CreateOrgModalProps) {
     const [teamName, setTeamName] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const router = useRouter();
+    const _supabase = createClient();
 
     const handleCreate = async (e: React.FormEvent) => {
         e.preventDefault();

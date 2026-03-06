@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { logger } from "@/lib/utils/logger";
 import { ValidationError } from "@/lib/errors/AppError";
+import { isValidUUID } from "@/lib/utils/validation";
+import { withRateLimit, scrapingProgressRateLimiter } from "@/lib/middleware/rateLimiter";
 
 interface ScrapingProgressResponse {
     success: boolean;
@@ -24,7 +26,7 @@ interface ScrapingProgressResponse {
     error?: string;
 }
 
-export async function GET(
+async function scrapingProgressGetHandler(
     request: NextRequest,
     { params }: { params: Promise<{ jobId: string }> }
 ): Promise<NextResponse<ScrapingProgressResponse>> {
@@ -33,6 +35,11 @@ export async function GET(
 
         if (!jobId) {
             throw new ValidationError("Job ID is required");
+        }
+
+        // Validate UUID format to prevent malformed queries hitting the database
+        if (!isValidUUID(jobId)) {
+            throw new ValidationError("Invalid job ID format");
         }
 
         logger.debug("Fetching scraping progress", { jobId });
@@ -115,4 +122,13 @@ export async function GET(
     } catch (error) {
         return handleError(error);
     }
+}
+
+export function GET(
+    request: NextRequest,
+    context: { params: Promise<{ jobId: string }> }
+) {
+    return withRateLimit(scrapingProgressRateLimiter, (req) =>
+        scrapingProgressGetHandler(req, context)
+    )(request);
 }

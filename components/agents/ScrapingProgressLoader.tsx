@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, CheckCircle2, Globe, Zap } from "lucide-react";
+import { Loader2, Zap } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Progress } from "@/components/ui/Progress";
 
@@ -66,12 +66,6 @@ export function ScrapingProgressLoader({
     }, []);
 
     useEffect(() => {
-        const timer = { id: null as NodeJS.Timeout | null };
-
-        const clearTimer = () => {
-            if (timer.id !== null) clearInterval(timer.id);
-        };
-
         const fetchProgress = async () => {
             try {
                 const response = await fetch(`/api/v2/scraping/progress/${jobId}`);
@@ -87,14 +81,12 @@ export function ScrapingProgressLoader({
                     // Check if completed
                     if (result.data.status === 'completed') {
                         setIsComplete(true);
-                        clearTimer();
 
                         // Wait a bit to show completion animation
                         setTimeout(() => {
                             onComplete?.();
                         }, 2000);
                     } else if (result.data.status === 'failed') {
-                        clearTimer();
                         onError?.(result.data.error || "Scraping failed");
                     }
                 }
@@ -102,7 +94,6 @@ export function ScrapingProgressLoader({
                 console.error("Error fetching progress:", error);
                 const errorMessage = error instanceof Error ? error.message : "Unknown error";
                 onError?.(errorMessage);
-                clearTimer();
             }
         };
 
@@ -110,10 +101,10 @@ export function ScrapingProgressLoader({
         fetchProgress();
 
         // Poll every 500ms for real-time updates
-        timer.id = setInterval(fetchProgress, 500);
+        const intervalId = setInterval(fetchProgress, 500);
 
         return () => {
-            clearTimer();
+            clearInterval(intervalId);
         };
     }, [jobId, onComplete, onError]);
 

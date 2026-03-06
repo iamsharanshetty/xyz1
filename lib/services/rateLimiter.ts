@@ -47,26 +47,33 @@ class RateLimiter {
    */
   async waitForSlot(): Promise<void> {
     while (!this.canMakeRequest()) {
-      // Calculate how long to wait
-      const oldestRequest = this.requestTimestamps[0];
-      if (oldestRequest) {
-        const waitTime = oldestRequest.timestamp + this.windowMs - Date.now();
-        if (waitTime > 0) {
+      try {
+        // Calculate how long to wait
+        const oldestRequest = this.requestTimestamps[0];
+        if (oldestRequest) {
+          const waitTime = oldestRequest.timestamp + this.windowMs - Date.now();
+          if (waitTime > 0) {
+            let timeoutId: NodeJS.Timeout;
+            await new Promise((resolve) => {
+              timeoutId = setTimeout(resolve, waitTime + 100);
+            });
+            clearTimeout(timeoutId!);
+          }
+        } else {
+          // Fallback sleep
           let timeoutId: NodeJS.Timeout;
           await new Promise((resolve) => {
-            timeoutId = setTimeout(resolve, waitTime + 100);
+            timeoutId = setTimeout(resolve, 500);
           });
           clearTimeout(timeoutId!);
         }
-      } else {
-        // Fallback sleep
-        let timeoutId: NodeJS.Timeout;
-        await new Promise((resolve) => {
-          timeoutId = setTimeout(resolve, 500);
-        });
-        clearTimeout(timeoutId!);
+      } catch (error) {
+        console.error("Error waiting for rate limit slot:", error);
+        // Fallback sleep on error to prevent tight loops
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      } finally {
+        this.cleanup();
       }
-      this.cleanup();
     }
   }
 
@@ -133,16 +140,19 @@ export async function withRateLimit<T>(
   const id =
     requestId || `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-  // Wait for a slot
-  await openAIRateLimiter.waitForSlot();
-
-  // Track this request
-  openAIRateLimiter.trackRequest(id);
-
   try {
+    // Wait for a slot
+    await openAIRateLimiter.waitForSlot();
+
+    // Track this request
+    openAIRateLimiter.trackRequest(id);
+
     // Execute the function
     const result = await fn();
     return result;
+  } catch (error) {
+    console.error(`Rate limited function execution failed [req_id: ${id}]:`, error);
+    throw error;
   } finally {
     // Always remove the request when done
     openAIRateLimiter.removeRequest(id);

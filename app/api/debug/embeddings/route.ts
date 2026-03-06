@@ -1,9 +1,28 @@
 // app/api/debug/embeddings/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { createClient } from "@/lib/supabase/server";
 import { EmbeddingService } from "@/lib/services/embeddings";
 
+// Debug endpoints are restricted to development environments only
+const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
+
 export async function GET(request: NextRequest) {
+  // Guard: dev-only endpoint
+  if (!IS_DEVELOPMENT) {
+    return NextResponse.json(
+      { error: "This endpoint is only available in development mode" },
+      { status: 403 }
+    );
+  }
+
+  // Auth check: require authenticated user even in development
+  const authClient = await createClient();
+  const { data: { user } } = await authClient.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const searchParams = request.nextUrl.searchParams;
   const url = searchParams.get("url");
   const testQuery = searchParams.get("query");
@@ -14,6 +33,22 @@ export async function GET(request: NextRequest) {
         error:
           "URL parameter required. Usage: /api/debug/embeddings?url=https://example.com",
       },
+      { status: 400 }
+    );
+  }
+
+  // Validate URL format
+  try {
+    const parsed = new URL(url);
+    if (!["http:", "https:"].includes(parsed.protocol)) {
+      return NextResponse.json(
+        { error: "URL must use http or https protocol" },
+        { status: 400 }
+      );
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid URL format provided" },
       { status: 400 }
     );
   }
@@ -40,7 +75,7 @@ export async function GET(request: NextRequest) {
       urlVariations.map(async (variant) => {
         const { data, error, count } = await supabase
           .from("website_embeddings")
-          .select("id, website_url, page_url, content", {
+          .select("id, website_url", {
             count: "exact",
           })
           .eq("website_url", variant)
@@ -53,8 +88,7 @@ export async function GET(request: NextRequest) {
           error: error?.message,
           samples: data?.slice(0, 2).map((d) => ({
             id: d.id,
-            page: d.page_url,
-            preview: d.content.substring(0, 150) + "...",
+            websiteUrl: d.website_url,
           })),
         };
       })
@@ -85,7 +119,7 @@ export async function GET(request: NextRequest) {
 
     // ✅ FIXED: Check available RPC functions instead of calling non-existent one
     // Query pg_proc to see what functions are available
-    const { data: availableFunctions, error: funcError } = await supabase
+    const { data: _availableFunctions, error: funcError } = await supabase
       .rpc("match_website_content", {
         query_embedding: "[]", // Empty array just to test if function exists
         match_threshold: 0.5,

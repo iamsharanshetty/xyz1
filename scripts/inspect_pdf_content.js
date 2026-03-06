@@ -3,7 +3,7 @@ const fs = require('fs');
 const pdfLib = require('pdf-parse');
 const { pathToFileURL } = require('url');
 
-const PDF_PATH = 'C:\\Users\\User\\Documents\\Alenta_dumpers\\alen\\Alenta Website Content .pdf';
+const PDF_PATH = process.argv[2] || process.env.PDF_PATH || './sample.pdf';
 
 async function main() {
     try {

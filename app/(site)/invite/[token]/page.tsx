@@ -2,7 +2,7 @@ import { getInvitation, acceptInvitation } from "@/lib/actions/organization";
 import { Button } from "@/components/ui/Button";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { CheckCircle2, ArrowRight, AlertCircle } from "lucide-react";
+import { ArrowRight, AlertCircle } from "lucide-react";
 import Link from "next/link";
 
 interface InvitePageProps {

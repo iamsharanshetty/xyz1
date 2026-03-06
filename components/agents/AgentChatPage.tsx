@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react"
 import { useChat } from "@ai-sdk/react"
-import type { Message } from "ai"
+
 import ReactMarkdown from "react-markdown"
 import {
     PromptInput,
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/PromptInput"
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid } from "lucide-react"
+import { ArrowLeft, Globe, Bot, Send } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -22,7 +22,9 @@ import { TextLoop } from "@/components/ui/TextLoop"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense } from "react"
-import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex, hexToHsl } from "@/lib/utils/colors"
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary"
+import { generateTheme, hexWithAlpha, darkenHex, hexToHsl } from "@/lib/utils/colors"
+import { sanitizeCssValue } from "@/lib/utils/validation"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
 
@@ -83,9 +85,11 @@ function TextureOverlay() {
 
 export function AgentChatPage(props: AgentChatPageProps) {
     return (
-        <Suspense fallback={<div className="h-full w-full bg-slate-950 animate-pulse" />}>
-            <AgentChatContent {...props} />
-        </Suspense>
+        <ErrorBoundary label="Chat Widget">
+            <Suspense fallback={<div className="h-full w-full bg-slate-950 animate-pulse" />}>
+                <AgentChatContent {...props} />
+            </Suspense>
+        </ErrorBoundary>
     )
 }
 
@@ -110,7 +114,7 @@ function AgentChatContent({
 
     // ── Live Streaming Overrides ──
     const agentName = decodeHTMLEntities(searchParams.get('name') || propAgentName)
-    const welcomeMessage = decodeHTMLEntities(searchParams.get('welcome') || propWelcome)
+    const _welcomeMessage = decodeHTMLEntities(searchParams.get('welcome') || propWelcome)
     const overLogo = searchParams.get('logo') || propLogoUrl
     const overPrimary = searchParams.get('primary') || propPrimaryColor
     const overSecondary = searchParams.get('secondary') || propSecondaryColor
@@ -172,7 +176,7 @@ function AgentChatContent({
     }, [isPreview, overLogo, overPrimary, overSecondary, overBg, overFont, searchParams])
 
     const chatBubbleShape = isPreview ? overShape : overShape
-    const headerStyle = isPreview ? overHeader : overHeader
+    const _headerStyle = isPreview ? overHeader : overHeader
     const suggestedQuestions = isPreview ? overQuestions : overQuestions
 
     // Auto-fetch branding
@@ -341,7 +345,7 @@ function AgentChatContent({
                   height: 100%; 
                   margin: 0; 
                   padding: 0; 
-                  background: ${theme.backgroundColor.replace(/['"\\;]/g, '')}; 
+                  background: ${sanitizeCssValue(theme.backgroundColor)}; 
                   overflow: hidden; 
                   transition: background 0.5s ease; 
                 }

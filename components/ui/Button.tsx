@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
+import { LucideIcon, Loader2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -40,22 +41,12 @@ export interface ButtonProps
     VariantProps<typeof buttonVariants> {
     asChild?: boolean
     isLoading?: boolean
+    icon?: LucideIcon
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-    ({ className, variant, size, asChild = false, isLoading = false, children, ...props }, ref) => {
-        if (asChild) {
-            return (
-                <Slot
-                    className={cn(buttonVariants({ variant, size, className }))}
-                    ref={ref}
-                    {...props}
-                >
-                    {children}
-                </Slot>
-            )
-        }
-
+    ({ className, variant, size, asChild = false, isLoading, icon: Icon, children, ...props }, ref) => {
+        const Comp = asChild ? Slot : "button"
         return (
             <button
                 className={cn(buttonVariants({ variant, size, className }))}
@@ -63,9 +54,18 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                 disabled={isLoading || props.disabled}
                 {...props}
             >
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {children}
-            </button>
+                {isLoading ? (
+                    <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        {children}
+                    </>
+                ) : (
+                    <>
+                        {Icon && <Icon className="mr-2 h-4 w-4" />}
+                        {children}
+                    </>
+                )}
+            </Comp>
         )
     },
 )

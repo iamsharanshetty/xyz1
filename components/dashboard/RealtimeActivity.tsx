@@ -14,6 +14,7 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
     // For this demonstration, we'll assume the initialActivity array structure matches what we expect from the DB.
 
     const [activities, setActivities] = useState<any[]>(initialActivity);
+    const [realtimeError, setRealtimeError] = useState(false);
     const supabase = useMemo(() => createClient(), []);
 
     useEffect(() => {
@@ -47,7 +48,17 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
                     }
                 }
             )
-            .subscribe();
+            .subscribe((status, err) => {
+                if (status === 'SUBSCRIBED') {
+                    setRealtimeError(false);
+                } else if (status === 'CHANNEL_ERROR') {
+                    console.error('[RealtimeActivity] Channel error — live activity unavailable', err);
+                    setRealtimeError(true);
+                } else if (status === 'TIMED_OUT') {
+                    console.error('[RealtimeActivity] Connection timed out');
+                    setRealtimeError(true);
+                }
+            });
 
         return () => {
             supabase.removeChannel(channel);
@@ -56,9 +67,16 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
 
     return (
         <Card className="rounded-3xl border border-border/50 dark:border-white/5 shadow-sm dark:shadow-none bg-white/50 dark:bg-black/20 backdrop-blur-sm overflow-hidden h-full">
-            <div className="p-6 border-b border-border/10">
-                <h3 className="font-bold text-lg text-foreground tracking-tight">Recent Activity</h3>
-                <p className="text-sm text-muted-foreground font-medium">Live updates from your workspace</p>
+            <div className="p-6 border-b border-border/10 flex items-center justify-between">
+                <div>
+                    <h3 className="font-bold text-lg text-foreground tracking-tight">Recent Activity</h3>
+                    <p className="text-sm text-muted-foreground font-medium">Live updates from your workspace</p>
+                </div>
+                {realtimeError && (
+                    <span className="text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-1 rounded-full font-medium">
+                        ⚠ Realtime offline
+                    </span>
+                )}
             </div>
             <div className="p-0">
                 <div className="max-h-[500px] overflow-y-auto custom-scrollbar p-6 space-y-8">
@@ -129,6 +147,9 @@ export default function RealtimeActivity({ initialActivity }: { initialActivity:
 
 function formatTimeAgo(dateString: string) {
     const date = new Date(dateString);
+    // Guard against invalid date strings (bad DB values return NaN)
+    if (isNaN(date.getTime())) return "Unknown";
+
     const now = new Date();
     const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 

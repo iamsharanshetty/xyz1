@@ -1,4 +1,5 @@
 // @ts-nocheck
+
 import path from 'path'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
@@ -369,3 +370,4 @@ const seed = async () => {
 }
 
 seed()
+

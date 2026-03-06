@@ -87,6 +87,8 @@ class APIRateLimiter {
   private readonly keyPrefix: string;
   private static hasloggedInit = false;
   private cleanupInterval: NodeJS.Timeout | null = null;
+  /** Maximum entries before triggering an inline expired-entry sweep */
+  private static readonly MAX_IN_MEMORY_ENTRIES = 10_000;
 
   constructor(
     maxRequests: number = 10,
@@ -107,7 +109,7 @@ class APIRateLimiter {
         );
         APIRateLimiter.hasloggedInit = true;
       }
-      this.cleanupInterval = setInterval(() => this.cleanup(), 60000);
+      this.cleanupInterval = setInterval(() => this.cleanup(), 30000); // 30s cleanup
     } else {
       if (!APIRateLimiter.hasloggedInit) {
         logger.info("Rate limiter initialized in REDIS mode (production-ready)");
@@ -130,39 +132,46 @@ class APIRateLimiter {
    * Get identifier for rate limiting (IP address or user ID)
    */
   private getIdentifier(request: NextRequest): string {
-    // 1. Try Next.js built-in IP (most reliable on Vercel/proxies)
-    let ip = (request as any).ip;
+    try {
+      // 1. Try Next.js built-in IP (most reliable on Vercel/proxies)
+      let ip = (request as any).ip;
 
-    // 2. Fallback to headers if request.ip is missing
-    if (!ip) {
-      const forwarded = request.headers.get("x-forwarded-for");
-      const realIp = request.headers.get("x-real-ip");
-      const cfConnectingIp = request.headers.get("cf-connecting-ip");
+      // 2. Fallback to headers ONLY if TRUST_PROXY is enabled or we are in development
+      const trustProxy = process.env.TRUST_PROXY === "true";
 
-      if (cfConnectingIp) {
-        ip = cfConnectingIp.trim();
-      } else if (realIp) {
-        ip = realIp.trim();
-      } else if (forwarded) {
-        // Use the first IP in the list, but be aware it can be spoofed 
-        // if not behind a trusted proxy
-        ip = forwarded.split(",")[0].trim();
+      if (!ip || trustProxy || process.env.NODE_ENV === "development") {
+        const forwarded = request.headers.get("x-forwarded-for");
+        const realIp = request.headers.get("x-real-ip");
+        const cfConnectingIp = request.headers.get("cf-connecting-ip");
+
+        if (cfConnectingIp) {
+          ip = cfConnectingIp.trim();
+        } else if (realIp) {
+          ip = realIp.trim();
+        } else if (forwarded) {
+          // Use the first IP in the list
+          // SECURITY: Only trust this if TRUST_PROXY=true
+          ip = forwarded.split(",")[0].trim();
+        }
       }
+
+      // 3. Validate the IP format to prevent potential key injection or malformed keys
+      const ipv4Regex = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/;
+      const ipv6Regex = /^(?:(?:[a-fA-F\d]{1,4}:){7}(?:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){6}(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){5}(?::(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,2}|:)|(?:[a-fA-F\d]{1,4}:){4}(?:(?::[a-fA-F\d]{1,4}){0,1}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,3}|:)|(?:[a-fA-F\d]{1,4}:){3}(?:(?::[a-fA-F\d]{1,4}){0,2}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,4}|:)|(?:[a-fA-F\d]{1,4}:){2}(?:(?::[a-fA-F\d]{1,4}){0,3}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,5}|:)|(?:[a-fA-F\d]{1,4}:){1}(?:(?::[a-fA-F\d]{1,4}){0,4}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,6}|:)|(?::(?:(?::[a-fA-F\d]{1,4}){0,5}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,7}|:)))(?:%[0-9a-zA-Z]{1,})?$/;
+
+      if (ip && (ipv4Regex.test(ip) || ipv6Regex.test(ip))) {
+        return ip;
+      }
+
+      // 4. In production with proper deployment, you should always get a valid IP
+      // For development/testing, use a consistent identifier
+      return process.env.NODE_ENV === "development"
+        ? "dev-client"
+        : "unknown-client";
+    } catch (error) {
+      logger.error("Error extracting identifier for rate limiting", { error });
+      return "fallback-client";
     }
-
-    // 3. Validate the IP format to prevent potential key injection or malformed keys
-    const ipv4Regex = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/;
-    const ipv6Regex = /^(?:(?:[a-fA-F\d]{1,4}:){7}(?:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){6}(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|:[a-fA-F\d]{1,4}|:)|(?:[a-fA-F\d]{1,4}:){5}(?::(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,2}|:)|(?:[a-fA-F\d]{1,4}:){4}(?:(?::[a-fA-F\d]{1,4}){0,1}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,3}|:)|(?:[a-fA-F\d]{1,4}:){3}(?:(?::[a-fA-F\d]{1,4}){0,2}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,4}|:)|(?:[a-fA-F\d]{1,4}:){2}(?:(?::[a-fA-F\d]{1,4}){0,3}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,5}|:)|(?:[a-fA-F\d]{1,4}:){1}(?:(?::[a-fA-F\d]{1,4}){0,4}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,6}|:)|(?::(?:(?::[a-fA-F\d]{1,4}){0,5}:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}|(?::[a-fA-F\d]{1,4}){1,7}|:)))(?:%[0-9a-zA-Z]{1,})?$/;
-
-    if (ip && (ipv4Regex.test(ip) || ipv6Regex.test(ip))) {
-      return ip;
-    }
-
-    // 4. In production with proper deployment, you should always get a valid IP
-    // For development/testing, use a consistent identifier
-    return process.env.NODE_ENV === "development"
-      ? "dev-client"
-      : "unknown-client";
   }
 
   /**
@@ -235,6 +244,25 @@ class APIRateLimiter {
 
     // Create new entry if doesn't exist or expired
     if (!entry || now > entry.resetTime) {
+      // Guard against unbounded Map growth under high-cardinality traffic.
+      // If we're at the cap, sweep expired entries before inserting a new one.
+      if (this.limits.size >= APIRateLimiter.MAX_IN_MEMORY_ENTRIES) {
+        let count = 0;
+        for (const [key, val] of this.limits) {
+          if (now > val.resetTime) {
+            this.limits.delete(key);
+            count++;
+          }
+          // Only sweep 100 at a time to avoid blocking
+          if (count > 100) break;
+        }
+
+        // If still over cap, do an LRU-style eviction of the oldest entry
+        if (this.limits.size >= APIRateLimiter.MAX_IN_MEMORY_ENTRIES) {
+          const oldestKey = this.limits.keys().next().value;
+          if (oldestKey !== undefined) this.limits.delete(oldestKey);
+        }
+      }
       entry = {
         count: 1,
         resetTime: now + this.windowMs,
@@ -410,6 +438,9 @@ export const webhookRateLimiter = new APIRateLimiter(5, 60000, "webhook");
 export const analyticsRateLimiter = new APIRateLimiter(30, 60000, "analytics");
 export const crmRateLimiter = new APIRateLimiter(10, 60000, "crm");
 export const agentTestRateLimiter = new APIRateLimiter(5, 300000, "test");
+export const agentsRateLimiter = new APIRateLimiter(60, 60000, "agents");
+export const ingestRateLimiter = new APIRateLimiter(5, 60000, "ingest");
+export const scrapingProgressRateLimiter = new APIRateLimiter(120, 60000, "scraping-progress");
 
 /**
  * ✅ ENHANCED: Rate limit middleware (now async to support Redis)
@@ -419,38 +450,52 @@ export function withRateLimit(
   handler: (request: NextRequest) => Promise<NextResponse>
 ) {
   return async (request: NextRequest): Promise<NextResponse> => {
-    // Check rate limit (now async)
-    const isLimited = await rateLimiter.check(request);
+    try {
+      // Check rate limit (now async)
+      const isLimited = await rateLimiter.check(request);
 
-    if (isLimited) {
+      if (isLimited) {
+        const info = await rateLimiter.getInfo(request);
+
+        return NextResponse.json(
+          new RateLimitError("Too many requests. Please try again later.", {
+            retryAfter: Math.ceil((info.reset - Date.now()) / 1000),
+          }).toJSON(),
+          {
+            status: 429,
+            headers: {
+              "X-RateLimit-Limit": info.limit.toString(),
+              "X-RateLimit-Remaining": "0",
+              "X-RateLimit-Reset": info.reset.toString(),
+              "Retry-After": Math.ceil(
+                (info.reset - Date.now()) / 1000
+              ).toString(),
+            },
+          }
+        );
+      }
+
+      // Get rate limit info and add to response headers
       const info = await rateLimiter.getInfo(request);
+      const response = await handler(request);
 
+      response.headers.set("X-RateLimit-Limit", info.limit.toString());
+      response.headers.set("X-RateLimit-Remaining", info.remaining.toString());
+      response.headers.set("X-RateLimit-Reset", info.reset.toString());
+
+      return response;
+    } catch (error) {
+      logger.error("Rate limiter middleware encountered an unexpected error, falling back securely:", { error });
+      // If the rate limiter itself fails, fail closed with a generic 429 to prevent attacks
       return NextResponse.json(
-        new RateLimitError("Too many requests. Please try again later.", {
-          retryAfter: Math.ceil((info.reset - Date.now()) / 1000),
-        }).toJSON(),
+        new RateLimitError("Service temporarly overloaded. Please try again later.").toJSON(),
         {
           status: 429,
           headers: {
-            "X-RateLimit-Limit": info.limit.toString(),
-            "X-RateLimit-Remaining": "0",
-            "X-RateLimit-Reset": info.reset.toString(),
-            "Retry-After": Math.ceil(
-              (info.reset - Date.now()) / 1000
-            ).toString(),
+            "Retry-After": "60",
           },
         }
       );
     }
-
-    // Get rate limit info and add to response headers
-    const info = await rateLimiter.getInfo(request);
-    const response = await handler(request);
-
-    response.headers.set("X-RateLimit-Limit", info.limit.toString());
-    response.headers.set("X-RateLimit-Remaining", info.remaining.toString());
-    response.headers.set("X-RateLimit-Reset", info.reset.toString());
-
-    return response;
   };
 }

@@ -4,18 +4,18 @@
  * Quick URL format validation (synchronous)
  * Use this for immediate form validation
  */
-export const validateUrl = (value: string): string => {
-  if (!value) return "Please enter a URL";
-  
+export const validateUrl = (value: string | null | undefined): string => {
+  if (!value || typeof value !== 'string') return "Please enter a URL";
+
   try {
     const urlObject = new URL(
       value.startsWith("http") ? value : `https://${value}`
     );
-    
+
     if (!urlObject.hostname.includes(".")) {
       return "Please enter a valid URL (e.g., example.com)";
     }
-    
+
     return "";
   } catch {
     return "Please enter a valid URL (e.g., example.com)";
@@ -32,7 +32,7 @@ export const validateUrl = (value: string): string => {
  * @returns Object with validation result
  */
 export const validateUrlAsync = async (
-  url: string,
+  url: string | null | undefined,
   options?: {
     checkReachability?: boolean;
     timeout?: number;
@@ -42,6 +42,10 @@ export const validateUrlAsync = async (
   error?: string;
   statusCode?: number;
 }> => {
+  if (!url || typeof url !== 'string') {
+    return { valid: false, error: "Please enter a valid URL" }
+  }
+
   const checkReachability = options?.checkReachability ?? true;
   const timeout = options?.timeout ?? 10000;
 

@@ -2,6 +2,7 @@
 import { WebScraper } from "./scraper";
 import { EmbeddingService } from "./embeddings";
 import { createClient } from "../supabase/server";
+import { validateAndSanitizeUrl } from "@/lib/utils/validation";
 
 /**
  * Test websites with different tech stacks
@@ -74,8 +75,10 @@ export class ContentTester {
     };
 
     try {
+      const validUrl = validateAndSanitizeUrl(testCase.url);
+
       // Step 1: Scrape website (limit to 3 pages for testing)
-      const scraper = new WebScraper(testCase.url, 3);
+      const scraper = new WebScraper(validUrl, 3);
       const pages = await scraper.scrapeWebsite();
 
       result.pagesScraped = pages.length;
@@ -103,7 +106,7 @@ export class ContentTester {
 
       console.log(`\nGenerating embeddings for: ${firstPage.url}`);
       const embeddingResult = await embeddingService.storeEmbeddings(
-        testCase.url,
+        validUrl,
         firstPage.url,
         firstPage.content,
         {

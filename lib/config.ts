@@ -23,6 +23,11 @@ const envSchema = z.object({
   MIN_QUALITY_SCORE: z.string().optional().default("20"),
   CHUNK_SIZE: z.string().optional().default("1000"),
   CHUNK_OVERLAP: z.string().optional().default("200"),
+  // Scraping timeout overrides (optional)
+  SCRAPING_HTTP_TIMEOUT_MS: z.string().optional().default("15000"),
+  SCRAPING_BROWSER_TIMEOUT_MS: z.string().optional().default("12000"),
+  SCRAPING_PAGE_WAIT_MS: z.string().optional().default("3000"),
+  SCRAPING_RETRY_ATTEMPTS: z.string().optional().default("2"),
 });
 
 function validateEnv() {
@@ -38,6 +43,10 @@ function validateEnv() {
       MIN_QUALITY_SCORE: process.env.MIN_QUALITY_SCORE,
       CHUNK_SIZE: process.env.CHUNK_SIZE,
       CHUNK_OVERLAP: process.env.CHUNK_OVERLAP,
+      SCRAPING_HTTP_TIMEOUT_MS: process.env.SCRAPING_HTTP_TIMEOUT_MS,
+      SCRAPING_BROWSER_TIMEOUT_MS: process.env.SCRAPING_BROWSER_TIMEOUT_MS,
+      SCRAPING_PAGE_WAIT_MS: process.env.SCRAPING_PAGE_WAIT_MS,
+      SCRAPING_RETRY_ATTEMPTS: process.env.SCRAPING_RETRY_ATTEMPTS,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -51,6 +60,13 @@ function validateEnv() {
 }
 
 const env = validateEnv();
+
+// Safe integer parsing utility
+const safeInt = (val: string | undefined, defaultVal: number): number => {
+  if (!val) return defaultVal;
+  const parsed = parseInt(val, 10);
+  return isNaN(parsed) ? defaultVal : parsed;
+};
 
 export const config = {
   // ✅ OpenAI settings (non-secret)
@@ -70,24 +86,24 @@ export const config = {
   },
 
   ingestion: {
-    maxPages: parseInt(env.MAX_PAGES_TO_SCRAPE || "30"),
+    maxPages: safeInt(env.MAX_PAGES_TO_SCRAPE, 30),
     maxContentLength: 8000,
-    chunkSize: parseInt(env.CHUNK_SIZE || "1000"),
-    chunkOverlap: parseInt(env.CHUNK_OVERLAP || "200"),
+    chunkSize: safeInt(env.CHUNK_SIZE, 1000),
+    chunkOverlap: safeInt(env.CHUNK_OVERLAP, 200),
     maxConcurrentRequests: 5,
-    minQualityScore: parseInt(env.MIN_QUALITY_SCORE || "5"),
+    minQualityScore: safeInt(env.MIN_QUALITY_SCORE, 5),
   },
 
   rateLimit: {
-    maxRequestsPerMinute: parseInt(env.MAX_REQUESTS_PER_MINUTE || "50"),
-    requestWindow: parseInt(env.REQUEST_WINDOW_MS || "60000"),
+    maxRequestsPerMinute: safeInt(env.MAX_REQUESTS_PER_MINUTE, 50),
+    requestWindow: safeInt(env.REQUEST_WINDOW_MS, 60000),
   },
 
   scraping: {
-    httpTimeout: 15000,
-    browserTimeout: 12000,  // Reduced: 20s was wasting too much time on slow pages
-    pageWaitTime: 3000,
-    retryAttempts: 2,
+    httpTimeout: safeInt(env.SCRAPING_HTTP_TIMEOUT_MS, 15000),
+    browserTimeout: safeInt(env.SCRAPING_BROWSER_TIMEOUT_MS, 12000),
+    pageWaitTime: safeInt(env.SCRAPING_PAGE_WAIT_MS, 3000),
+    retryAttempts: safeInt(env.SCRAPING_RETRY_ATTEMPTS, 2),
   },
 
   intentDetection: {

@@ -24,7 +24,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { validateUrl } from "@/lib/validation";
 import { createAgent } from "@/lib/actions/agents";
 import { ScrapingProgressLoader } from "@/components/agents/ScrapingProgressLoader";
-import { showError, showSuccess } from "@/lib/utils/notifications";
+import { showError } from "@/lib/utils/notifications";
 
 // Progress steps that match the backend job
 const PROGRESS_STEPS = [
@@ -42,9 +42,9 @@ export default function AgentSetupPage() {
   const [persona, setPersona] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // error state removed in favor of toast
-  const [progressIndex, setProgressIndex] = useState(0);
+  const [_progressIndex, setProgressIndex] = useState(0);
   const [currentJobId, setCurrentJobId] = useState<string | null>(null);
-  const [analysisResult, setAnalysisResult] = useState<any>(null);
+  const [_analysisResult, setAnalysisResult] = useState<any>(null);
   const [generatedAgentId, setGeneratedAgentId] = useState<string | null>(null);
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const [earlyRedirectThreshold] = useState(1); // Redirect after 1 page
@@ -62,7 +62,7 @@ export default function AgentSetupPage() {
   /**
    * Poll job status from Trigger.dev
    */
-  const pollJobStatus = async (jobId: string) => {
+  const _pollJobStatus = async (jobId: string) => {
     const maxAttempts = 60;
     let attempts = 0;
 
@@ -196,7 +196,8 @@ export default function AgentSetupPage() {
 
             try {
               // Create agent immediately
-              const hostname = new URL(url).hostname.replace("www.", "");
+              const normalizedUrl = url.startsWith("http") ? url : `https://${url}`;
+              const hostname = new URL(normalizedUrl).hostname.replace("www.", "");
               const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"}`;
 
               const agentResult = await createAgent({
@@ -246,7 +247,8 @@ export default function AgentSetupPage() {
 
             try {
               // Create agent
-              const hostname = new URL(url).hostname.replace("www.", "");
+              const normalizedUrl = url.startsWith("http") ? url : `https://${url}`;
+              const hostname = new URL(normalizedUrl).hostname.replace("www.", "");
               const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"}`;
 
               const agentResult = await createAgent({
@@ -374,7 +376,7 @@ export default function AgentSetupPage() {
   /**
    * Step 2: Select persona and create agent
    */
-  const handlePersonaSubmit = async () => {
+  const _handlePersonaSubmit = async () => {
     if (!persona) return;
 
     setLoading(true);
@@ -384,7 +386,8 @@ export default function AgentSetupPage() {
       console.log("🤖 Creating agent with persona:", persona);
 
       // Generate agent name from URL
-      const hostname = new URL(url).hostname.replace("www.", "");
+      const normalizedUrl = url.startsWith("http") ? url : `https://${url}`;
+      const hostname = new URL(normalizedUrl).hostname.replace("www.", "");
       const agentName = `${hostname} ${persona === "sales" ? "Sales Expert" : "Support Hero"
         }`;
 

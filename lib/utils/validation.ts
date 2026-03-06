@@ -231,9 +231,60 @@ export function isValidInstructions(instructions: unknown): boolean {
 }
 
 /**
- * Validates CRM type
+ * Validates a CRM type
  */
 export function isValidCrmType(type: unknown): boolean {
   const allowedTypes = ["hubspot", "salesforce"];
   return typeof type === "string" && allowedTypes.includes(type);
+}
+
+/**
+ * Validates a UUID (any version, case-insensitive)
+ */
+export function isValidUUID(id: unknown): boolean {
+  if (!id || typeof id !== "string") return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
+/**
+ * Validates an agent name: 1–100 characters, non-empty after trimming
+ */
+export function isValidAgentName(name: unknown): boolean {
+  if (!name || typeof name !== "string") return false;
+  const clean = name.trim();
+  return clean.length >= 1 && clean.length <= 100;
+}
+
+/**
+ * Parses and validates pagination query parameters.
+ * Clamps pageSize to 1–100 and page to >= 1.
+ */
+export function validatePagination(
+  page: unknown,
+  pageSize: unknown,
+  defaultPageSize = 20
+): { page: number; pageSize: number } {
+  const parsedPage = Math.max(1, parseInt(String(page ?? "1"), 10) || 1);
+  const parsedSize = Math.min(
+    100,
+    Math.max(1, parseInt(String(pageSize ?? String(defaultPageSize)), 10) || defaultPageSize)
+  );
+  return { page: parsedPage, pageSize: parsedSize };
+}
+
+/**
+ * Sanitizes a value before it is injected into a CSS string (e.g. via
+ * dangerouslySetInnerHTML). Allows only characters that are valid in CSS
+ * color / numeric values: hex digits, #, %, spaces, parentheses, commas,
+ * dots, and hyphens. Everything else is stripped.
+ *
+ * @example
+ * sanitizeCssValue('#1a2b3c')           // '#1a2b3c'
+ * sanitizeCssValue('rgb(10, 20, 30)')   // 'rgb(10, 20, 30)'
+ * sanitizeCssValue('red}body{color:red') // 'redbodycolorred'
+ */
+export function sanitizeCssValue(value: string): string {
+  if (typeof value !== "string") return "";
+  // Allowlist: hex digits, #, %, space, parens, comma, dot, hyphen, letters (for named colors / rgb/hsl)
+  return value.replace(/[^a-zA-Z0-9#%\s(),.-]/g, "");
 }

@@ -4,11 +4,14 @@ import * as React from "react";
 import { CheckCircle, Globe } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+
 import { validateUrl as importValidateUrl } from "@/lib/validation";
 
 export function UrlInputForm() {
   const [url, setUrl] = React.useState("");
   const [error, setError] = React.useState("");
+  const [networkError, setNetworkError] = React.useState("");
+  const [isLoading, setIsLoading] = React.useState(false);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isAnalyzed, setIsAnalyzed] = React.useState(false);
   const router = useRouter();
@@ -43,19 +46,29 @@ export function UrlInputForm() {
     }
 
     setError("");
+    setNetworkError("");
     setIsChecking(true);
 
-    const alreadyAnalyzed = await checkStatus(url);
+    let alreadyAnalyzed = false;
+    try {
+      alreadyAnalyzed = await checkStatus(url);
+    } catch {
+      setNetworkError("Could not reach the server. Please check your connection and try again.");
+      setIsChecking(false);
+      return;
+    }
     setIsChecking(false);
 
     if (alreadyAnalyzed) {
       setIsAnalyzed(true);
+      setIsLoading(true); // prevent double-submit during navigation
       setTimeout(() => {
         router.push(`/dashboard/create?url=${encodeURIComponent(url)}`);
       }, 2000);
       return;
     }
 
+    setIsLoading(true); // prevent double-submit during navigation
     router.push(`/dashboard/create?url=${encodeURIComponent(url)}`);
   };
 
@@ -99,8 +112,8 @@ export function UrlInputForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-full px-6 bg-primary hover:bg-primary/90 text-white shadow-md hover:shadow-lg transition-all rounded-lg"
-            isLoading={isChecking}
+            className="h-full px-6 bg-primary hover:bg-primary/90 text-white shadow-md hover:shadow-lg transition-all rounded-lg disabled:opacity-60 disabled:cursor-not-allowed"
+            disabled={isLoading || isChecking}
           >
             {isChecking ? "Checking..." : "Generate Agent"}
           </Button>
@@ -109,6 +122,11 @@ export function UrlInputForm() {
       {error && (
         <p className="mt-3 text-sm text-red-500 font-medium ml-2 animate-in slide-in-from-top-1">
           {error}
+        </p>
+      )}
+      {networkError && (
+        <p className="mt-3 text-sm text-amber-600 dark:text-amber-400 font-medium ml-2 animate-in slide-in-from-top-1">
+          {networkError}
         </p>
       )}
       <p className="mt-4 text-center text-sm text-slate-400 dark:text-slate-500">

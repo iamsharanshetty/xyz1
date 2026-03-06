@@ -141,59 +141,42 @@ function normalizeUrl(url: string): string[] {
 // QUERY ENHANCEMENT
 // =====================================================
 function enhanceQuery(query: string, websiteUrl: string): string {
-  const urlObj = new URL(websiteUrl);
-  const domain = urlObj.hostname.replace("www.", "");
-  const siteName = domain.split(".")[0];
+  try {
+    const urlObj = new URL(websiteUrl.startsWith("http") ? websiteUrl : `https://${websiteUrl}`);
+    const domain = urlObj.hostname.replace("www.", "");
+    const siteName = domain ? domain.split(".")[0] : "";
 
-  if (query.toLowerCase().includes(siteName.toLowerCase())) {
+    if (siteName && query.toLowerCase().includes(siteName.toLowerCase())) {
+      return query;
+    }
+
+    return `${query} [Context: ${siteName} website]`;
+  } catch {
     return query;
   }
-
-  return `${query} [Context: ${siteName} website]`;
 }
 
 // =====================================================
 // KEYWORD EXTRACTION
 // =====================================================
-function extractKeywords(text: string): string[] {
-  const stopWords = new Set([
-    "a",
-    "an",
-    "and",
-    "are",
-    "as",
-    "at",
-    "be",
-    "by",
-    "for",
-    "from",
-    "has",
-    "he",
-    "in",
-    "is",
-    "it",
-    "its",
-    "of",
-    "on",
-    "that",
-    "the",
-    "to",
-    "was",
-    "will",
-    "with",
-    "what",
-    "where",
-    "when",
-    "who",
-    "how",
-  ]);
+const extractKeywordsStopWords = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has",
+  "he", "in", "is", "it", "its", "of", "on", "that", "the", "to", "was",
+  "will", "with", "what", "where", "when", "who", "how",
+]);
 
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s]/g, " ")
-    .split(/\s+/)
-    .filter((word) => word.length > 2 && !stopWords.has(word))
-    .slice(0, 10);
+function extractKeywords(text: string): string[] {
+  const keywords: string[] = [];
+  const regex = /\w+/g;
+  let match;
+
+  while ((match = regex.exec(text)) !== null && keywords.length < 10) {
+    const word = match[0].toLowerCase();
+    if (word.length > 2 && !extractKeywordsStopWords.has(word)) {
+      keywords.push(word);
+    }
+  }
+  return keywords;
 }
 
 // =====================================================
@@ -214,6 +197,14 @@ export async function generateEmbedding(text: string): Promise<number[]> {
     });
 
     const embedding = response.data[0].embedding;
+
+    // Validate dimensions to catch truncated/malformed API responses before caching
+    if (!Array.isArray(embedding) || embedding.length !== EMBEDDING_CONFIG.dimensions) {
+      throw new Error(
+        `Invalid embedding dimensions: expected ${EMBEDDING_CONFIG.dimensions}, got ${embedding?.length ?? 0}`
+      );
+    }
+
     setCachedEmbedding(text, embedding);
 
     return embedding;
@@ -225,13 +216,58 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 
 export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
   const embeddings: number[][] = [];
+  const client = getOpenAIClient();
 
   for (let i = 0; i < texts.length; i += EMBEDDING_CONFIG.batchSize) {
     const batch = texts.slice(i, i + EMBEDDING_CONFIG.batchSize);
-    const batchResults = await Promise.all(
-      batch.map((text) => generateEmbedding(text))
-    );
-    embeddings.push(...batchResults);
+
+    try {
+      // Find uncached texts
+      const cleanBatch = batch.map(t => t.replace(/\s+/g, " ").trim().slice(0, 8000));
+      const uncachedIndexes: number[] = [];
+      const uncachedTexts: string[] = [];
+      const batchEmbeddings: number[][] = new Array(batch.length);
+
+      for (let j = 0; j < cleanBatch.length; j++) {
+        const cached = getCachedEmbedding(cleanBatch[j]);
+        if (cached) {
+          batchEmbeddings[j] = cached;
+        } else if (cleanBatch[j]) {
+          uncachedIndexes.push(j);
+          uncachedTexts.push(cleanBatch[j]);
+        }
+      }
+
+      if (uncachedTexts.length > 0) {
+        // Request all remaining texts in a single batch API call
+        const response = await client.embeddings.create({
+          model: EMBEDDING_CONFIG.model,
+          input: uncachedTexts,
+          dimensions: EMBEDDING_CONFIG.dimensions,
+        });
+
+        // Store responses and cache them
+        for (let j = 0; j < response.data.length; j++) {
+          const originalIndex = uncachedIndexes[j];
+          const embedding = response.data[j].embedding;
+          batchEmbeddings[originalIndex] = embedding;
+          setCachedEmbedding(uncachedTexts[j], embedding);
+        }
+      }
+
+      embeddings.push(...batchEmbeddings.filter(Boolean));
+    } catch (e: any) {
+      logger.error("❌ Batch embed error", { error: e.message });
+      // Fallback: try one by one on batch failure
+      for (const text of batch) {
+        try {
+          embeddings.push(await generateEmbedding(text));
+        } catch (singleErr: any) {
+          logger.error("❌ Single embed error", { error: singleErr.message });
+          throw new Error(`Failed to generate embedding for text chunk: ${singleErr.message}`);
+        }
+      }
+    }
   }
 
   return embeddings;
@@ -248,9 +284,8 @@ async function semanticSearch(
   matchCount: number
 ): Promise<SearchResult[]> {
   const supabase = createServiceClient();
-  const allResults: SearchResult[] = [];
 
-  for (const url of websiteUrls) {
+  const searchPromises = websiteUrls.map(async (url) => {
     const { data, error } = await supabase.rpc(
       "match_website_embeddings",
       {
@@ -263,21 +298,36 @@ async function semanticSearch(
 
     if (error) {
       logger.warn(`⚠️  RPC error for ${url}:`, { error });
-      continue;
+      return [];
     }
 
-    if (data && data.length > 0) {
-      allResults.push(
-        ...data.map((d: any) => ({ ...d, match_type: "semantic" as const }))
-      );
+    // Chain map directly to avoid intermediate array if possible
+    return (data && (data as any[]).length > 0)
+      ? (data as any[]).map((d: any) => {
+        d.match_type = "semantic";
+        return d as SearchResult;
+      })
+      : [];
+  });
+
+  const resultsArrays = await Promise.all(searchPromises);
+  const allResultsMap = new Map<any, SearchResult>();
+
+  // Use a more memory-efficient aggregation with Map-based deduplication
+  // and direct Map processing to avoid unnecessary Array.from() until the very end
+  for (const results of resultsArrays) {
+    if (!results) continue;
+    for (const item of results) {
+      if (!allResultsMap.has(item.id)) {
+        allResultsMap.set(item.id, item);
+      }
     }
   }
 
-  const uniqueResults = Array.from(
-    new Map(allResults.map((item) => [item.id, item])).values()
-  ).sort((a, b) => b.similarity - a.similarity);
-
-  return uniqueResults.slice(0, matchCount);
+  // Convert to array and sort directly
+  return [...allResultsMap.values()]
+    .sort((a, b) => b.similarity - a.similarity)
+    .slice(0, matchCount);
 }
 
 // =====================================================
@@ -304,13 +354,9 @@ async function keywordSearch(
 
     const { data, error } = await supabase
       .from("website_embeddings")
-      .select("*")
+      .select("id, website_url, page_url, content, metadata")
       .in("website_url", websiteUrls)
-      .or(
-        safeKeywords
-          .map((keyword) => `content.ilike.%${keyword}%`)
-          .join(",")
-      )
+      .textSearch("content", safeKeywords.join(" | "))
       .limit(matchCount);
 
     if (error) return [];
@@ -425,7 +471,7 @@ export class EmbeddingService {
   /**
    * Generate embedding with retry logic and rate limiting
    */
-  async generateEmbedding(text: string, _retryCount = 0): Promise<number[]> {
+  async generateEmbedding(text: string): Promise<number[]> {
     if (!text || text.trim().length === 0) {
       throw new Error("Cannot generate embedding for empty text");
     }
@@ -437,6 +483,9 @@ export class EmbeddingService {
         input: text.slice(0, 8000),
         dimensions: EMBEDDING_CONFIG.dimensions,
       });
+      if (!response.data || response.data.length === 0) {
+        throw new Error("No embedding returned from API");
+      }
       return response.data[0].embedding;
     } catch (error) {
       throw error;
@@ -452,6 +501,15 @@ export class EmbeddingService {
     metadata: any,
     supabase: any = null
   ): Promise<{ chunksSaved: number; chunksCreated: number; chunksSkipped: number }> {
+    // Guard: empty inputs cause silent zero-row inserts with no error
+    if (!websiteUrl || typeof websiteUrl !== 'string' || websiteUrl.trim().length === 0) {
+      throw new Error("websiteUrl is required for storing embeddings");
+    }
+    if (!content || typeof content !== 'string' || content.trim().length === 0) {
+      logger.warn("storeEmbeddings: empty content, skipping", { pageUrl });
+      return { chunksSaved: 0, chunksCreated: 0, chunksSkipped: 1 };
+    }
+
     if (!supabase) supabase = createServiceClient();
     // Split content into chunks (approx 1000 chars each)
     const chunks = this.splitIntoChunks(content, 1000);
@@ -481,11 +539,22 @@ export class EmbeddingService {
       },
     }));
 
-    // Insert into database
-    const { error } = await supabase.from("website_embeddings").insert(records);
+    // Insert into database in batches to optimize memory and avoid payload too large errors
+    const BATCH_SIZE = 100;
+    try {
+      for (let i = 0; i < records.length; i += BATCH_SIZE) {
+        const batchList = records.slice(i, i + BATCH_SIZE);
+        const { error } = await supabase.from("website_embeddings").insert(batchList);
 
-    if (error) {
-      throw new Error(`Failed to store embeddings: ${error.message}`);
+        if (error) {
+          throw new Error(`Failed to store embeddings at batch ${i}: ${error.message}`);
+        }
+      }
+    } catch (insertError: any) {
+      // Manual transaction rollback
+      console.warn(`Rollback triggered for ${pageUrl} due to batch insert failure.`);
+      await supabase.from("website_embeddings").delete().eq("page_url", pageUrl);
+      throw insertError;
     }
 
     return {
@@ -687,7 +756,7 @@ export async function searchSimilarContent(
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, matchCount);
 
-    console.log("✅ Search complete:", {
+    logger.info("✅ Search complete:", {
       semantic: semanticResults.length,
       keyword: keywordResults.length,
       final: finalResults.length,

@@ -43,7 +43,7 @@ function normalizeUrlVariations(url: string): string[] {
     }
 
     return Array.from(variations);
-  } catch (e) {
+  } catch {
     return [url, url.endsWith("/") ? url.slice(0, -1) : `${url}/`];
   }
 }
@@ -65,20 +65,6 @@ export interface AgentContext {
   conversationHistory: AgentMessage[];
 }
 
-/**
- * Statistics for intent detection performance
- */
-interface IntentDetectionStats {
-  method:
-  | "strong_keyword"
-  | "negative_keyword"
-  | "cached"
-  | "moderate_keyword"
-  | "llm_fallback";
-  hasIntent: boolean;
-  duration: number; // milliseconds
-}
-
 export class AIAgentService {
   private _langChainService: LangChainService;
   private crmService: CRMService;
@@ -95,9 +81,9 @@ export class AIAgentService {
     try {
       const urlObj = new URL(websiteUrl);
       const domain = urlObj.hostname.replace("www.", "");
-      const siteName = domain.split(".")[0];
+      const siteName = domain ? domain.split(".")[0] : "";
 
-      if (query.toLowerCase().includes(siteName.toLowerCase())) {
+      if (siteName && query.toLowerCase().includes(siteName.toLowerCase())) {
         return query;
       }
 
@@ -151,6 +137,9 @@ export class AIAgentService {
         input: expandedQuery.slice(0, 8000), // Ensure within limits
       });
 
+      if (!queryEmbedding.data || queryEmbedding.data.length === 0) {
+        throw new Error("No embedding returned from OpenAI");
+      }
       const embeddingVector = queryEmbedding.data[0].embedding;
 
       // ✅ CRITICAL FIX: Try multiple URL variations to handle trailing slash inconsistencies
@@ -167,22 +156,18 @@ export class AIAgentService {
             .select("website_url")
             .contains("metadata", { agentId: agentId, sourceType: "file" });
 
-          if (!fileError && Array.isArray(fileData) && fileData.length > 0) {
-            // Deduplicate URLs safely
-            const fileUrls = [...new Set(
-              fileData
-                .filter(f => f && typeof f.website_url === 'string')
-                .map(f => f.website_url)
-            )];
+          if (!fileError && Array.isArray(fileData)) {
+            // Add file URLs to the search scope efficiently
+            for (const f of fileData) {
+              const url = f?.website_url;
+              if (typeof url === 'string' && !fileUrlSet.has(url)) {
+                fileUrlSet.add(url);
+                urlVariations.push(url);
+              }
+            }
 
-            // ✅ DEBUG LOGGING: Confirm files are found
-            if (fileUrls.length > 0) {
-              logger.info(`📄 Found ${fileUrls.length} file(s) for agent ${agentId}`, {
-                urls: fileUrls,
-              });
-
-              fileUrls.forEach(url => fileUrlSet.add(url));
-              urlVariations.push(...fileUrls);
+            if (fileUrlSet.size > 0) {
+              logger.info(`📄 Found ${fileUrlSet.size} file(s) for agent ${agentId}`);
             }
           }
         } catch (err) {
@@ -193,52 +178,62 @@ export class AIAgentService {
       const allResults: any[] = [];
       let error = null;
 
-      // Try each URL variation and aggregate results
-      for (const urlVariant of urlVariations) {
-        // ✅ AUTO-ADJUST THRESHOLD: Files need lower threshold due to density
-        const isFile = fileUrlSet.has(urlVariant);
-        const effectiveThreshold = isFile
-          ? Math.min(validatedThreshold, 0.25)
-          : validatedThreshold;
+      // Fan-out across all URL variants in parallel — avoids serial round-trip stacking
+      const rpcResults = await Promise.allSettled(
+        urlVariations.map(async (urlVariant) => {
+          const isFile = fileUrlSet.has(urlVariant);
+          const effectiveThreshold = isFile
+            ? Math.min(validatedThreshold, 0.25)
+            : validatedThreshold;
 
-        // Use properly typed RPC call
-        const { data: rpcData, error: rpcError } = await supabase.rpc(
-          "match_website_embeddings",
-          {
-            query_embedding: embeddingVector as unknown as string,
-            match_threshold: Math.min(Math.max(effectiveThreshold, 0), 1),
-            match_count: Math.min(Math.max(validatedCount, 1), 20),
-            p_website_url: urlVariant,
+          const { data: rpcData, error: rpcError } = await supabase.rpc(
+            "match_website_embeddings",
+            {
+              query_embedding: embeddingVector as unknown as string,
+              match_threshold: Math.min(Math.max(effectiveThreshold, 0), 1),
+              match_count: Math.min(Math.max(validatedCount, 1), 20),
+              p_website_url: urlVariant,
+            }
+          );
+
+          if (rpcError) {
+            logger.error("❌ RPC match_website_embeddings failed", {
+              error: rpcError,
+              url: urlVariant,
+              agentId: agentId,
+            });
+            throw rpcError;
           }
-        );
 
-        if (rpcError) {
-          logger.error("❌ RPC match_website_embeddings failed", {
-            error: rpcError,
-            url: urlVariant,
-            agentId: agentId
-          });
-          error = rpcError;
-          continue;
-        }
+          if (rpcData && Array.isArray(rpcData) && rpcData.length > 0) {
+            logger.debug("✅ Found partial results with URL variant", {
+              url: urlVariant,
+              count: rpcData.length,
+            });
 
-        if (rpcData && Array.isArray(rpcData) && rpcData.length > 0) {
-          // Add source URL to result for debugging/logging
-          const resultsWithSource = rpcData.map((item: any) => ({
-            ...item,
-            _sourceUrl: urlVariant,
-          }));
+            // Mutate local objects instead of creating new ones to save O(n) allocations
+            // Cast to any to avoid TS property existence error on inferred types
+            for (const item of rpcData as any[]) {
+              item._sourceUrl = urlVariant;
+            }
+            return rpcData;
+          }
 
-          allResults.push(...resultsWithSource);
+          return [] as any[];
+        })
+      );
 
-          logger.debug("✅ Found partial results with URL variant", {
-            url: urlVariant,
-            count: rpcData.length,
-          });
+      // Collect settled results
+      for (const result of rpcResults) {
+        if (result.status === "fulfilled" && result.value.length > 0) {
+          allResults.push(...result.value);
+        } else if (result.status === "rejected") {
+          error = result.reason;
         }
       }
 
       // Sort aggregated results by similarity and take top N
+      // For small collections (like top 20 results), native sort is highly optimized
       allResults.sort((a, b) => (b.similarity || 0) - (a.similarity || 0));
       let data = allResults.slice(0, validatedCount);
       let matchedUrl = data.length > 0 ? data[0]._sourceUrl : null;
@@ -342,10 +337,19 @@ export class AIAgentService {
 
             // ✅ LAST RESORT: Keyword search (Hybrid fallback)
             logger.info("🕒 Final attempt: Simple keyword search");
-            const searchTerms = query.split(/\s+/).filter(w => w.length > 3).slice(0, 3);
-            let orFilter = `content.ilike.*${query.substring(0, 20)}*`;
-            if (searchTerms.length > 0) {
-              orFilter += ',' + searchTerms.map(term => `content.ilike.*${term}*`).join(',');
+
+            // Thoroughly sanitize keywords to prevent PostgREST injection-like behavior
+            const sanitizeKeyword = (k: string) => k.replace(/[()[\],.:*%_"'\\;|!&|<>]/g, '').trim();
+            const safeSearchTerms = query.split(/\s+/)
+              .map(sanitizeKeyword)
+              .filter(w => w.length > 3)
+              .slice(0, 3);
+
+            const mainSanitizedQuery = sanitizeKeyword(query).substring(0, 20);
+            let orFilter = `content.ilike.*${mainSanitizedQuery}*`;
+
+            if (safeSearchTerms.length > 0) {
+              orFilter += ',' + safeSearchTerms.map(term => `content.ilike.*${term}*`).join(',');
             }
 
             const { data: keywordData, error: keywordError } = await supabase
@@ -426,6 +430,30 @@ export class AIAgentService {
     }
   }
 
+  // Static compiled Regex patterns for performance
+  private static readonly EMAIL_REGEX = /\b[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]*[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z]{2,})+\b/g;
+
+  private static readonly FAKE_EMAIL_PATTERNS = [
+    /test@/i,
+    /example@/i,
+    /sample@/i,
+    /fake@/i,
+    /noemail@/i,
+    /@test\./i,
+    /@example\./i,
+  ];
+
+  private static readonly PHONE_PATTERNS = [
+    /(?:\+1\s?)?(?:\([0-9]{3}\)|[0-9]{3})[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}/g,
+    /\+[0-9]{1,3}[\s.-]?(?:\([0-9]{1,4}\)|[0-9]{1,4})[\s.-]?[0-9]{3,4}[\s.-]?[0-9]{3,4}/g,
+    /\b[0-9]{10,11}\b/g,
+  ];
+
+  private static readonly COMPANY_PATTERNS = [
+    /(?:i work at|i'm from|i represent|my company is|company:)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp)?)/i,
+    /(?:at|from)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp))/,
+  ];
+
   /**
    * Extract lead data from user message
    */
@@ -434,23 +462,11 @@ export class AIAgentService {
     let hasValidData = false;
 
     // Email validation
-    const emailRegex =
-      /\b[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]*[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z]{2,})+\b/g;
-    const emails = message.match(emailRegex);
+    const emails = message.match(AIAgentService.EMAIL_REGEX);
 
     if (emails && emails.length > 0) {
       const email = emails[0].toLowerCase();
-      const fakePatterns = [
-        /test@/i,
-        /example@/i,
-        /sample@/i,
-        /fake@/i,
-        /noemail@/i,
-        /@test\./i,
-        /@example\./i,
-      ];
-
-      const isFake = fakePatterns.some((pattern) => pattern.test(email));
+      const isFake = AIAgentService.FAKE_EMAIL_PATTERNS.some((pattern) => pattern.test(email));
 
       if (!isFake && email.includes("@") && email.includes(".")) {
         leadData.email = email;
@@ -461,15 +477,9 @@ export class AIAgentService {
 
     // Phone validation
     try {
-      const phonePatterns = [
-        /(?:\+1\s?)?(?:\([0-9]{3}\)|[0-9]{3})[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}/g,
-        /\+[0-9]{1,3}[\s.-]?(?:\([0-9]{1,4}\)|[0-9]{1,4})[\s.-]?[0-9]{3,4}[\s.-]?[0-9]{3,4}/g,
-        /\b[0-9]{10,11}\b/g,
-      ];
-
       let bestPhoneMatch: string | null = null;
 
-      for (const pattern of phonePatterns) {
+      for (const pattern of AIAgentService.PHONE_PATTERNS) {
         const matches = message.match(pattern);
         if (matches && matches.length > 0) {
           for (const match of matches) {
@@ -484,7 +494,7 @@ export class AIAgentService {
                 bestPhoneMatch = phoneNumber.formatInternational();
                 break;
               }
-            } catch (e) {
+            } catch {
               continue;
             }
           }
@@ -538,7 +548,7 @@ export class AIAgentService {
     }
 
     if (leadData.email && !leadData.name) {
-      const emailLocalPart = leadData.email.split("@")[0];
+      const emailLocalPart = leadData.email ? leadData.email.split("@")[0] : "";
 
       if (emailLocalPart.includes(".") || /[A-Z].*[A-Z]/.test(emailLocalPart)) {
         const nameParts = emailLocalPart
@@ -556,13 +566,9 @@ export class AIAgentService {
     }
 
     // Company extraction
+    const { isValidCompanyName, _isValidPhone } = require("@/lib/utils/validation");
 
-    const companyPatterns = [
-      /(?:i work at|i'm from|i represent|my company is|company:)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp)?)/i,
-      /(?:at|from)\s+([A-Z][A-Za-z0-9\s&.,'-]+(?:Inc|LLC|Ltd|Corporation|Corp))/,
-    ];
-
-    for (const pattern of companyPatterns) {
+    for (const pattern of AIAgentService.COMPANY_PATTERNS) {
       const companyMatch = message.match(pattern);
       if (companyMatch) {
         const company = companyMatch[1].trim();
@@ -663,7 +669,7 @@ export class AIAgentService {
       // TIER 3: Cache check (INSTANT)
       // ============================================
       // Check if we've seen this or similar message before
-      const cached = CacheService.getCachedIntent(message);
+      const cached = CacheService.getInstance().getIntent(message);
       if (cached) {
         const duration = Date.now() - startTime;
         logger.info("Intent detection via cache", {
@@ -694,7 +700,7 @@ export class AIAgentService {
           hasIntent: false,
         });
         // Cache the negative result
-        CacheService.cacheIntent(message, false, "keyword");
+        CacheService.getInstance().setIntent(message, false, "keyword");
         return false;
       }
 
@@ -726,7 +732,7 @@ export class AIAgentService {
       });
 
       // Cache the result
-      CacheService.cacheIntent(message, hasIntent, "llm");
+      CacheService.getInstance().setIntent(message, hasIntent, "llm");
 
       return hasIntent;
     } catch (error) {
@@ -745,7 +751,8 @@ export class AIAgentService {
     message: string,
     conversationHistory: AgentMessage[]
   ): Promise<boolean> {
-    const recentHistory = conversationHistory.slice(-3);
+    const historyArray = Array.isArray(conversationHistory) ? conversationHistory : [];
+    const recentHistory = historyArray.slice(-3);
     const historyContext = recentHistory
       .map((msg) => {
         const content = msg.content || "";
@@ -884,7 +891,7 @@ Answer:`;
       const supabase = await createClient();
       const { data: agent } = await supabase
         .from("agents")
-        .select("settings")
+        .select("name, settings")
         .eq("id", context.agentId)
         .single();
 
@@ -942,7 +949,8 @@ Answer:`;
         conversationId,
         context.agentId,
         userMessage,
-        assistantResponse
+        assistantResponse,
+        agent?.name ?? undefined
       );
 
       let leadDetected = false;
@@ -1042,7 +1050,8 @@ Answer:`;
     conversationId: string,
     agentId: string,
     userMessage: string,
-    assistantResponse: string
+    assistantResponse: string,
+    agentName?: string
   ): Promise<void> {
     try {
       const supabase = createServiceClient();
@@ -1060,13 +1069,11 @@ Answer:`;
       } else {
         // Log Activity for Realtime Feed
         try {
-          // Fetch agent name for metadata
-          const { data: agent } = await supabase.from("agents").select("name").eq("id", agentId).single();
           await supabase.from("analytics_events").insert({
             event_type: "conversation_started",
             agent_id: agentId,
             metadata: {
-              agent_name: agent?.name || "Agent",
+              agent_name: agentName || "Agent",
               conversation_id: conversationId
             }
           });
@@ -1394,7 +1401,9 @@ Answer:`;
         .from("conversations")
         .select("feedback_rating, id, created_at")
         .eq("agent_id", agentId)
-        .not("feedback_rating", "is", null);
+        .not("feedback_rating", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1000);
 
       logger.debug("Feedback data retrieved", {
         count: data?.length || 0,
@@ -1411,8 +1420,6 @@ Answer:`;
         data?.filter((f) => f.feedback_rating === 1).length || 0;
       const negativeCount =
         data?.filter((f) => f.feedback_rating === -1).length || 0;
-      const satisfactionRate =
-        totalFeedback > 0 ? (positiveCount / totalFeedback) : 0;
 
       const stats = {
         totalFeedback,

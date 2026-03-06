@@ -5,6 +5,15 @@ import { createClient } from '@/lib/supabase/server';
 export async function POST(req: Request) {
     try {
         const stripe = await getStripe();
+
+        // Fail fast if Stripe isn't configured
+        if (!stripe) {
+            return NextResponse.json(
+                { error: 'Stripe is not configured. Please install the stripe package and set STRIPE_SECRET_KEY.' },
+                { status: 503 }
+            );
+        }
+
         const supabase = await createClient();
 
         // Get authenticated user
@@ -23,17 +32,22 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        if (!stripe) {
-            return NextResponse.json(
-                { error: 'Stripe is not configured. Please install the stripe package and set STRIPE_SECRET_KEY.' },
-                { status: 503 }
-            );
+        let body: any;
+        try {
+            body = await req.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
         }
 
-        const { priceId } = await req.json();
+        const { priceId } = body ?? {};
 
         if (!priceId) {
             return NextResponse.json({ error: 'Price ID is required' }, { status: 400 });
+        }
+
+        // Validate Stripe price ID format (must start with price_)
+        if (typeof priceId !== 'string' || !priceId.startsWith('price_')) {
+            return NextResponse.json({ error: 'Invalid price ID format' }, { status: 400 });
         }
 
         const session = await stripe.checkout.sessions.create({

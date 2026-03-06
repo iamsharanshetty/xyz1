@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
-import { Bot, Plus, ArrowRight, MoreHorizontal, Settings } from "lucide-react";
+import { Plus, MoreHorizontal, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
     Table,
@@ -15,7 +15,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/Table";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/Avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/Avatar";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -45,7 +45,7 @@ export default function RealtimeAgentList({ initialAgents }: { initialAgents: Ag
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'agents' },
-                async (payload) => {
+                async (_payload) => {
                     // ... (keep existing reload logic) ...
                     try {
                         const { getAgents } = await import("@/lib/actions/agents");

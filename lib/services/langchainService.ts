@@ -3,7 +3,6 @@ import { ChatOpenAI } from "@langchain/openai";
 import { PromptTemplate } from "@langchain/core/prompts";
 import { StringOutputParser } from "@langchain/core/output_parsers";
 import { RunnableSequence } from "@langchain/core/runnables";
-import { config } from "@/lib/config"; // ✅ Client-safe config (for settings)
 import { serverConfig } from "@/lib/config.server"; // ✅ ADDED: Server config (for API key)
 import { logger } from "@/lib/utils/logger";
 import { AgentContext } from "./aiAgent";
@@ -206,6 +205,15 @@ IMPORTANT INSTRUCTIONS:
     settings?: { temperature?: number; maxTokens?: number }
   ): Promise<string> {
     try {
+      // Input validation — fail fast with a clear error instead of a cryptic LangChain one
+      if (!userMessage || typeof userMessage !== 'string' || userMessage.trim().length === 0) {
+        throw new Error("userMessage must be a non-empty string");
+      }
+      if (!Array.isArray(relevantContext)) {
+        logger.warn("generateResponse: relevantContext is not an array, defaulting to []");
+        relevantContext = [];
+      }
+
       const chain = this.createAgentChain(context, settings);
 
       // ✅ ENHANCED: Better context formatting with debugging
@@ -287,6 +295,21 @@ IMPORTANT INSTRUCTIONS:
     settings?: { temperature?: number; maxTokens?: number } // ✅ NEW parameter
   ): Promise<string[]> {
     try {
+      // Guard: empty or non-array questions
+      if (!Array.isArray(questions) || questions.length === 0) {
+        logger.warn("batchGenerate called with empty questions array");
+        return [];
+      }
+      const validQuestions = questions.filter(
+        (q) => typeof q === 'string' && q.trim().length > 0
+      );
+      if (validQuestions.length === 0) return [];
+
+      if (!Array.isArray(relevantContext)) {
+        logger.warn("batchGenerate: relevantContext is not an array, defaulting to []");
+        relevantContext = [];
+      }
+
       // ✅ Pass settings to chain creation
       const chain = this.createAgentChain(context, settings);
 
@@ -300,7 +323,7 @@ IMPORTANT INSTRUCTIONS:
       );
 
       // Batch invoke with properly formatted inputs
-      const inputs = questions.map((question) => ({
+      const inputs = validQuestions.map((question) => ({
         context: contextText,
         conversationHistory: conversationHistoryText,
         userMessage: question,
@@ -327,6 +350,14 @@ IMPORTANT INSTRUCTIONS:
     settings?: { temperature?: number; maxTokens?: number } // ✅ NEW parameter
   ): Promise<void> {
     try {
+      if (!userMessage || typeof userMessage !== 'string' || userMessage.trim().length === 0) {
+        throw new Error("userMessage must be a non-empty string");
+      }
+      if (!Array.isArray(relevantContext)) {
+        logger.warn("streamResponse: relevantContext is not an array, defaulting to []");
+        relevantContext = [];
+      }
+
       // ✅ Pass settings to chain creation
       const chain = this.createAgentChain(context, settings);
 

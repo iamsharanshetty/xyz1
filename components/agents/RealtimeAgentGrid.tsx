@@ -60,6 +60,8 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
     const [statusFilter, setStatusFilter] = useState<string | undefined>();
     const [typeFilter, setTypeFilter] = useState<string | undefined>();
 
+    const [realtimeError, setRealtimeError] = useState(false);
+
     // Store Supabase client
     const supabase = createClient();
 
@@ -99,7 +101,19 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
                 { event: 'INSERT', schema: 'public', table: 'conversations' },
                 handleConversationChange
             )
-            .subscribe();
+            .subscribe((status, err) => {
+                if (status === 'SUBSCRIBED') {
+                    setRealtimeError(false);
+                } else if (status === 'CHANNEL_ERROR') {
+                    console.error('[RealtimeAgentGrid] Channel error — realtime updates unavailable', err);
+                    setRealtimeError(true);
+                } else if (status === 'TIMED_OUT') {
+                    console.error('[RealtimeAgentGrid] Connection timed out — realtime updates unavailable');
+                    setRealtimeError(true);
+                } else if (status === 'CLOSED') {
+                    console.warn('[RealtimeAgentGrid] Channel closed');
+                }
+            });
 
         return () => {
             supabase.removeChannel(channel);
@@ -150,6 +164,13 @@ export default function RealtimeAgentGrid({ initialAgents }: { initialAgents: Ag
                 typeFilter={typeFilter}
                 agents={agents}
             />
+
+            {realtimeError && (
+                <div className="mb-4 flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-4 py-2 rounded-xl">
+                    <span>⚠</span>
+                    <span>Realtime updates are currently unavailable. Data shown may be from your last load.</span>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredAgents.length > 0 ? (

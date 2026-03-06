@@ -3,8 +3,9 @@ import { createServerClient } from "@supabase/ssr";
 import { type SupabaseClient as SupabaseClientJS } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { Database } from "../database.types";
+import { cache } from "react";
 
-export async function createClient() {
+export const createClient = cache(async () => {
   const cookieStore = await cookies();
 
   const supabase = createServerClient<Database>(
@@ -31,7 +32,7 @@ export async function createClient() {
   ) as unknown as SupabaseClientJS<Database>; // Cast to fix type mismatch
 
   return supabase;
-}
+});
 
 // Export types
 export type SupabaseClient = Awaited<ReturnType<typeof createClient>>;

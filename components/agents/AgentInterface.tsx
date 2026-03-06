@@ -10,16 +10,13 @@ import {
     Palette,
     Wand2,
     Trash2,
-    AlertCircle,
     HelpCircle,
     X,
     Loader2,
     Upload,
     MessageSquare,
     Type,
-    Layout,
     Plus,
-    Eye,
     RotateCcw,
     Bot,
     Sparkles
@@ -28,8 +25,7 @@ import { updateAgentSettings, syncAgentBrandingAction } from "@/lib/actions/agen
 import { KNOWN_GOOGLE_FONTS } from "@/lib/services/branding"
 import { showError, showSuccess } from "@/lib/utils/notifications"
 import { isValidHex } from "@/lib/utils/colors"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/Tooltip"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs"
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select"
 import { createClient } from "@/lib/supabase/client"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
