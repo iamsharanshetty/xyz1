@@ -4,22 +4,20 @@ import '@payloadcms/next/css'
 import { RootLayout } from '@payloadcms/next/layouts'
 import { generatePageMetadata } from '@payloadcms/next/views'
 import React from 'react'
-// @ts-ignore
 import { importMap } from './admin/importMap'
 import { serverFunction } from './admin/serverFunction'
 
-type Args = {
+export async function generateMetadata({ params, searchParams }: {
     params: Promise<any>
     searchParams: Promise<any>
-}
-
-export async function generateMetadata({ params, searchParams }: Args): Promise<Metadata> {
+}): Promise<Metadata> {
     return generatePageMetadata({ config: configPromise, params, searchParams })
 }
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
+    const RootLayoutAny = RootLayout as any;
     return (
-        <RootLayout
+        <RootLayoutAny
             config={configPromise}
             importMap={importMap}
             serverFunction={serverFunction}
@@ -39,7 +37,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                 }
             `}} />
             {children}
-        </RootLayout>
+        </RootLayoutAny>
     )
 }
 

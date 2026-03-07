@@ -2,15 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Loader2, CheckCircle2, Globe, Zap } from "lucide-react";
+import { Loader2, CheckCircle2, Globe, Zap, Code, Sparkles, ShieldCheck, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Progress } from "@/components/ui/Progress";
+import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 interface ScrapingProgressLoaderProps {
     jobId: string;
     onComplete?: () => void;
     onError?: (error: string) => void;
+    onSkip?: () => void;
+    onCancel?: () => void;
     minimal?: boolean;
+    showSkip?: boolean;
 }
 
 interface ProgressData {
@@ -28,11 +33,33 @@ export function ScrapingProgressLoader({
     jobId,
     onComplete,
     onError,
+    onSkip,
+    onCancel,
     minimal = false,
+    showSkip = false,
 }: ScrapingProgressLoaderProps) {
     const [progress, setProgress] = useState<ProgressData | null>(null);
     const [isComplete, setIsComplete] = useState(false);
     const [visualStepIndex, setVisualStepIndex] = useState(0);
+
+    const radius = 70;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - ((progress?.percentage || 0) / 100) * circumference;
+
+    const getStatusMessage = () => {
+        if (isComplete) return "Indexing complete";
+        if (!progress) return "Connecting to server...";
+
+        const messages: Record<string, string> = {
+            'pending': 'Initializing scraper...',
+            'scraping': 'Scraping website content...',
+            'processing': 'Extracting data & generating embeddings...',
+            'failed': 'Scraping failed',
+            'completed': 'Ready!'
+        };
+
+        return messages[progress.status] || 'Processing...';
+    };
 
     // Auto-increment visual step for animation
     useEffect(() => {
@@ -66,8 +93,6 @@ export function ScrapingProgressLoader({
     }, []);
 
     useEffect(() => {
-        let intervalId: NodeJS.Timeout;
-
         const fetchProgress = async () => {
             try {
                 const response = await fetch(`/api/v2/scraping/progress/${jobId}`);
@@ -89,14 +114,12 @@ export function ScrapingProgressLoader({
                     // Check if completed
                     if (result.data.status === 'completed') {
                         setIsComplete(true);
-                        clearInterval(intervalId);
 
                         // Wait a bit to show completion animation
                         setTimeout(() => {
                             onComplete?.();
                         }, 2000);
                     } else if (result.data.status === 'failed') {
-                        clearInterval(intervalId);
                         onError?.(result.data.error || "Scraping failed");
                     }
                 }
@@ -104,7 +127,6 @@ export function ScrapingProgressLoader({
                 console.error("Error fetching progress:", error);
                 const errorMessage = error instanceof Error ? error.message : "Unknown error";
                 onError?.(errorMessage);
-                clearInterval(intervalId);
             }
         };
 
@@ -112,36 +134,50 @@ export function ScrapingProgressLoader({
         fetchProgress();
 
         // Poll every 500ms for real-time updates
-        intervalId = setInterval(fetchProgress, 500);
+        const intervalId = setInterval(fetchProgress, 500);
 
         return () => {
-            if (intervalId) {
-                clearInterval(intervalId);
-            }
+            clearInterval(intervalId);
         };
     }, [jobId, onComplete, onError]);
 
-    const getStatusMessage = () => {
-        const steps = [
-            "Scraping website content...",
-            "Parsing HTML structure...",
-            "Extracting meaningful content...",
-            "Generating embeddings...",
-            "Storing in database...",
-        ];
+    const getStepStatus = (index: number) => {
+        if (isComplete) return 'completed';
+        if (!progress) return index === 0 ? 'active' : 'pending';
 
-        if (isComplete) return "All done! Your agent is ready.";
-        if (!progress) return "Initializing...";
-        if (progress.status === 'failed') return "Scraping failed";
+        // Map status to step index
+        const statusMap: Record<string, number> = {
+            'pending': 0,
+            'scraping': 1,
+            'processing': 3, // processing covers parsing, extracting, and embedding
+            'completed': 5
+        };
 
-        // Return current visual step for animation
-        return steps[visualStepIndex];
+        const currentActiveStep = statusMap[progress.status] || 0;
+
+        if (index < currentActiveStep) return 'completed';
+        if (index === currentActiveStep) return 'active';
+        return 'pending';
     };
+
+    const steps = [
+        { label: "Scraping website content", icon: Globe },
+        { label: "Parsing HTML structure", icon: Code },
+        { label: "Extracting meaningful content", icon: Zap },
+        { label: "Generating embeddings", icon: Sparkles },
+        { label: "Storing in database", icon: ShieldCheck },
+    ];
 
     if (minimal) {
         return (
-            <div className="bg-primary/10 border border-primary/20 rounded-2xl p-4 mb-6 animate-in fade-in duration-500">
-                <div className="flex items-center justify-between mb-2">
+            <div className="bg-primary/10 border border-primary/20 rounded-2xl p-4 mb-6 animate-in fade-in duration-500 overflow-hidden relative">
+                {/* Shimmer Effect */}
+                <div className="absolute inset-0 w-full h-full pointer-events-none">
+                    <div className="w-[200%] h-full bg-gradient-to-r from-transparent via-white/5 to-transparent animate-shimmer"
+                        style={{ transform: 'skewX(-20deg)' }} />
+                </div>
+
+                <div className="flex items-center justify-between mb-2 relative z-10">
                     <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
                             <Loader2 className="w-4 h-4 text-primary animate-spin" />
@@ -155,7 +191,15 @@ export function ScrapingProgressLoader({
                         <span className="text-sm font-bold text-primary">{progress?.percentage || 0}%</span>
                     </div>
                 </div>
-                <Progress value={progress?.percentage || 0} className="h-1.5" />
+                <div className="relative h-1.5 w-full bg-primary/10 rounded-full overflow-hidden">
+                    <motion.div
+                        className="absolute inset-y-0 left-0 bg-primary"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${progress?.percentage || 0}%` }}
+                        transition={{ duration: 0.5 }}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
+                </div>
                 <div className="mt-2 flex justify-between text-[10px] text-muted-foreground uppercase tracking-widest font-medium">
                     <span>{progress?.pagesScraped || 0} pages found</span>
                     <span>{progress?.pagesProcessed || 0} processed</span>
@@ -164,95 +208,118 @@ export function ScrapingProgressLoader({
         );
     }
 
+
     return (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <AnimatePresence mode="wait">
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.3 }}
-                >
-                    <Card className="w-full max-w-lg border-0 shadow-2xl">
-                        <CardHeader className="text-center pb-6">
-                            <CardTitle className="text-2xl mb-2">
-                                {isComplete ? "Scraping Complete!" : "Building Your AI Agent"}
-                            </CardTitle>
-                            {progress && (
-                                <p className="text-sm text-muted-foreground mt-2">
-                                    {progress.websiteUrl}
-                                </p>
-                            )}
-                        </CardHeader>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+            <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="w-full max-w-md"
+            >
+                <Card className="bg-[#09090b] border-zinc-800 shadow-2xl overflow-hidden">
+                    <CardHeader className="text-center pt-8 pb-4">
+                        <CardTitle className="text-2xl font-bold text-white mb-1">
+                            Building Your AI Agent
+                        </CardTitle>
+                        {progress && (
+                            <p className="text-zinc-500 text-sm font-medium truncate px-4">
+                                {progress.websiteUrl}
+                            </p>
+                        )}
+                    </CardHeader>
+                    <CardContent className="px-8 pb-8 space-y-8">
+                        {/* Percentage Section */}
+                        <div className="text-center">
+                            <motion.h1
+                                key={progress?.percentage}
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="text-6xl font-extrabold text-[#9333ea]"
+                            >
+                                {progress?.percentage || 0}%
+                            </motion.h1>
+                            <p className="text-zinc-400 text-sm mt-2 font-medium">
+                                {getStatusMessage()}
+                            </p>
+                        </div>
 
-                        <CardContent className="space-y-6">
-                            {/* Large Percentage Display */}
-                            <div className="text-center">
-                                <div className="text-6xl font-bold bg-gradient-to-r from-primary to-violet-600 bg-clip-text text-transparent mb-2">
-                                    {progress?.percentage || 0}%
-                                </div>
-                                <p className="text-base text-muted-foreground">
-                                    {getStatusMessage()}
-                                </p>
-                            </div>
-
-                            {/* Simple Line Progress Bar */}
-                            <div className="space-y-2">
-                                <Progress
-                                    value={progress?.percentage || 0}
-                                    className="h-2"
+                        {/* Progress Bar Section */}
+                        <div className="space-y-3">
+                            <div className="relative h-2 w-full bg-zinc-800/50 rounded-full overflow-hidden">
+                                <motion.div
+                                    className="absolute inset-y-0 left-0 bg-[#9333ea]"
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${progress?.percentage || 0}%` }}
+                                    transition={{ duration: 0.5 }}
                                 />
                             </div>
-
-                            {/* Page Count */}
-                            {progress && (
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <Loader2 className="w-4 h-4 text-primary animate-spin" />
-                                            <span className="text-xs text-muted-foreground">Pages Scraped</span>
-                                        </div>
-                                        <p className="text-2xl font-bold">
-                                            {progress.pagesScraped}
-                                            <span className="text-sm text-muted-foreground ml-1">
-                                                / {progress.totalPages}
-                                            </span>
-                                        </p>
-                                    </div>
-
-                                    <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <Zap className="w-4 h-4 text-purple-600" />
-                                            <span className="text-xs text-muted-foreground">Processed</span>
-                                        </div>
-                                        <p className="text-2xl font-bold">
-                                            {progress.pagesProcessed}
-                                            <span className="text-sm text-muted-foreground ml-1">
-                                                pages
-                                            </span>
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Status Messages */}
-                            <div className="bg-primary/10 dark:bg-primary/20 rounded-lg p-4">
-                                <p className="text-sm text-primary dark:text-primary">
-                                    {isComplete ? (
-                                        "✨ Your AI agent has been successfully trained and is ready to use!"
-                                    ) : progress?.status === 'scraping' ? (
-                                        "🔍 We're crawling your website to gather content..."
-                                    ) : progress?.status === 'processing' ? (
-                                        "🧠 Processing content and creating knowledge base..."
-                                    ) : (
-                                        "⚡ Getting everything ready..."
-                                    )}
-                                </p>
+                            <div className="flex justify-between text-xs font-medium text-zinc-500">
+                                <span>Scraped: {progress?.pagesScraped || 0} pages</span>
+                                <span>Processed: {progress?.pagesProcessed || 0} pages</span>
                             </div>
-                        </CardContent>
-                    </Card>
-                </motion.div>
-            </AnimatePresence>
+                        </div>
+
+                        {/* Steps Section */}
+                        <div className="space-y-4 pt-2">
+                            {steps.map((step, idx) => {
+                                const status = getStepStatus(idx);
+                                const isCompleted = status === 'completed';
+                                const isActive = status === 'active';
+
+                                return (
+                                    <div key={idx} className={cn(
+                                        "flex items-center gap-4 transition-all duration-300",
+                                        !isActive && !isCompleted ? "opacity-30" : "opacity-100"
+                                    )}>
+                                        <div className="flex-shrink-0">
+                                            {isCompleted ? (
+                                                <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center">
+                                                    <CheckCircle2 className="w-4 h-4 text-white" />
+                                                </div>
+                                            ) : (
+                                                <div className={cn(
+                                                    "w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border",
+                                                    isActive
+                                                        ? "bg-[#9333ea] border-[#9333ea] text-white"
+                                                        : "bg-transparent border-zinc-700 text-zinc-600"
+                                                )}>
+                                                    {idx + 1}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <span className={cn(
+                                            "text-sm font-medium",
+                                            isActive ? "text-white" : isCompleted ? "text-zinc-300" : "text-zinc-600"
+                                        )}>
+                                            {step.label}...
+                                        </span>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Actions Section */}
+                        <div className="pt-4 flex flex-col gap-4">
+                            {showSkip && onSkip && (
+                                <Button
+                                    onClick={onSkip}
+                                    variant="outline"
+                                    className="w-full bg-white/5 border-zinc-700 hover:bg-white/10 text-white rounded-full py-6 text-sm font-semibold group"
+                                >
+                                    Config is ready? Skip Waiting
+                                    <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                                </Button>
+                            )}
+                            <button
+                                onClick={() => onCancel?.()}
+                                className="text-sm font-semibold text-zinc-500 hover:text-white transition-colors text-center"
+                            >
+                                Cancel Process
+                            </button>
+                        </div>
+                    </CardContent>
+                </Card>
+            </motion.div>
         </div>
     );
 }

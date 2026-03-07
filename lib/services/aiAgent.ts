@@ -155,7 +155,7 @@ export class AIAgentService {
       // ✅ CRITICAL FIX: Try multiple URL variations to handle trailing slash inconsistencies
       const urlVariations = normalizeUrlVariations(websiteUrl);
 
-      let fileUrlSet = new Set<string>();
+      const fileUrlSet = new Set<string>();
 
       // ✅ NEW: Include uploaded files in the search scope
       if (agentId) {
@@ -189,7 +189,7 @@ export class AIAgentService {
         }
       }
 
-      let allResults: any[] = [];
+      const allResults: any[] = [];
       let error = null;
 
       // Try each URL variation and aggregate results

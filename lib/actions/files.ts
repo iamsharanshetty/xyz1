@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { EmbeddingService } from "@/lib/services/embeddings";
 // Bypass pdf-parse index.js which has a debug check that fails in Next.js
-// @ts-ignore
+// @ts-expect-error -- pdf-parse uses CJS default export without type declarations
 import pdf from "pdf-parse/lib/pdf-parse.js";
 
 // Initialize embedding service

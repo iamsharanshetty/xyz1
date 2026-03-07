@@ -2,6 +2,9 @@ import { getAgent as getAgentById } from "@/lib/actions/agents";
 import { notFound } from "next/navigation";
 import { AgentChatPage } from "@/components/agents/AgentChatPage";
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 interface PageProps {
     params: Promise<{ id: string }>;
 }
@@ -23,6 +26,7 @@ export default async function AgentPreviewPage({ params }: PageProps) {
             agentName={settings.displayName || agent.name}
             agentUrl={websiteUrl}
             backHref={`/dashboard/agent/${agent.id}`}
+            status={agent.status}
             // Saved settings passed first — AgentChatPage fills gaps from website
             initialLogoUrl={settings.logoUrl || ""}
             initialPrimaryColor={settings.primaryColor || ""}

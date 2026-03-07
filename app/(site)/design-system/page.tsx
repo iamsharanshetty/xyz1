@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { Navbar } from "@/components/Navbar"
-import { Sidebar } from "@/components/Sidebar"
+
+export const dynamic = 'force-dynamic'
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import {
@@ -28,9 +29,6 @@ export default function DesignSystemPage() {
         <div className="min-h-screen bg-background">
             <Navbar />
             <div className="flex">
-                <aside className="hidden w-64 border-r bg-muted/40 md:block">
-                    <Sidebar />
-                </aside>
                 <main className="flex-1 p-8">
                     <div className="space-y-8">
                         <section>

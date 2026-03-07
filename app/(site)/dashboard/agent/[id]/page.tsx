@@ -12,19 +12,25 @@ import { AgentInterface } from "@/components/agents/AgentInterface";
 import { AgentSettingsTab } from "@/components/agents/AgentSettingsTab";
 import { IntegrationButton } from "@/components/agents/IntegrationButton";
 import { YourAgentTabButton } from "@/components/agents/YourAgentTabButton";
-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { cn } from "@/lib/utils";
 
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }
 
-export default async function AgentDetailsPage({ params }: PageProps) {
+export default async function AgentDetailsPage({ params, searchParams }: PageProps) {
   const { id } = await params;
-  const agent = await getAgentById(id) as any;
-  const stats = await getSingleAgentStats(id);
-  const conversations = await getAgentConversations(id);
+  const { tab } = await searchParams;
+  const [agent, stats, conversations] = await Promise.all([
+    getAgentById(id) as Promise<any>,
+    getSingleAgentStats(id),
+    getAgentConversations(id)
+  ]);
 
   if (!agent) {
     return notFound();
@@ -33,7 +39,7 @@ export default async function AgentDetailsPage({ params }: PageProps) {
   return (
     <AgentPageWithProgress agentId={id}>
 
-      <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="space-y-6 animate-in fade-in duration-200">
         {/* Header / Nav */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -65,7 +71,7 @@ export default async function AgentDetailsPage({ params }: PageProps) {
         </div>
 
         {/* Custom tab bar — "Your Agent" navigates away, others are real tabs */}
-        <Tabs defaultValue="settings" className="space-y-6">
+        <Tabs defaultValue={tab || "settings"} className="space-y-6">
           <div className="w-full overflow-x-auto pb-1 scrollbar-hide">
             <TabsList className="flex w-max sm:grid sm:w-full sm:grid-cols-4 sm:max-w-[650px] min-w-full bg-muted/30">
               {/* "Your Agent" — navigates to the full-screen preview page */}

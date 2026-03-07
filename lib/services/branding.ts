@@ -209,7 +209,7 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
             return {};
         }
 
-        let html = await res.text();
+        const html = await res.text();
         const data: BrandingData = {};
 
         // 1. CSS Discovery (Linked files)

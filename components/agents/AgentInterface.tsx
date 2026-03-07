@@ -222,7 +222,7 @@ export function AgentInterface({ agent }: { agent: any }) {
     async function handleSave() {
         setIsSaving(true);
         try {
-            await updateAgentSettings(agent.id, {
+            const result = await updateAgentSettings(agent.id, {
                 displayName,
                 welcomeMessage,
                 logoUrl,
@@ -234,8 +234,13 @@ export function AgentInterface({ agent }: { agent: any }) {
                 headerStyle,
                 suggestedQuestions,
             });
-            showSuccess("Interface settings saved");
-            router.refresh();
+
+            if (result.success) {
+                showSuccess("Interface settings saved");
+                router.refresh();
+            } else {
+                showError(result.error || "Failed to save settings");
+            }
         } catch (error: any) {
             showError(error.message || "Failed to save settings");
         } finally {
@@ -253,7 +258,7 @@ export function AgentInterface({ agent }: { agent: any }) {
 
         try {
             const result = await syncAgentBrandingAction(agent.id);
-            let b = result.success ? result.branding : null;
+            const b = result.success ? result.branding : null;
 
             const { formatAgentName } = await import("@/lib/utils");
 

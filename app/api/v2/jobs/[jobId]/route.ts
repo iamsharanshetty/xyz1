@@ -33,7 +33,7 @@ export async function GET(
 
     if (progressData) {
       // Map database status to expected response status
-      let status = progressData.status;
+      const status = progressData.status;
       let progress = 0;
 
       if (progressData.total_pages > 0) {

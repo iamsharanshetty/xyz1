@@ -57,7 +57,7 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         // Update Logo properly on the organization record
         if (logoUrl !== initialLogo) {
             const { updateOrganizationLogo } = await import("@/lib/actions/organization");
-            // @ts-ignore
+            // @ts-expect-error -- updateOrganizationLogo types may not align exactly with String|undefined
             const res = await updateOrganizationLogo(organization.id, logoUrl!);
             if (!res.success) {
                 showError("Failed to update organization logo: " + (res.error || "Unknown error"));
