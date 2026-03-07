@@ -1,9 +1,12 @@
 import { Sidebar } from "@/components/Sidebar"
 import { MobileNav } from "@/components/MobileNav"
+
 import { ThemeToggle } from "@/components/ThemeToggle"
+
 import { UserNav } from "@/components/dashboard/UserNav"
 import { createClient } from "@/lib/supabase/server"
 import { cookies } from "next/headers"
+
 import { TeamSwitcher } from "@/components/dashboard/TeamSwitcher"
 import { Suspense } from "react"
 

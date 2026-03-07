@@ -57,7 +57,29 @@ interface WebhookTestResult {
  */
 async function webhookPostHandler(request: NextRequest) {
   try {
-    const body = await request.json();
+    const payload = await request.text();
+    const signature = request.headers.get("x-webhook-signature");
+    const secret = process.env.WEBHOOK_SECRET;
+
+    if (secret) {
+      if (!signature) {
+        throw new ValidationError("Webhook signature is missing");
+      }
+      if (!verifyWebhookSignature(payload, signature, secret)) {
+        throw new ValidationError("Invalid webhook signature");
+      }
+    }
+
+    let body;
+    try {
+      body = JSON.parse(payload);
+    } catch {
+      throw new ValidationError("Invalid JSON payload");
+    }
+
+    if (!body || typeof body !== 'object') {
+      throw new ValidationError("Invalid webhook body format");
+    }
 
     // Validate required fields
     if (!body.leadId) {
@@ -247,28 +269,28 @@ async function validateWebhookResponse(
 /**
  * ✅ NEW: Verify webhook signature (for webhooks that support it)
  */
-// function verifyWebhookSignature(
-//   payload: string,
-//   signature: string,
-//   secret: string
-// ): boolean {
-//   try {
-//     // Using crypto (Node.js built-in)
-//     const crypto = require("crypto");
-//     const hmac = crypto.createHmac("sha256", secret);
-//     hmac.update(payload);
-//     const expectedSignature = hmac.digest("hex");
+function verifyWebhookSignature(
+  payload: string,
+  signature: string,
+  secret: string
+): boolean {
+  try {
+    // Using crypto (Node.js built-in)
+    const crypto = require("crypto");
+    const hmac = crypto.createHmac("sha256", secret);
+    hmac.update(payload);
+    const expectedSignature = hmac.digest("hex");
 
-//     // Compare signatures (timing-safe comparison)
-//     return crypto.timingSafeEqual(
-//       Buffer.from(signature),
-//       Buffer.from(expectedSignature)
-//     );
-//   } catch (error) {
-//     logger.error("Signature verification failed", { error });
-//     return false;
-//   }
-// }
+    // Compare signatures (timing-safe comparison)
+    return crypto.timingSafeEqual(
+      Buffer.from(signature),
+      Buffer.from(expectedSignature)
+    );
+  } catch (error) {
+    logger.error("Signature verification failed", { error });
+    return false;
+  }
+}
 
 /**
  * ✅ ENHANCED: Test webhook with comprehensive validation
@@ -277,7 +299,29 @@ async function validateWebhookResponse(
  */
 async function webhookTestHandler(request: NextRequest) {
   try {
-    const body = await request.json();
+    const payload = await request.text();
+    const signature = request.headers.get("x-webhook-signature");
+    const secret = process.env.WEBHOOK_SECRET;
+
+    if (secret) {
+      if (!signature) {
+        throw new ValidationError("Webhook signature is missing");
+      }
+      if (!verifyWebhookSignature(payload, signature, secret)) {
+        throw new ValidationError("Invalid webhook signature");
+      }
+    }
+
+    let body;
+    try {
+      body = JSON.parse(payload);
+    } catch {
+      throw new ValidationError("Invalid JSON payload");
+    }
+
+    if (!body || typeof body !== 'object') {
+      throw new ValidationError("Invalid webhook test body format");
+    }
 
     if (!body.webhookUrl) {
       throw new ValidationError("webhookUrl is required");

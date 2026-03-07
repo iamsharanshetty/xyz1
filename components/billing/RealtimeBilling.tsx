@@ -11,9 +11,9 @@ import { useRouter } from "next/navigation";
 
 interface Profile {
     id: string;
-    plan_tier?: string;
-    subscription_status?: string;
-    stripe_card_last4?: string; // We might add this to profile schema later, or pass separately
+    plan_tier?: string | null;
+    subscription_status?: string | null;
+    stripe_card_last4?: string | null; // We might add this to profile schema later, or pass separately
 }
 
 interface UsageStats {
@@ -25,13 +25,25 @@ interface UsageStats {
 
 export default function RealtimeBilling({ initialProfile }: { initialProfile: Profile | null }) {
     const [profile, setProfile] = useState<Profile | null>(initialProfile);
-    const [usage, setUsage] = useState<UsageStats | null>(null);
+    const [_usage, setUsage] = useState<UsageStats | null>(null);
+    const [_usageError, setUsageError] = useState(false);
     const supabase = createClient();
     const router = useRouter();
 
+    const fetchUsage = async () => {
+        try {
+            const data = await getBillingUsage();
+            setUsage(data);
+            setUsageError(false);
+        } catch (err) {
+            console.error('[RealtimeBilling] Failed to fetch billing usage:', err);
+            setUsageError(true);
+        }
+    };
+
     useEffect(() => {
         // Fetch initial usage
-        getBillingUsage().then(setUsage);
+        fetchUsage();
 
         if (!initialProfile) return;
 
@@ -40,9 +52,15 @@ export default function RealtimeBilling({ initialProfile }: { initialProfile: Pr
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${initialProfile.id}` }, (payload) => {
                 setProfile((prev) => ({ ...prev, ...payload.new } as Profile));
                 // Refetch usage on profile change (e.g. upgrade)
-                getBillingUsage().then(setUsage);
+                fetchUsage();
             })
-            .subscribe();
+            .subscribe((status, err) => {
+                if (status === 'CHANNEL_ERROR') {
+                    console.error('[RealtimeBilling] Channel error — billing realtime unavailable', err);
+                } else if (status === 'TIMED_OUT') {
+                    console.error('[RealtimeBilling] Connection timed out');
+                }
+            });
 
         return () => { supabase.removeChannel(channel); };
     }, [supabase, initialProfile]);

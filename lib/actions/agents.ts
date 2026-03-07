@@ -1,7 +1,7 @@
 // lib/actions/agents.ts - Server Actions for Agent Management
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, type SupabaseClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/utils/logger";
 import type { AgentSettings, Agent } from "@/types/agent";
 import { getDefaultAgentSettings } from "@/types/agent";
@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import type { Database } from "@/lib/database.types";
 import type { Json } from "@/lib/database.types";
 import { getUserProfile } from "./user";
+import { cache } from "react";
 import { ingestWebsiteHandler } from "@/jobs/ingest-website";
 
 // Type helpers
@@ -92,7 +93,7 @@ import { cookies } from "next/headers";
 /**
  * Helper to get and validate the active organization ID
  */
-async function getActiveOrganizationId(supabase: any, userId: string) {
+async function getActiveOrganizationId(supabase: SupabaseClient, userId: string) {
   const cookieStore = await cookies();
   let orgId = cookieStore.get("active_org_id")?.value;
 
@@ -120,7 +121,7 @@ async function getActiveOrganizationId(supabase: any, userId: string) {
 /**
  * Get all agents for the current user's ACTIVE organization
  */
-export async function getAgents(userId?: string, orgId?: string): Promise<Agent[]> {
+export const getAgents = cache(async (userId?: string, orgId?: string): Promise<Agent[]> => {
   try {
     const supabase = await createClient();
 
@@ -157,7 +158,7 @@ export async function getAgents(userId?: string, orgId?: string): Promise<Agent[
     logger.error("Exception in getAgents", { error });
     return [];
   }
-}
+});
 
 /**
  * Get all agents for the current user's ACTIVE organization with conversation stats
@@ -204,37 +205,35 @@ export async function getAgentsWithStats(userId?: string, orgId?: string): Promi
 
     if (agentIds.length === 0) return [];
 
-    // 2. Fetch conversation counts and last active in a single round-trip if possible, 
-    // but Postgres aggregation with Supabase JS client is cleaner with some manual merging.
-
-    // Total messages count per agent
-    const { data: countsData } = await supabase
-      .from("conversations")
-      .select("agent_id")
-      .in("agent_id", agentIds);
-
-    // Group by agent_id
+    // 2. Fetch conversation counts and last active in parallel per agent to utilize indexes efficiently
     const countMap = new Map<string, number>();
-    countsData?.forEach((c: any) => {
-      countMap.set(c.agent_id, (countMap.get(c.agent_id) || 0) + 1);
-    });
-
-    // Last active time per agent
-    // This is hard to do in one query with current Supabase JS limits (max/group by),
-    // so we'll fetch the most recent conversation for each agent.
-    // However, for a list of agents, we can fetch all recent conversations and take the latest.
-    const { data: lastActiveData } = await supabase
-      .from("conversations")
-      .select("agent_id, created_at")
-      .in("agent_id", agentIds)
-      .order("created_at", { ascending: false });
-
     const activeMap = new Map<string, string>();
-    lastActiveData?.forEach((c: any) => {
-      if (!activeMap.has(c.agent_id)) {
-        activeMap.set(c.agent_id, c.created_at);
-      }
-    });
+
+    await Promise.all(
+      agentIds.map(async (id) => {
+        // Optimized count query using idx_conversations_agent_id
+        const { count } = await supabase
+          .from("conversations")
+          .select("id", { count: "exact", head: true })
+          .eq("agent_id", id);
+
+        if (count !== null) {
+          countMap.set(id, count);
+        }
+
+        // Optimized single row lookup using idx_conversations_agent_created
+        const { data } = await supabase
+          .from("conversations")
+          .select("created_at")
+          .eq("agent_id", id)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (data && data.length > 0 && data[0].created_at) {
+          activeMap.set(id, data[0].created_at);
+        }
+      })
+    );
 
     return agents.map(agent => ({
       ...agent,
@@ -250,7 +249,7 @@ export async function getAgentsWithStats(userId?: string, orgId?: string): Promi
 /**
  * Get a single agent by ID
  */
-export async function getAgent(agentId: string): Promise<Agent | null> {
+export const getAgent = cache(async (agentId: string): Promise<Agent | null> => {
   try {
     const supabase = await createClient();
 
@@ -274,7 +273,7 @@ export async function getAgent(agentId: string): Promise<Agent | null> {
     // Let's rely on RLS 'Enable access for organization members' which we just added.
     const { data, error } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, user_id, name, role, status, settings, created_at, updated_at, website_url, organization_id, metadata")
       .eq("id", agentId)
       .single<AgentRow>();
 
@@ -292,7 +291,7 @@ export async function getAgent(agentId: string): Promise<Agent | null> {
     logger.error("Exception in getAgent", { error });
     return null;
   }
-}
+});
 
 /**
  * Get agent statistics for the dashboard
@@ -346,7 +345,9 @@ export async function getAgentStats(userId?: string, orgId?: string) {
         .from("conversations")
         .select("feedback_rating, created_at")
         .in("agent_id", agentIds)
-        .not("feedback_rating", "is", null);
+        .not("feedback_rating", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1000);
 
       if (feedbackData && feedbackData.length > 0) {
         // Overall success rate
@@ -408,8 +409,13 @@ export async function createAgent(data: {
   settings?: Partial<AgentSettings>;
 }): Promise<{ success: boolean; agentId?: string; error?: string }> {
   // ✅ VALIDATION: Basic inputs
-  if (!data.name || data.name.trim().length < 2) {
-    return { success: false, error: "Agent name must be at least 2 characters" };
+  if (!data.name || typeof data.name !== 'string' || data.name.trim().length < 2 || data.name.trim().length > 100) {
+    return { success: false, error: "Agent name must be between 2 and 100 characters." };
+  }
+
+  let validWebsiteUrl = data.websiteUrl;
+  if (!validWebsiteUrl || typeof validWebsiteUrl !== 'string') {
+    return { success: false, error: "Website URL is required." };
   }
 
   const {
@@ -421,6 +427,12 @@ export async function createAgent(data: {
     validateAndSanitizeUrl,
     isValidCrmType
   } = await import("@/lib/utils/validation");
+
+  try {
+    validWebsiteUrl = validateAndSanitizeUrl(validWebsiteUrl);
+  } catch {
+    return { success: false, error: "Invalid website URL provided." };
+  }
 
   if (!isValidAgentRole(data.role)) {
     return { success: false, error: "Invalid agent role selected" };
@@ -502,14 +514,9 @@ export async function createAgent(data: {
     }
 
     // 2. Check Permissions
-    const { checkUserRole } = await import("./organization");
-    // We might not export checkUserRole yet? I need to verify.
-    // If not exported, I will have to rely on RLS logic catching it, 
-    // BUT for good UX I should check it.
-    // Actually, the previous step added checkUserRole but did it export it? 
-    // Let's assume I need to export it from Organization actions or duplicate logic.
-    // I will trust the RLS policies I defined in SQL first: "Org Admins can create agents"
-    // But a pre-check is better.
+    // const { checkUserRole } = await import("./organization");
+    // TODO: Implement explicit permission checks if needed beyond RLS
+
 
     // Create default settings
     const defaultSettings = getDefaultAgentSettings(data.websiteUrl, data.role);
@@ -550,12 +557,12 @@ export async function createAgent(data: {
     const insertData: AgentInsert = {
       user_id: user.id, // Still track creator
       organization_id: orgId, // NEW: Org Ownership
-      name: data.name,
-      website_url: data.websiteUrl, // Added required field
+      name: data.name.trim(),
       role: data.role,
+      website_url: validWebsiteUrl,
       status: "active",
       settings: settings as unknown as Json,
-    };
+    } satisfies AgentInsert;
 
     const { data: agent, error } = await supabase
       .from("agents")
@@ -608,6 +615,43 @@ export async function updateAgentSettings(
   agentId: string,
   settings: Partial<AgentSettings>
 ): Promise<{ success: boolean; error?: string }> {
+  const {
+    isValidPersona,
+    isValidTone,
+    isValidInstructions,
+    isValidEmail,
+    validateAndSanitizeUrl,
+    isValidCrmType
+  } = await import("@/lib/utils/validation");
+
+  if (settings?.persona !== undefined && !isValidPersona(settings.persona)) {
+    return { success: false, error: "Persona description is too short (min 10 characters)" };
+  }
+
+  if (settings?.tone !== undefined && !isValidTone(settings.tone)) {
+    return { success: false, error: "Tone setting must be between 2-100 characters" };
+  }
+
+  if (settings?.customInstructions !== undefined && !isValidInstructions(settings.customInstructions)) {
+    return { success: false, error: "Custom instructions are too short (min 20 characters)" };
+  }
+
+  if (settings?.notificationEmail !== undefined && !isValidEmail(settings.notificationEmail)) {
+    return { success: false, error: "Invalid notification email address" };
+  }
+
+  if (settings?.webhookUrl) {
+    try {
+      validateAndSanitizeUrl(settings.webhookUrl);
+    } catch (urlErr: any) {
+      return { success: false, error: `Invalid webhook URL: ${urlErr.message}` };
+    }
+  }
+
+  if (settings?.crmType !== undefined && !isValidCrmType(settings.crmType)) {
+    return { success: false, error: "Invalid CRM type selected" };
+  }
+
   try {
     const supabase = await createClient();
 
@@ -710,6 +754,7 @@ export async function updateAgent(
   data: {
     name?: string;
     role?: "sales" | "support" | "training" | "custom";
+    website_url?: string; // Added for validation
     settings?: Partial<AgentSettings>;
   }
 ): Promise<{ success: boolean; error?: string }> {
@@ -759,6 +804,25 @@ export async function updateAgent(
   if (data.settings?.crmType !== undefined && !isValidCrmType(data.settings.crmType)) {
     return { success: false, error: "Invalid CRM type selected" };
   }
+
+  let validWebsiteUrl = data.website_url;
+  if (data.website_url !== undefined) {
+    if (typeof data.website_url !== 'string' || data.website_url.trim() === '') {
+      return { success: false, error: "Website URL cannot be empty." };
+    }
+    try {
+      validWebsiteUrl = validateAndSanitizeUrl(data.website_url);
+    } catch {
+      return { success: false, error: "Invalid website URL provided." };
+    }
+  }
+
+  if (data.name !== undefined) {
+    if (typeof data.name !== 'string' || data.name.trim().length < 2 || data.name.trim().length > 100) {
+      return { success: false, error: "Agent name must be between 2 and 100 characters." };
+    }
+  }
+
   try {
     const supabase = await createClient();
 
@@ -791,21 +855,22 @@ export async function updateAgent(
       ...(data.role ? { role: data.role } : {}),
     };
 
-    const updateData: AgentUpdate = {
-      ...(data.name ? { name: data.name } : {}),
+    const updates: AgentUpdate = {
+      ...(data.name ? { name: data.name.trim() } : {}),
       ...(data.role ? { role: data.role } : {}),
+      ...(validWebsiteUrl ? { website_url: validWebsiteUrl } : {}),
       settings: updatedSettings as unknown as Json,
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = await supabase
+    const { error: updateError } = await supabase
       .from("agents")
-      .update(updateData)
+      .update(updates)
       .eq("id", agentId);
 
-    if (error) {
-      logger.error("Error updating agent", { error: error.message, agentId });
-      return { success: false, error: error.message };
+    if (updateError) {
+      logger.error("Error updating agent", { error: updateError.message, agentId });
+      return { success: false, error: updateError.message };
     }
 
     logger.info("Agent updated", { agentId });
@@ -936,7 +1001,31 @@ export async function archiveAgent(agentId: string): Promise<{
   success: boolean;
   error?: string;
 }> {
-  return updateAgentStatus(agentId, "inactive");
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return { success: false, error: "Unauthorized" };
+
+    const { error } = await supabase
+      .from("agents")
+      .update({ status: "archived" }) // Align with frontend filtering for real-time removal
+      .eq("id", agentId)
+      // Implicitly scoped by RLS to user/org
+      ;
+
+    if (error) {
+      logger.error("Error archiving agent", { error: error.message, agentId });
+      return { success: false, error: error.message };
+    }
+
+    revalidatePath("/dashboard"); // Revalidate dashboard for status change
+
+    return { success: true };
+  } catch (error) {
+    logger.error("Exception in archiveAgent", { error });
+    return { success: false, error: "Failed to archive agent" };
+  }
 }
 
 /**
@@ -950,10 +1039,7 @@ export async function duplicateAgent(agentId: string): Promise<{
 }> {
   try {
     const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
 
     if (authError || !user) {
       return { success: false, error: "Authentication required" };
@@ -962,7 +1048,7 @@ export async function duplicateAgent(agentId: string): Promise<{
     // Fetch original agent
     const { data: original, error: fetchError } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, name, website_url, role, settings, organization_id") // Include organization_id
       .eq("id", agentId)
       .single<AgentRow>();
 
@@ -973,8 +1059,9 @@ export async function duplicateAgent(agentId: string): Promise<{
     // Create copy with website_url from original
     const insertData: AgentInsert = {
       user_id: user.id,
+      organization_id: original.organization_id, // Inherit organization_id
       name: `${original.name} (Copy)`,
-      website_url: original.website_url, // Added required field from original
+      website_url: original.website_url,
       role: original.role,
       status: "inactive", // Start as inactive
       settings: original.settings,
@@ -987,6 +1074,7 @@ export async function duplicateAgent(agentId: string): Promise<{
       .single<AgentRow>();
 
     if (insertError || !newAgent) {
+      logger.error("Error duplicating agent", { error: insertError?.message });
       return { success: false, error: "Failed to duplicate agent" };
     }
 
@@ -998,7 +1086,7 @@ export async function duplicateAgent(agentId: string): Promise<{
         user_id: user.id,
         metadata: {
           agent_name: newAgent.name,
-          organization_id: (newAgent as any).organization_id,
+          organization_id: newAgent.organization_id,
           source: "duplication"
         }
       });
@@ -1033,10 +1121,16 @@ export async function getTrafficData() {
     return Array.from({ length: 7 }, (_, i) => {
       const date = new Date();
       date.setDate(date.getDate() - (6 - i));
+      let formattedDate = "";
+      try {
+        formattedDate = date.toISOString().split("T")[0];
+      } catch {
+        formattedDate = new Date().toISOString().split("T")[0];
+      }
       return {
         day: date.toLocaleDateString("en-US", { weekday: "short" }),
         count: Math.floor(Math.random() * 50) + 10,
-        date: date.toISOString().split("T")[0],
+        date: formattedDate,
       };
     });
   }
@@ -1063,7 +1157,9 @@ export async function getTrafficData() {
     .from("analytics_events")
     .select("created_at")
     .in("agent_id", agentIds)
-    .gte("created_at", sevenDaysAgo.toISOString());
+    .gte("created_at", sevenDaysAgo.toISOString())
+    .order("created_at", { ascending: false })
+    .limit(5000);
 
   if (error || !data) {
     return [];
@@ -1077,13 +1173,19 @@ export async function getTrafficData() {
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() - (6 - i));
-    const dateKey = d.toISOString().split("T")[0];
+    let dateKey = "";
+    try {
+      dateKey = d.toISOString().split("T")[0];
+    } catch {
+      dateKey = new Date().toISOString().split("T")[0];
+    }
     const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
     dayCounts.set(dateKey, 0);
     days.push({ day: dayName, date: dateKey, count: 0 });
   }
 
   data.forEach((event: any) => {
+    if (!event.created_at) return;
     const dateKey = event.created_at.split("T")[0];
     if (dayCounts.has(dateKey)) {
       dayCounts.set(dateKey, (dayCounts.get(dateKey) || 0) + 1);
@@ -1147,7 +1249,7 @@ export async function getAgentConversations(agentId: string) {
   // ✅ FIXED: Fetch from correct 'conversations' table (backend logic)
   const { data, error } = await supabase
     .from("conversations")
-    .select("*")
+    .select("id, user_message, ai_response, created_at")
     .eq("agent_id", agentId)
     .order("created_at", { ascending: false })
     .limit(20);
@@ -1268,15 +1370,30 @@ export async function getRecentActivity(userId?: string, orgId?: string) {
 /**
  * Get all analytics events
  */
-export async function getAnalyticsEvents() {
+export async function getAnalyticsEvents(orgId?: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) return [];
 
-  const { data, error } = await supabase
+  let resolvedOrgId = orgId;
+  if (!resolvedOrgId) {
+    resolvedOrgId = await getActiveOrganizationId(supabase, user.id);
+  }
+  if (!resolvedOrgId) return [];
+
+  const { data: agents } = await supabase
+    .from("agents")
+    .select("id")
+    .eq("organization_id", resolvedOrgId);
+
+  const agentIds = agents?.map(a => a.id) || [];
+  if (agentIds.length === 0) return [];
+
+  const { data, error: _error } = await supabase
     .from("analytics_events")
-    .select("*")
+    .select("id, event_type, created_at, metadata")
+    .in("agent_id", agentIds)
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -1466,7 +1583,7 @@ export async function addPaymentMethod(
             });
             customerId = customer.id;
 
-            // Save customer ID to profile - using eq with id and old customerId check to avoid race
+            // Save customer ID to profile
             const { error: updateError } = await supabase
               .from("profiles")
               .update({ stripe_customer_id: customerId })

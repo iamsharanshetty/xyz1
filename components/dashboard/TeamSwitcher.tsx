@@ -4,9 +4,9 @@ import * as React from "react"
 import { createClient } from "@/lib/supabase/client"
 import {
     ChevronsUpDown,
-    Users,
     Building2,
-    Check
+    Check,
+    Loader2
 } from "lucide-react"
 
 import {
@@ -18,10 +18,12 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/DropdownMenu"
 import { Button } from "@/components/ui/Button"
+import { cn } from "@/lib/utils"
 import { Organization } from "@/types/organization"
 import { useRouter } from "next/navigation"
 
 import { CreateOrgModal } from "@/components/team/CreateOrgModal"
+import { switchOrganization, getUserOrganizations } from "@/lib/actions/organization"
 
 interface TeamSwitcherProps {
     initialOrganization: Organization | null;
@@ -33,13 +35,14 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
     const [organization, setOrganization] = React.useState<Organization | null>(initialOrganization)
     const [userOrgs, setUserOrgs] = React.useState<Organization[]>(initialUserOrgs)
     const [showCreateModal, setShowCreateModal] = React.useState(false)
+    const [isPending, startTransition] = React.useTransition()
+
     const supabase = createClient()
     const router = useRouter()
 
     // Manual refresh for real-time feel
-    const refreshOrgs = React.useCallback(async () => {
+    const _refreshOrgs = React.useCallback(async () => {
         try {
-            const { getUserOrganizations } = await import("@/lib/actions/organization");
             const freshOrgs = await getUserOrganizations();
             setUserOrgs(freshOrgs);
 
@@ -73,6 +76,22 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
             supabase.removeChannel(channel)
         }
     }, [organization?.id, supabase])
+
+    // 2. Sync active organization across tabs
+    React.useEffect(() => {
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === 'active_org_id' && e.newValue && e.newValue !== organization?.id) {
+                const newOrg = userOrgs.find(o => o.id === e.newValue);
+                if (newOrg) {
+                    setOrganization(newOrg);
+                    window.location.reload();
+                }
+            }
+        };
+
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
+    }, [organization?.id, userOrgs, router]);
 
 
     // 2. Listen for NEW memberships (Joining/Creating orgs) - TEMPORARILY DISABLED
@@ -137,19 +156,26 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
 
     // Switch active org
     const handleSwitch = async (org: Organization) => {
-        // Optimistic UI
+        // 1. Optimistic UI update for immediate feedback
         setOrganization(org);
 
-        try {
-            const { switchOrganization } = await import("@/lib/actions/organization");
-            await switchOrganization(org.id);
-            // Router refresh happens automatically due to server action revalidatePath
-            // but we can ensure it here too
-            router.refresh();
-        } catch (error) {
-            console.error("Failed to switch org", error);
-            // Revert on failure (optional but good UX)
-        }
+        // 2. Set localStorage for cross-tab sync
+        localStorage.setItem('active_org_id', org.id);
+
+        // 3. Perform the actual switch in a transition to keep UI responsive
+        startTransition(async () => {
+            try {
+                const res = await switchOrganization(org.id);
+                if (res.success) {
+                    // 4. Force a full reload to the dashboard to ensure all server state is fresh
+                    // This is the most reliable way to switch workspace context in Next.js
+                    window.location.href = "/dashboard";
+                }
+            } catch (error) {
+                console.error("Failed to switch org", error);
+                // Optional: Revert on error if needed
+            }
+        });
     }
 
     return (
@@ -163,13 +189,17 @@ export function TeamSwitcher({ initialOrganization, userOrganizations: initialUs
                     >
                         <div className="flex items-center gap-2 min-w-0">
                             <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground overflow-hidden">
-                                {organization?.logo_url ? (
+                                {isPending ? (
+                                    <Loader2 className="h-3 w-3 animate-spin text-white" />
+                                ) : organization?.logo_url ? (
                                     <img src={organization.logo_url} alt={organization.name} className="w-full h-full object-cover" />
                                 ) : (
                                     <Building2 className="h-3 w-3 text-white" />
                                 )}
                             </div>
-                            <span className="truncate hidden md:inline">{displayName}</span>
+                            <span className={cn("truncate hidden md:inline", isPending && "opacity-50")}>
+                                {displayName}
+                            </span>
                         </div>
                         <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50 hidden md:block" />
                     </Button>

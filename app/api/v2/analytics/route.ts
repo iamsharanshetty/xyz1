@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
-import { AIAgentService } from "@/lib/services/aiAgent";
+
+import { isValidUUID } from "@/lib/utils/validation";
 import {
   withRateLimit,
   analyticsRateLimiter,
@@ -23,6 +24,10 @@ async function analyticsGetHandler(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     let agentId = searchParams.get("agentId");
     const timeRange = searchParams.get("timeRange") || "7d"; // 7d, 30d, 90d
+
+    if (!["7d", "30d", "90d"].includes(timeRange)) {
+      throw new ValidationError("Invalid timeRange. Must be '7d', '30d', or '90d'");
+    }
 
     const supabase = await createClient();
 
@@ -58,6 +63,9 @@ async function analyticsGetHandler(request: NextRequest) {
       leadsQuery = leadsQuery.in("agent_id", agentIds);
       agentId = "all"; // Normalize
     } else {
+      if (!isValidUUID(agentId)) {
+        throw new ValidationError("Invalid agentId format");
+      }
       scopeQuery = scopeQuery.eq("agent_id", agentId);
       leadsQuery = leadsQuery.eq("agent_id", agentId);
       agentIds = [agentId];
@@ -70,7 +78,6 @@ async function analyticsGetHandler(request: NextRequest) {
       case "7d": startDate.setDate(now.getDate() - 7); break;
       case "30d": startDate.setDate(now.getDate() - 30); break;
       case "90d": startDate.setDate(now.getDate() - 90); break;
-      default: startDate.setDate(now.getDate() - 7);
     }
 
     // Get counts
@@ -202,7 +209,7 @@ async function analyticsGetHandler(request: NextRequest) {
   }
 }
 
-function getEmptyStats(timeRange: string) {
+function getEmptyStats(_timeRange: string) {
   return {
     summary: { totalConversations: 0, totalLeads: 0, conversionRate: 0, satisfactionRate: 0, totalFeedback: 0 },
     conversationsByDay: [],

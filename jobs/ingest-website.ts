@@ -140,51 +140,55 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
 
     // ✅ PIPELINE CALLBACK: Process page immediately after it's scraped
     const onPageScraped = async (page: any) => {
-      // 🛑 Check for cancellation
-      if (ctx?.signal?.aborted) {
-        logger.warn("Job canceled, skipping page processing", { url: page.url });
-        return;
-      }
-
-      if (page.content.length < 30) {
-        await logger.warn(`Skipping page with too little content: ${page.url}`);
-        return;
-      }
-
-      // Check for duplicates
-      if (deduplicationService.isDuplicate(page.url, page.title, page.content)) {
-        logger.debug(`Skipping duplicate page: ${page.url}`);
-        return;
-      }
-
       try {
-        logger.info(`🔄 Pipelined Embedding: ${page.url}`);
-        const result = await embeddingService.storeEmbeddings(
-          payload.url,
-          page.url,
-          page.content,
-          {
-            title: page.title,
-            scrapedAt: new Date().toISOString(),
-          },
-          supabase
-        );
-
-        totalEmbeddingsRef.count += result.chunksSaved;
-        processedPagesRef.count++;
-
-        // Update progress in DB in real-time
-        if (progressRecord) {
-          await supabase
-            .from('scraping_progress')
-            .update({
-              pages_processed: processedPagesRef.count,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', progressRecord.id);
+        // 🛑 Check for cancellation
+        if (ctx?.signal?.aborted) {
+          logger.warn("Job canceled, skipping page processing", { url: page.url });
+          return;
         }
-      } catch (error) {
-        logger.error(`Failed to process ${page.url} in pipeline`, { error });
+
+        if (!page?.content || typeof page.content !== "string" || page.content.length < 30) {
+          await logger.warn(`Skipping page with too little or invalid content: ${page?.url}`);
+          return;
+        }
+
+        // Check for duplicates
+        if (deduplicationService.isDuplicate(page.url, page.title, page.content)) {
+          logger.debug(`Skipping duplicate page: ${page.url}`);
+          return;
+        }
+
+        try {
+          logger.info(`🔄 Pipelined Embedding: ${page.url}`);
+          const result = await embeddingService.storeEmbeddings(
+            payload.url,
+            page.url,
+            page.content,
+            {
+              title: page.title,
+              scrapedAt: new Date().toISOString(),
+            },
+            supabase
+          );
+
+          totalEmbeddingsRef.count += result.chunksSaved;
+          processedPagesRef.count++;
+
+          // Update progress in DB in real-time
+          if (progressRecord) {
+            await supabase
+              .from('scraping_progress')
+              .update({
+                pages_processed: processedPagesRef.count,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', progressRecord.id);
+          }
+        } catch (error) {
+          logger.error(`Failed to process ${page.url} in pipeline`, { error });
+        }
+      } catch (fatalError) {
+        logger.error(`Fatal error inside onPageScraped pipeline handler for ${page?.url}`, { error: fatalError });
       }
     };
 
@@ -310,7 +314,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           updated_at: new Date().toISOString(),
           completed_at: new Date().toISOString(),
           pages_processed: processedPages, // Ensure final count is accurate
-          output: finalResult, // Store JSON result
+          output: finalResult as any, // Store JSON result
         })
         .eq('id', progressRecord.id);
     }

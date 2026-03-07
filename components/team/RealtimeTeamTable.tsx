@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { OrganizationMember, Invitation, OrgRole } from "@/types/organization";
 import { removeMember, cancelInvitation } from "@/lib/actions/organization";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 interface RealtimeTeamTableProps {
     initialMembers: OrganizationMember[];
@@ -46,16 +47,22 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
     // Basic realtime subscription to refresh data on changes
     useEffect(() => {
         const channel = supabase
-            .channel('org_updates')
+            .channel('org_team_updates')
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'organization_members' },
-                () => router.refresh()
+                () => {
+                    console.log("Real-time: organization_members changed");
+                    router.refresh();
+                }
             )
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'invitations' },
-                () => router.refresh()
+                () => {
+                    console.log("Real-time: invitations changed");
+                    router.refresh();
+                }
             )
             .subscribe();
 
@@ -88,16 +95,28 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
         if (!confirmState.id || !confirmState.type) return;
 
         setIsActionLoading(true);
+        const actionType = confirmState.type;
         try {
-            if (confirmState.type === 'remove_member') {
-                await removeMember(confirmState.id);
-            } else if (confirmState.type === 'cancel_invite') {
-                await cancelInvitation(confirmState.id);
+            if (actionType === 'remove_member') {
+                const result = await removeMember(confirmState.id);
+                if (result.success) {
+                    toast.success("Member removed successfully");
+                } else {
+                    toast.error(result.error || "Failed to remove member");
+                }
+            } else if (actionType === 'cancel_invite') {
+                const result = await cancelInvitation(confirmState.id);
+                if (result.success) {
+                    toast.success("Invitation cancelled");
+                } else {
+                    toast.error(result.error || "Failed to cancel invitation");
+                }
             }
             router.refresh();
             setConfirmState(prev => ({ ...prev, isOpen: false }));
         } catch (error) {
             console.error("Action failed:", error);
+            toast.error("An unexpected error occurred");
         } finally {
             setIsActionLoading(false);
         }

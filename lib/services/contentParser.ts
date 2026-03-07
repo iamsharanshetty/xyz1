@@ -1,5 +1,6 @@
 // lib/services/contentParser.ts - ENHANCED VERSION
 import * as cheerio from "cheerio";
+import { logger } from "@/lib/utils/logger";
 
 export interface ParsedContent {
   title: string;
@@ -70,8 +71,10 @@ export class ContentParser {
     "section",
   ];
 
-  // Boilerplate detection patterns
-  private readonly BOILERPLATE_PATTERNS = [
+  // Pre-compiled regex patterns for better performance
+  private static readonly JUNK_REGEX = /ad|sponsor|popup|cookie|newsletter|subscribe|social|share|comment/i;
+
+  private static readonly BOILERPLATE_PATTERNS = [
     /^(copyright|©|all rights reserved)/i,
     /^(terms of service|privacy policy|cookie policy)/i,
     /^(cookie|cookies|we use cookies)/i,
@@ -84,7 +87,7 @@ export class ContentParser {
   /**
    * Main parsing function with edge case detection
    */
-  parse(html: string, url: string): ParsedContent {
+  parse(html: string, url: string, options: { includeMetadata?: boolean } = {}): ParsedContent {
     try {
       const $ = cheerio.load(html);
 
@@ -103,12 +106,21 @@ export class ContentParser {
       // Step 4: Clean and normalize text
       const cleanedContent = this.cleanText(mainContent);
 
-      // Step 5: Generate metadata with enhanced detection
-      const metadata = this.generateEnhancedMetadata(
-        cleanedContent,
-        paragraphs,
-        hasBoilerplate
-      );
+      // Step 5: Generate metadata with enhanced detection (Lazy Evaluation)
+      let metadata: any = {
+        wordCount: 0,
+        estimatedReadTime: 0,
+        uniqueWordRatio: 0,
+        hasBoilerplate: false,
+      };
+
+      if (options.includeMetadata !== false) {
+        metadata = this.generateEnhancedMetadata(
+          cleanedContent,
+          paragraphs,
+          hasBoilerplate
+        );
+      }
 
       return {
         title,
@@ -119,7 +131,7 @@ export class ContentParser {
         metadata,
       };
     } catch (error) {
-      console.error(`Error parsing content from ${url}:`, error);
+      logger.error("Error parsing content", { url, error });
       return {
         title: "Error Parsing Page",
         description: "",
@@ -137,35 +149,23 @@ export class ContentParser {
   }
 
   /**
-   * Remove all junk/irrelevant elements with improved detection
+   * Remove all junk/irrelevant elements with fewer passes
    */
   private removeJunkElements($: cheerio.Root): void {
-    this.JUNK_SELECTORS.forEach((selector) => {
-      $(selector).remove();
-    });
+    // Combine junk selectors into a single call
+    $(this.JUNK_SELECTORS.join(", ")).remove();
 
-    // Remove elements with specific patterns
+    // Combined scan for junk keywords, hidden elements, and aria-hidden
     $("*").each((_, element) => {
       const $el = $(element);
-      const classNames = $el.attr("class") || "";
-      const id = $el.attr("id") || "";
 
-      // Remove if class/id contains ad-related or junk keywords
-      const junkKeywords =
-        /ad|sponsor|popup|cookie|newsletter|subscribe|social|share|comment/i;
-
-      const textLength = $el.text().trim().length;
-
-      // ONLY remove if it matches junk keywords AND it doesn't have a lot of content
-      // (This prevents removing large sections that accidentally have a "social" class)
-      if (
-        (junkKeywords.test(classNames) || junkKeywords.test(id)) &&
-        textLength < 500
-      ) {
+      // Check aria-hidden
+      if ($el.attr("aria-hidden") === "true") {
         $el.remove();
+        return;
       }
 
-      // Remove hidden elements
+      // Check for hidden styles
       const style = $el.attr("style") || "";
       if (
         style.includes("display:none") ||
@@ -173,11 +173,16 @@ export class ContentParser {
         style.includes("visibility:hidden")
       ) {
         $el.remove();
+        return;
+      }
+
+      // Check class/id keywords
+      const classNames = $el.attr("class") || "";
+      const id = $el.attr("id") || "";
+      if ((ContentParser.JUNK_REGEX.test(classNames) || ContentParser.JUNK_REGEX.test(id)) && $el.text().trim().length < 500) {
+        $el.remove();
       }
     });
-
-    // Remove elements with aria-hidden
-    $('[aria-hidden="true"]').remove();
   }
 
   /**
@@ -185,27 +190,34 @@ export class ContentParser {
    * ✅ IMPROVED: Lowered threshold from 200 to 100 chars to capture more content
    */
   private extractMainContent($: cheerio.Root): string {
-    // Try each content selector in priority order
-    for (const selector of this.CONTENT_SELECTORS) {
-      const elements = $(selector);
-      if (elements.length > 0) {
-        let combinedContent = "";
-        elements.each((_, el) => {
-          const text = $(el).text().trim();
-          if (text.length > 30) {
-            combinedContent += text + "\n\n";
-          }
-        });
+    // Try content selectors in groups to reduce traversals
+    // Sort into a single query if possible
+    const combinedSelector = this.CONTENT_SELECTORS.join(", ");
+    const matches = $(combinedSelector);
 
-        if (combinedContent.trim().length > 30) {
-          console.log(`    ✓ Found content using selector: ${selector} (${elements.length} elements)`);
-          return combinedContent.trim();
+    if (matches.length > 0) {
+      // Find the first match based on our priority order in CONTENT_SELECTORS
+      for (const selector of this.CONTENT_SELECTORS) {
+        const priorityMatches = matches.filter(selector);
+        if (priorityMatches.length > 0) {
+          let combinedContent = "";
+          priorityMatches.each((_, el) => {
+            const text = $(el).text().trim();
+            if (text.length > 30) {
+              combinedContent += text + "\n\n";
+            }
+          });
+
+          if (combinedContent.trim().length > 30) {
+            logger.debug("Content found via priority selector", { selector });
+            return combinedContent.trim();
+          }
         }
       }
     }
 
     // Fallback: Try to find the largest text block
-    console.log(`    ℹ️  Using largest text block as fallback`);
+    logger.debug("Falling back to largest text block");
     let largestContent = "";
     let largestLength = 0;
 
@@ -219,22 +231,18 @@ export class ContentParser {
 
     // ✅ FIXED: Lower threshold from 100 to 30 chars
     if (largestContent.length > 30) {
-      console.log(
-        `    ✓ Found ${largestContent.length} chars in largest block`
-      );
+      logger.debug("Using largest content block", { chars: largestContent.length });
       return largestContent;
     }
 
     // Last resort: Get body content
-    console.log(`    ⚠️  Using body content as last resort`);
+    logger.debug("Falling back to body content");
     const bodyContent = $("body").text().trim();
 
     if (bodyContent.length < 50) {
-      console.warn(
-        `    ⚠️  Body content is very small (${bodyContent.length} chars) - possible JS-rendered site`
-      );
+      logger.warn("Body content is very small — possible JS-rendered site", { chars: bodyContent.length });
     } else {
-      console.log(`    ✓ Found ${bodyContent.length} chars from body`);
+      logger.debug("Using body content", { chars: bodyContent.length });
     }
 
     return bodyContent;
@@ -336,7 +344,7 @@ export class ContentParser {
    * Check if text is boilerplate
    */
   private isBoilerplate(text: string): boolean {
-    for (const pattern of this.BOILERPLATE_PATTERNS) {
+    for (const pattern of ContentParser.BOILERPLATE_PATTERNS) {
       if (pattern.test(text)) {
         return true;
       }
@@ -480,69 +488,73 @@ export class ContentParser {
    * Calculate content quality score with enhanced metrics
    */
   calculateQualityScore(content: ParsedContent): number {
-    let score = 0;
+    try {
+      if (!content || !content.metadata) return 0;
+      let score = 0;
 
-    // Has good title (max 25 points)
-    if (content.title && content.title !== "Untitled Page" && content.title.length > 5) {
-      score += 25;
-    }
+      // Has good title (max 25 points)
+      if (content.title && content.title !== "Untitled Page" && content.title.length > 5) {
+        score += 25;
+      }
 
-    // Has sufficient content (max 30 points)
-    // Has sufficient content (max 30 points)
-    // Has sufficient content (max 30 points)
-    if (content.metadata.wordCount >= 10) {
-      // Changed from 30
-      score += 10;
-    }
-    if (content.metadata.wordCount >= 100) {
-      // Changed from 200
-      score += 20;
-    }
+      // Has sufficient content (max 30 points)
+      // Has sufficient content (max 30 points)
+      // Has sufficient content (max 30 points)
+      if (content.metadata.wordCount >= 10) {
+        // Changed from 30
+        score += 10;
+      }
+      if (content.metadata.wordCount >= 100) {
+        // Changed from 200
+        score += 20;
+      }
 
-    // Has headings (max 20 points)
-    if (content.headings.length > 0) {
-      score += 10;
-    }
-    if (content.headings.length >= 3) {
-      score += 10;
-    }
+      // Has headings (max 20 points)
+      if (content.headings.length > 0) {
+        score += 10;
+      }
+      if (content.headings.length >= 3) {
+        score += 10;
+      }
 
-    // Has paragraphs (max 20 points)
-    if (content.paragraphs.length >= 1) {
-      // Changed from 3
-      score += 10;
-    }
-    if (content.paragraphs.length >= 3) {
-      // Changed from 5
-      score += 10;
-    }
+      // Has paragraphs (max 20 points)
+      if (content.paragraphs.length >= 1) {
+        // Changed from 3
+        score += 10;
+      }
+      if (content.paragraphs.length >= 3) {
+        // Changed from 5
+        score += 10;
+      }
 
-    // Content is not too short or too long (max 10 points)
-    const wordCount = content.metadata.wordCount;
-    if (wordCount >= 50 && wordCount <= 5000) {
-      score += 5;
-    }
-    if (wordCount >= 200 && wordCount <= 3000) {
-      score += 5;
-    }
+      // Content is not too short or too long (max 10 points)
+      const wordCount = content.metadata.wordCount;
+      if (wordCount >= 50 && wordCount <= 5000) {
+        score += 5;
+      }
+      if (wordCount >= 200 && wordCount <= 3000) {
+        score += 5;
+      }
 
-    // Penalize low unique word ratio (indicates repetitive content)
-    // Only apply if word count is significant (>50) to avoid false positives on short text
-    if (wordCount > 50 && content.metadata.uniqueWordRatio < 0.3) {
-      score -= 10;
-      console.log(
-        `    ⚠️  Low unique word ratio (${content.metadata.uniqueWordRatio.toFixed(
-          2
-        )}) - possible repetitive content`
-      );
-    }
+      // Penalize low unique word ratio (indicates repetitive content)
+      // Only apply if word count is significant (>50) to avoid false positives on short text
+      if (wordCount > 50 && content.metadata.uniqueWordRatio < 0.3) {
+        score -= 10;
+        logger.debug("Low unique word ratio — possible repetitive content", {
+          uniqueWordRatio: content.metadata.uniqueWordRatio.toFixed(2),
+        });
+      }
 
-    // Penalize boilerplate content
-    if (content.metadata.hasBoilerplate) {
-      score -= 5;
-      console.log(`    ⚠️  Boilerplate content detected`);
-    }
+      // Penalize boilerplate content
+      if (content.metadata.hasBoilerplate) {
+        score -= 5;
+        logger.debug("Boilerplate content detected");
+      }
 
-    return Math.max(0, Math.min(100, score));
+      return Math.max(0, Math.min(100, score));
+    } catch (error) {
+      logger.error("Error calculating quality score", { error });
+      return 0;
+    }
   }
 }

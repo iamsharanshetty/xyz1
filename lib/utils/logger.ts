@@ -29,14 +29,7 @@ class Logger {
     if (level < this.level) return;
 
     const timestamp = new Date().toISOString();
-    const levelName = LogLevel[level];
-
-    const logData = {
-      timestamp,
-      level: levelName,
-      message,
-      ...(data && { data }),
-    };
+    const _levelName = LogLevel[level];
 
     // In production, you'd send this to a logging service
     // For now, we'll use console with better formatting

@@ -24,7 +24,7 @@ interface AnalyticsChartProps {
     className?: string;
 }
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const _CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
         return (
             <div className="rounded-lg border bg-background/95 backdrop-blur-sm px-3 py-2 shadow-lg ring-1 ring-border/50">
@@ -103,7 +103,7 @@ export function AnalyticsChart({ title, data = [], color = "#7c3aed", className 
                                 }}
                                 itemStyle={{ color: color }}
                                 cursor={{ stroke: 'hsl(var(--muted-foreground))', strokeOpacity: 0.2 }}
-                                formatter={(value: number) => [value, "Conversations"]}
+                                formatter={(value: any) => [value, "Conversations"]}
                             />
                             <Area
                                 type="monotone"

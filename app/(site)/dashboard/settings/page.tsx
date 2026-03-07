@@ -30,7 +30,7 @@ async function SettingsContent({
 
     return (
         <>
-            <RealtimeSettings initialProfile={profile} initialOrganization={organization} userRole={userRole} />
+            <RealtimeSettings initialProfile={profile} initialOrganization={organization} />
             <div className="pt-8 border-t border-border">
                 <DeleteOrgCard ownedOrganizations={ownedOrgs} />
             </div>

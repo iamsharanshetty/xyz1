@@ -49,26 +49,35 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
     const handleSave = async () => {
         setIsSaving(true);
         setSaveStatus("idle");
+        setErrorMsg("");
 
-        const result = await updateAgent(agent.id, {
-            name,
-            role: role as "sales" | "support" | "training" | "custom",
-            settings: {
-                persona,
-                summary,
-                customInstructions,
-                tone,
-            },
-        });
+        try {
+            const result = await updateAgent(agent.id, {
+                name,
+                role: role as "sales" | "support" | "training" | "custom",
+                settings: {
+                    persona,
+                    summary,
+                    customInstructions,
+                    tone,
+                },
+            });
 
-        if (result.success) {
-            setSaveStatus("success");
-            setTimeout(() => setSaveStatus("idle"), 3000);
-        } else {
+            if (result.success) {
+                setSaveStatus("success");
+                setTimeout(() => setSaveStatus("idle"), 3000);
+            } else {
+                setSaveStatus("error");
+                setErrorMsg(result.error || "Failed to save settings");
+            }
+        } catch (err: any) {
+            // Catches network failures, uncaught server exceptions, etc.
+            console.error("[AgentSettingsTab] Unexpected error saving agent:", err);
             setSaveStatus("error");
-            setErrorMsg(result.error || "Failed to save settings");
+            setErrorMsg(err?.message || "An unexpected error occurred. Please try again.");
+        } finally {
+            setIsSaving(false);
         }
-        setIsSaving(false);
     };
 
     return (

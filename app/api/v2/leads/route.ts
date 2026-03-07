@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
-import { AIAgentService } from "@/lib/services/aiAgent";
+
 import { withRateLimit, leadsRateLimiter } from "@/lib/middleware/rateLimiter";
 
 /**
@@ -16,8 +16,12 @@ async function leadsGetHandler(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const agentId = searchParams.get("agentId");
     const status = searchParams.get("status");
-    const limit = parseInt(searchParams.get("limit") || "50");
-    const offset = parseInt(searchParams.get("offset") || "0");
+    const limitRaw = parseInt(searchParams.get("limit") || "50", 10);
+    const offsetRaw = parseInt(searchParams.get("offset") || "0", 10);
+
+    // Validate numeric inputs
+    const limit = (!isNaN(limitRaw) && limitRaw > 0 && limitRaw <= 100) ? limitRaw : 50;
+    const offset = (!isNaN(offsetRaw) && offsetRaw >= 0) ? offsetRaw : 0;
 
     const supabase = await createClient();
 

@@ -4,8 +4,8 @@ import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ArrowRight, Bot, Check, LayoutDashboard, Loader2, Sparkles, X, AlertCircle } from "lucide-react";
-import { showError, showSuccess, showInfo } from "@/lib/utils/notifications";
+import { ArrowRight, Bot, Check, Loader2, Sparkles } from "lucide-react";
+import { showError, showInfo } from "@/lib/utils/notifications";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -22,7 +22,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/RadioGroup";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
 import { validateUrl } from "@/lib/validation";
-import { AGENT_ROLES, AgentRole, SUGGESTED_FUNCTIONS } from "@/types/agent";
+import { AGENT_ROLES, AgentRole } from "@/types/agent";
 
 const PROGRESS_STEPS = [
   "Scraping website content...",
@@ -475,7 +475,7 @@ function CreateAgentPageContent() {
                   disabled={isLoading}
                 >
                   {AGENT_ROLES.map((role) => {
-                    const icons: Record<string, React.ReactNode> = {
+                    const _icons: Record<string, React.ReactNode> = {
                       sales: <Sparkles className="w-4 h-4" />,
                       support: <Bot className="w-4 h-4" />,
                       custom: <Sparkles className="w-4 h-4" />,
@@ -827,7 +827,7 @@ function CreateAgentPageContent() {
                           // Success! Set redirecting state immediately
                           setIsRedirecting(true);
                           // Include jobId if it exists
-                          const redirectUrl = currentJobId
+                          const _redirectUrl = currentJobId
                             ? `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`
                             : `/dashboard/agent/${res.agentId}`;
                           setTimeout(() => {

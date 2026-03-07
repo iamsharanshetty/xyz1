@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ScrapingProgressLoader } from "./ScrapingProgressLoader";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { logger } from "@/lib/utils/logger";
 
 interface AgentPageWithProgressProps {
     agentId: string;
     children: React.ReactNode;
 }
 
-export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgressProps) {
+export function AgentPageWithProgress({ agentId: _agentId, children }: AgentPageWithProgressProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const jobId = searchParams.get("jobId");
@@ -23,7 +25,7 @@ export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgre
     }, [jobId]);
 
     const handleProgressComplete = () => {
-        console.log("✅ Scraping completed, hiding progress overlay");
+        logger.info("Scraping completed, hiding progress overlay");
         setShowProgress(false);
 
         // Remove jobId from URL
@@ -33,7 +35,7 @@ export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgre
     };
 
     const handleProgressError = (error: string) => {
-        console.error("❌ Scraping failed:", error);
+        logger.error("Scraping failed", { error });
         setShowProgress(false);
 
         // Remove jobId from URL
@@ -43,7 +45,7 @@ export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgre
     };
 
     return (
-        <>
+        <ErrorBoundary label="Scraping Progress">
             {showProgress && jobId && (
                 <ScrapingProgressLoader
                     jobId={jobId}
@@ -53,6 +55,6 @@ export function AgentPageWithProgress({ agentId, children }: AgentPageWithProgre
                 />
             )}
             {children}
-        </>
+        </ErrorBoundary>
     );
 }

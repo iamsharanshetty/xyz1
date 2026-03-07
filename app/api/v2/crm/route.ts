@@ -5,6 +5,7 @@ import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
 import { createClient } from "@/lib/supabase/server";
+import { isValidUUID } from "@/lib/utils/validation";
 import { withRateLimit, crmRateLimiter } from "@/lib/middleware/rateLimiter";
 
 /**
@@ -13,8 +14,13 @@ import { withRateLimit, crmRateLimiter } from "@/lib/middleware/rateLimiter";
  */
 async function crmTestHandler(request: NextRequest) {
   try {
-    const body = await request.json();
-    const crmType = body.crmType || "hubspot";
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      throw new ValidationError("Invalid JSON payload");
+    }
+    const crmType = body?.crmType || "hubspot";
 
     if (crmType !== "hubspot") {
       throw new ValidationError(
@@ -57,20 +63,35 @@ export const POST = withRateLimit(crmRateLimiter, crmTestHandler);
  */
 async function crmSyncHandler(request: NextRequest) {
   try {
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      throw new ValidationError("Invalid JSON payload");
+    }
+
+    if (!body || typeof body !== 'object') {
+      throw new ValidationError("Invalid CRM sync body format");
+    }
 
     if (!body.leadId) {
       throw new ValidationError("leadId is required");
     }
 
+    if (!isValidUUID(body.leadId)) {
+      throw new ValidationError("Invalid leadId format");
+    }
+
     const supabase = await createClient();
 
     // Get lead details
-    const { data: lead, error: leadError } = await supabase
+    const { data: leadData, error: leadError } = await supabase
       .from("leads")
       .select("*, agents(name, role)")
       .eq("id", body.leadId)
       .single();
+
+    const lead = leadData as any;
 
     if (leadError || !lead) {
       throw new ValidationError("Lead not found");
@@ -102,10 +123,10 @@ async function crmSyncHandler(request: NextRequest) {
         phone: lead.phone || undefined,
         company: lead.company || undefined,
         interest: lead.interest || undefined,
-        capturedAt: lead.captured_at,
+        capturedAt: lead.captured_at || new Date().toISOString(),
         conversationId: lead.conversation_id || "",
       },
-      lead.agents?.name || "Unknown Agent"
+      (lead.agents as any)?.name || "Unknown Agent"
     );
 
     if (!result.success) {
@@ -117,7 +138,7 @@ async function crmSyncHandler(request: NextRequest) {
       .from("leads")
       .update({
         crm_synced: true,
-        crm_sync_id: result.crmContactId,
+        crm_sync_id: result.crmContactId || "",
         crm_synced_at: new Date().toISOString(),
       })
       .eq("id", body.leadId);
@@ -147,7 +168,7 @@ export const PUT = withRateLimit(crmRateLimiter, crmSyncHandler);
  * GET /api/v2/crm/status - Get CRM integration status
  * Rate Limited: 10 requests per minute per IP
  */
-async function crmStatusHandler(request: NextRequest) {
+async function crmStatusHandler(_request: NextRequest) {
   try {
     const crmService = new CRMService();
 

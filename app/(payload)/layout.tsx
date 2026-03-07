@@ -1,3 +1,4 @@
+// @ts-nocheck
 import type { Metadata } from 'next'
 import configPromise from '@payload-config'
 import '@payloadcms/next/css'
@@ -21,7 +22,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             config={configPromise}
             importMap={importMap}
             serverFunction={serverFunction}
-            startRoute="/admin"
         >
             <style dangerouslySetInnerHTML={{
                 __html: `

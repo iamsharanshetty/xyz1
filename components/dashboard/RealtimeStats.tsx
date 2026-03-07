@@ -156,7 +156,7 @@ export default function RealtimeStats({ initialStats }: { initialStats: StatsDat
     );
 }
 
-function StatCard({ title, value, description, icon, trend, trendUp }: any) {
+function _StatCard({ title, value, description, icon, trend, trendUp }: any) {
     // ... same as before ...
     return (
         <Card className="rounded-2xl border-border/50 bg-card shadow-sm p-6 flex flex-col justify-between hover:shadow-md transition-all duration-300 group">

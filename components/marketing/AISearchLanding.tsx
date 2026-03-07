@@ -21,7 +21,7 @@ import { BlurredStagger } from "@/components/ui/BlurredStagger"
 import { Particles } from "@/components/ui/Particles"
 import { NeonButton } from "@/components/ui/NeonButton" // Reverted to original NeonButton component
 import { Button as NeonSubmitButton } from "@/components/ui/neon-button"
-import { ArrowUp, Square, Search, Sparkles, Globe, MessageCircle, Zap, ArrowRight } from "lucide-react"
+import { ArrowUp, Square, Sparkles, Globe, MessageCircle, Zap, ArrowRight } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { useTheme } from "next-themes"
@@ -57,7 +57,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
 
     const [user, setUser] = useState<any>(null)
     const router = useRouter()
-    const [currentSlide, setCurrentSlide] = useState(0)
+    const [_currentSlide, setCurrentSlide] = useState(0)
 
     // Conversation flow state
     const [showUrlForm, setShowUrlForm] = useState(false)
@@ -92,7 +92,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
         checkUser()
     }, [])
 
-    const handleCreateAgent = () => {
+    const _handleCreateAgent = () => {
         if (user) {
             router.push('/dashboard/create')
         } else {

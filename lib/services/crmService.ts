@@ -208,15 +208,34 @@ export class CRMService {
     }
 
     // ✅ VALIDATION: CRM inputs
-    if (!leadData.email || typeof leadData.email !== 'string' || !leadData.email.includes('@')) {
+    const { isValidEmail, isValidPhone, isValidCompanyName } = await import("@/lib/utils/validation");
+
+    if (!leadData.email || !isValidEmail(leadData.email)) {
       return {
         success: false,
         error: "Valid email is required for CRM synchronization",
       };
     }
 
+    if (leadData.phone && !isValidPhone(leadData.phone)) {
+      return {
+        success: false,
+        error: "Invalid phone number format",
+      };
+    }
+
+    if (leadData.company && !isValidCompanyName(leadData.company)) {
+      return {
+        success: false,
+        error: "Invalid company name format",
+      };
+    }
+
     // Simple sanitization for notes/strings
-    const sanitize = (str: string) => str.replace(/[<>]/g, "");
+    const sanitize = (str: string) =>
+      str.replace(/[<>]/g, "") // Strip HTML tags
+        .replace(/[\x00-\x1F\x7F]/g, "") // Strip control characters
+        .trim();
 
     try {
       // Parse name if provided
@@ -532,8 +551,8 @@ Captured: ${leadData.capturedAt || new Date().toISOString()}`,
    * Implement when needed
    */
   async syncToSalesforce(
-    leadData: LeadData,
-    agentName: string
+    _leadData: LeadData,
+    _agentName: string
   ): Promise<CRMSyncResult> {
     // TODO: Implement Salesforce integration
     logger.warn("Salesforce integration not yet implemented");

@@ -12,8 +12,9 @@ import {
 import { handleError } from "@/lib/errors/errorHandler";
 import { logger } from "@/lib/utils/logger";
 import { ValidationError } from "@/lib/errors/AppError";
+import { withRateLimit, ingestRateLimiter } from "@/lib/middleware/rateLimiter";
 
-export async function POST(request: NextRequest) {
+async function ingestPostHandler(request: NextRequest) {
   try {
     const body = await request.json();
 
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
 
         // Run in background for DEV local testing
         // Note: In serverless this may be unreliable, but safe for local dev
-        (async () => {
+        const runBackgroundTask = async () => {
           try {
             logger.info("Starting direct execution (Background)...");
             await ingestWebsiteHandler({
@@ -134,7 +135,10 @@ export async function POST(request: NextRequest) {
               logger.error("Failed to report dev job failure to DB", { error: dbErr });
             }
           }
-        })().catch(err => {
+        };
+
+        // Fire and forget, but with explicit rejection handling
+        runBackgroundTask().catch(err => {
           logger.error("Fatal error in dev background ingest", { error: err });
         });
 
@@ -180,7 +184,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
+async function ingestGetHandler(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const url = searchParams.get("url");
@@ -205,3 +209,6 @@ export async function GET(request: NextRequest) {
     return handleError(error);
   }
 }
+
+export const POST = withRateLimit(ingestRateLimiter, ingestPostHandler);
+export const GET = withRateLimit(ingestRateLimiter, ingestGetHandler);

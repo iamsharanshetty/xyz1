@@ -5,6 +5,7 @@ import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
 import { AIAgentService } from "@/lib/services/aiAgent";
+import { isValidUUID } from "@/lib/utils/validation";
 import {
   withRateLimit,
   agentTestRateLimiter,
@@ -26,6 +27,10 @@ async function agentTestHandler(request: NextRequest) {
     // Validate required fields
     if (!body.agentId) {
       throw new ValidationError("agentId is required");
+    }
+
+    if (!isValidUUID(body.agentId)) {
+      throw new ValidationError("Invalid agentId format");
     }
 
     if (!body.testQuestions || !Array.isArray(body.testQuestions)) {
@@ -169,6 +174,10 @@ async function agentSuggestQuestionsHandler(request: NextRequest) {
 
     if (!agentId) {
       throw new ValidationError("agentId is required");
+    }
+
+    if (!isValidUUID(agentId)) {
+      throw new ValidationError("Invalid agentId format");
     }
 
     // Get agent details

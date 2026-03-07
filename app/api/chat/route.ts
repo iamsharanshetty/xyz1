@@ -1,6 +1,6 @@
 import { streamText } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
-import { config } from '@/lib/config';
+
 
 // Create an OpenAI provider instance
 const openai = createOpenAI({
@@ -30,15 +30,74 @@ export async function POST(req: Request) {
         }
 
         // Parse body with agentId
-        const { messages, agentId, websiteUrl, systemPrompt } = await req.json();
+        let body: any;
+        try {
+            body = await req.json();
+        } catch {
+            return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+
+        const { messages, agentId, websiteUrl, systemPrompt } = body ?? {};
 
         if (!messages || !Array.isArray(messages)) {
-            throw new Error('Messages array is required');
+            return new Response(JSON.stringify({ error: 'messages must be a non-empty array' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+
+        if (messages.length === 0) {
+            return new Response(JSON.stringify({ error: 'messages array cannot be empty' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        }
+
+        // Validate individual message shape
+        const VALID_ROLES = new Set(['user', 'assistant', 'system']);
+        const MAX_CONTENT_LENGTH = 10_000;
+        for (let i = 0; i < messages.length; i++) {
+            const msg = messages[i];
+            if (!msg || typeof msg !== 'object') {
+                return new Response(JSON.stringify({ error: `messages[${i}] must be an object` }), {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            if (!VALID_ROLES.has(msg.role)) {
+                return new Response(JSON.stringify({ error: `messages[${i}].role must be one of: user, assistant, system` }), {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            if (typeof msg.content !== 'string') {
+                return new Response(JSON.stringify({ error: `messages[${i}].content must be a string` }), {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+            if (msg.content.length > MAX_CONTENT_LENGTH) {
+                return new Response(JSON.stringify({ error: `messages[${i}].content exceeds maximum length of ${MAX_CONTENT_LENGTH} characters` }), {
+                    status: 400,
+                    headers: { 'Content-Type': 'application/json' },
+                });
+            }
+        }
+
+        // Last message must be from the user
+        const lastMessage = messages[messages.length - 1];
+        if (lastMessage.role !== 'user') {
+            return new Response(JSON.stringify({ error: 'The last message must have role "user"' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' },
+            });
         }
 
         // Fetch Agent Context if agentId is provided
-        const lastUserMessage = messages[messages.length - 1];
-        const userQuery = lastUserMessage.content;
+        const userQuery = lastMessage.content;
 
         // RAG: Fetch relevant content
         let ragContext = "";
