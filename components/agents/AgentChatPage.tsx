@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/PromptInput"
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare } from "lucide-react"
+import { Badge } from "@/components/ui/Badge"
+import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -147,7 +148,9 @@ function AgentChatContent({
     const [fontFamily, setFontFamily] = useState(overFont || "")
     const [faviconError, setFaviconError] = useState(false)
     const [isIntegrationModalOpen, setIsIntegrationModalOpen] = useState(false)
+    const [isPublishModalOpen, setIsPublishModalOpen] = useState(false)
     const [isCopied, setIsCopied] = useState(false)
+    const [publishStatus, setPublishStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
 
     // Anonymous User Limitation State
     const [isAnonymousUser, setIsAnonymousUser] = useState(false)
@@ -327,6 +330,27 @@ function AgentChatContent({
         setTimeout(() => setIsCopied(false), 2000);
     };
 
+    // ── Publish agent — marks agent active, future changes auto-sync via the script ──
+    const publishAgent = async () => {
+        setPublishStatus('loading')
+        try {
+            const res = await fetch(`/api/v2/agents/${agentId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'active' }),
+            })
+            if (!res.ok) throw new Error('Failed')
+            setPublishStatus('success')
+            setTimeout(() => {
+                setPublishStatus('idle')
+                setIsIntegrationModalOpen(false)
+            }, 2000)
+        } catch {
+            setPublishStatus('error')
+            setTimeout(() => setPublishStatus('idle'), 3000)
+        }
+    }
+
     return (
         <div
             className={cn("flex flex-col h-full relative overflow-hidden", isPreview ? "rounded-none shadow-none" : "shadow-none")}
@@ -465,19 +489,14 @@ function AgentChatContent({
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
                             onClick={() => setIsIntegrationModalOpen(true)}
-                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg"
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border-0 transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg"
                             style={{
-                                background: isIntegrated ? theme.accentGradient : 'rgba(255,255,255,0.05)',
-                                borderColor: isIntegrated ? 'transparent' : 'rgba(255,255,255,0.1)',
-                                color: isIntegrated ? getContrastColor(theme.primaryColor) : theme.textColor,
-                                boxShadow: isIntegrated ? `0 4px 15px ${hexWithAlpha(theme.primaryColor, 0.4)}` : 'none'
+                                background: 'linear-gradient(135deg, #7c3aed 0%, #a855f7 100%)',
+                                color: '#ffffff',
+                                boxShadow: '0 4px 15px rgba(124,58,237,0.40)'
                             }}
                         >
-                            {isIntegrated ? (
-                                <span>Publish</span>
-                            ) : (
-                                <span>Integration</span>
-                            )}
+                            <span>Integrate</span>
                         </motion.button>
 
                         <div className="w-[1px] h-6 mx-1 bg-white/10 hidden sm:block" />
@@ -490,70 +509,221 @@ function AgentChatContent({
             <Modal
                 isOpen={isIntegrationModalOpen}
                 onClose={() => setIsIntegrationModalOpen(false)}
-                title={isIntegrated ? "Publish Agent" : "Integrate Agent"}
-                className="sm:max-w-2xl border-none shadow-2xl rounded-[32px] overflow-hidden"
+                title={""}
+                className="max-w-2xl border-none"
             >
-                <div className="space-y-6 py-2">
-                    <div className="space-y-3">
+                {/* ── Premium Header Banner ── */}
+                <div
+                    className="relative overflow-hidden px-7 pt-7 pb-6 rounded-t-[28px]"
+                    style={{ background: `linear-gradient(135deg, ${hexWithAlpha(theme.primaryColor, 0.18)} 0%, ${hexWithAlpha(theme.secondaryColor, 0.10)} 100%)` }}
+                >
+                    {/* Decorative glow blobs */}
+                    <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full blur-[60px] pointer-events-none opacity-30" style={{ background: theme.primaryColor }} />
+                    <div className="absolute -bottom-4 left-10 w-24 h-24 rounded-full blur-[40px] pointer-events-none opacity-20" style={{ background: theme.secondaryColor }} />
+
+                    <div className="relative z-10 flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div>
+                                <div className="flex items-center gap-2 mb-0.5">
+                                    <h2 className="text-[17px] font-black tracking-tight" style={{ color: theme.textColor }}>
+                                        {isIntegrated ? 'Publish Agent' : 'Integrate Agent'}
+                                    </h2>
+                                    <Badge
+                                        className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border-0"
+                                        style={{
+                                            background: isIntegrated ? 'rgba(52,211,153,0.15)' : hexWithAlpha(theme.primaryColor, 0.15),
+                                            color: isIntegrated ? '#34d399' : theme.primaryColor
+                                        }}
+                                    >
+                                        {isIntegrated ? '● Live' : '● Draft'}
+                                    </Badge>
+                                </div>
+                                <p className="text-[12px] font-medium" style={{ color: theme.mutedTextColor }}>
+                                    Embed your AI agent anywhere in minutes
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── Body ── */}
+                <div className="px-7 pb-7 pt-5 space-y-5">
+
+                    {/* Code block */}
+                    <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-bold uppercase tracking-widest opacity-60">Embed Code</h3>
-                            {isCopied && <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest animate-pulse">Copied to clipboard!</span>}
+                            <div className="flex items-center gap-2">
+                                <Code className="w-3.5 h-3.5" style={{ color: theme.mutedTextColor }} />
+                                <span className="text-[11px] font-black uppercase tracking-[0.12em]" style={{ color: theme.mutedTextColor }}>Embed Snippet</span>
+                            </div>
+                            <AnimatePresence mode="wait">
+                                {isCopied ? (
+                                    <motion.div
+                                        key="copied"
+                                        initial={{ opacity: 0, scale: 0.8 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.8 }}
+                                        className="flex items-center gap-1.5 text-emerald-400 text-[11px] font-black uppercase tracking-widest"
+                                    >
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                        Copied!
+                                    </motion.div>
+                                ) : (
+                                    <motion.span key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                                        className="text-[10px] font-semibold" style={{ color: theme.mutedTextColor }}
+                                    >
+                                        Click to copy
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
                         </div>
-                        <div className="relative group">
+
+                        <div className="relative group cursor-pointer" onClick={copyToClipboard}>
+                            {/* Traffic-light dots */}
+                            <div className="absolute top-0 left-0 right-0 h-9 flex items-center px-4 gap-1.5 rounded-t-2xl z-10"
+                                style={{ background: 'rgba(0,0,0,0.5)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
+                            >
+                                <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/70" />
+                                <span className="ml-2 text-[10px] font-mono" style={{ color: 'rgba(255,255,255,0.3)' }}>widget.js</span>
+                            </div>
                             <pre
-                                className="p-6 rounded-2xl bg-zinc-950 text-zinc-50 overflow-x-auto text-xs font-mono border border-white/5 shadow-2xl cursor-pointer hover:border-white/20 transition-all"
-                                onClick={copyToClipboard}
+                                className="pt-10 pb-5 px-5 rounded-2xl overflow-x-auto text-[12.5px] leading-[1.85] border transition-all duration-300 group-hover:border-white/20"
+                                style={{
+                                    background: 'rgba(0,0,0,0.6)',
+                                    backdropFilter: 'blur(20px)',
+                                    border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.12)}`,
+                                    fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace",
+                                }}
                             >
-                                <code>{embedCode}</code>
+                                <code>
+                                    {/* Comment */}
+                                    <span style={{ color: '#6b7280' }}>{'<!-- Alenta AI Agent Embed -->'}</span>{'\n'}
+                                    {/* Opening tag */}
+                                    <span style={{ color: '#93c5fd' }}>{'<script'}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#86efac' }}>{'src'}</span><span style={{ color: '#cbd5e1' }}>{'='}</span><span style={{ color: '#fde68a' }}>{`"${origin}/widget.js"`}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#86efac' }}>{'data-agent-id'}</span><span style={{ color: '#cbd5e1' }}>{'='}</span><span style={{ color: '#fde68a' }}>{`"${agentId}"`}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#86efac' }}>{'data-primary-color'}</span><span style={{ color: '#cbd5e1' }}>{'='}</span><span style={{ color: '#fde68a' }}>{`"${primaryColor || '#8C36D1'}"`}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#c4b5fd' }}>{'defer'}</span>{'\n'}
+                                    <span style={{ color: '#93c5fd' }}>{'>'}{'</script>'}</span>
+                                </code>
                             </pre>
-                            <Button
-                                size="icon"
-                                variant="secondary"
-                                className="absolute top-4 right-4 h-10 w-10 bg-white/10 hover:bg-white/20 text-white border-white/10 rounded-xl transition-all"
-                                onClick={copyToClipboard}
+                            {/* Hover copy overlay */}
+                            <motion.div
+                                className="absolute inset-0 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                                style={{ background: hexWithAlpha(theme.primaryColor, 0.08) }}
                             >
-                                {isCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                            </Button>
+                                <div
+                                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-2xl"
+                                    style={{ background: theme.accentGradient, color: '#fff' }}
+                                >
+                                    <Copy className="w-4 h-4" />
+                                    Copy snippet
+                                </div>
+                            </motion.div>
                         </div>
-                        <p className="text-[11px] text-muted-foreground font-medium flex items-center gap-2">
-                            <ShieldCheck className="w-3 h-3 text-emerald-500" />
-                            Paste this code just before the closing <code>&lt;/body&gt;</code> tag of your website.
-                        </p>
+
+                        <div className="flex items-center gap-2 px-1">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <p className="text-[11px] font-medium" style={{ color: theme.mutedTextColor }}>
+                                Paste just before the closing <code className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[10px]">&lt;/body&gt;</code> tag of your site.
+                            </p>
+                        </div>
                     </div>
 
-                    <Card className="bg-white/5 border-white/10 rounded-2xl overflow-hidden shadow-xl">
-                        <CardHeader className="pb-3 px-6 pt-5 bg-gradient-to-r from-primary/10 to-transparent">
-                            <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
-                                <MessageSquare className="w-4 h-4 text-primary" /> Setup workflow
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm space-y-4 px-6 pb-6 text-muted-foreground leading-relaxed">
-                            {[
-                                "Copy the code snippet above with a single click.",
-                                "Insert it into your CMS or HTML template.",
-                                "Your agent will go live instantly on your domain.",
-                            ].map((step, i) => (
-                                <div key={i} className="flex items-center gap-4">
-                                    <div className="w-6 h-6 rounded-lg bg-primary/20 text-primary flex items-center justify-center text-[11px] font-black shrink-0">
-                                        0{i + 1}
-                                    </div>
-                                    <p className="font-medium text-[13px]">{step}</p>
+                    {/* Steps */}
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Terminal className="w-3.5 h-3.5" style={{ color: theme.mutedTextColor }} />
+                            <span className="text-[11px] font-black uppercase tracking-[0.12em]" style={{ color: theme.mutedTextColor }}>Setup Steps</span>
+                        </div>
+                        {[
+                            { icon: Copy, label: 'Copy snippet', desc: 'Click the code block above — it copies instantly to your clipboard.' },
+                            { icon: Code, label: 'Paste into site', desc: 'Drop it just before </body> in your HTML, CMS, or template.' },
+                            { icon: Zap, label: 'Go live', desc: 'Your AI agent appears on your site immediately — no build step needed.' },
+                        ].map(({ icon: Icon, label, desc }, i) => (
+                            <div
+                                key={i}
+                                className="flex items-start gap-4 p-4 rounded-2xl border transition-all duration-200 hover:border-white/10"
+                                style={{
+                                    background: hexWithAlpha(theme.primaryColor, 0.04),
+                                    borderColor: hexWithAlpha(theme.primaryColor, 0.08),
+                                }}
+                            >
+                                <div
+                                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-[12px] font-black"
+                                    style={{ background: hexWithAlpha(theme.primaryColor, 0.15), color: theme.primaryColor }}
+                                >
+                                    <Icon className="w-4 h-4" />
                                 </div>
-                            ))}
-                        </CardContent>
-                    </Card>
+                                <div>
+                                    <p className="text-[13px] font-bold mb-0.5" style={{ color: theme.textColor }}>{label}</p>
+                                    <p className="text-[12px] leading-relaxed" style={{ color: theme.mutedTextColor }}>{desc}</p>
+                                </div>
+                                <div className="ml-auto shrink-0 mt-0.5">
+                                    <div
+                                        className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black"
+                                        style={{ background: hexWithAlpha(theme.primaryColor, 0.12), color: theme.primaryColor }}
+                                    >
+                                        {i + 1}
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
 
-                    <div className="pt-2 flex justify-end">
-                        <Button
-                            className="rounded-xl px-8 font-black uppercase tracking-widest text-[11px] h-11"
-                            style={{ background: theme.accentGradient }}
-                            onClick={() => setIsIntegrationModalOpen(false)}
+                    {/* Footer CTA */}
+                    {/* Publish error state */}
+                    {publishStatus === 'error' && (
+                        <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-[12px] font-semibold">
+                            Something went wrong publishing. Please try again.
+                        </div>
+                    )}
+
+                    <div className="flex items-center justify-between pt-4 mt-1 border-t border-white/[0.07]">
+                        {/* Left: copy snippet helper */}
+                        <button
+                            onClick={copyToClipboard}
+                            className="flex items-center gap-1.5 text-[11px] font-semibold transition-all duration-150 hover:opacity-100 opacity-60"
+                            style={{ color: 'rgba(255,255,255,0.8)' }}
                         >
-                            Got it
-                        </Button>
+                            {isCopied
+                                ? <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
+                                : <><Copy className="w-3.5 h-3.5" /><span>Copy snippet</span></>
+                            }
+                        </button>
+
+                        {/* Right: Close + Publish */}
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="ghost"
+                                className="h-9 px-4 rounded-xl text-[12px] font-semibold transition-all"
+                                style={{ color: 'rgba(255,255,255,0.45)' }}
+                                onClick={() => { setIsIntegrationModalOpen(false); setPublishStatus('idle') }}
+                                disabled={publishStatus === 'loading'}
+                            >
+                                Close
+                            </Button>
+                            <Button
+                                className="h-9 px-5 rounded-xl text-[12px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all duration-200 hover:opacity-90 active:scale-95 disabled:opacity-60"
+                                style={{
+                                    background: 'linear-gradient(135deg, #7c3aed 0%, #a855f7 100%)',
+                                    color: '#ffffff',
+                                    boxShadow: '0 4px 18px rgba(124,58,237,0.45)',
+                                }}
+                                onClick={publishAgent}
+                                disabled={publishStatus === 'loading' || publishStatus === 'success'}
+                            >
+                                {publishStatus === 'loading' && <><div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />Publishing...</>}
+                                {publishStatus === 'success' && <><Check className="w-3.5 h-3.5" />Published!</>}
+                                {(publishStatus === 'idle' || publishStatus === 'error') && <><Rocket className="w-3.5 h-3.5" />Publish</>}
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </Modal>
+
 
             <main className={cn(
                 "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28 pb-20 md:pb-32",
@@ -879,9 +1049,9 @@ function AgentChatContent({
                                                         }}
                                                     >
                                                         {isLoading ? (
-                                                            <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
+                                                            <div className="w-1.5 h-1.5 rounded-full animate-ping" style={{ backgroundColor: getContrastColor(theme.primaryColor) }} />
                                                         ) : (
-                                                            <Send className="w-5 h-5 text-white transition-all duration-300" />
+                                                            <Send className="w-5 h-5 transition-all duration-300" style={{ color: getContrastColor(theme.primaryColor) }} />
                                                         )}
                                                     </NeonButton>
                                                 </motion.div>
