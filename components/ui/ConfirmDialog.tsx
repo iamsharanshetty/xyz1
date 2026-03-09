@@ -40,46 +40,44 @@ export function ConfirmDialog({
         info: "bg-primary/10 dark:bg-primary/20",
     };
 
-    const footer = (
-        <div className="flex gap-3 justify-end w-full">
-            <Button
-                variant="outline"
-                onClick={onClose}
-                disabled={isLoading}
-                className="min-w-[80px]"
-            >
-                {cancelText}
-            </Button>
-            <Button
-                variant={variant === "danger" ? "destructive" : "default"}
-                onClick={onConfirm}
-                isLoading={isLoading}
-                className={cn(
-                    "min-w-[100px]",
-                    variant === "warning" && "bg-amber-600 hover:bg-amber-700 text-white"
-                )}
-            >
-                {confirmText}
-            </Button>
-        </div>
-    );
-
     return (
         <Modal
             isOpen={isOpen}
             onClose={onClose}
             className="sm:max-w-[440px]"
-            footer={footer}
+            footer={
+                <div className="flex gap-3 justify-end w-full">
+                    <Button
+                        variant="outline"
+                        onClick={onClose}
+                        disabled={isLoading}
+                        className="min-w-[80px]"
+                    >
+                        {cancelText}
+                    </Button>
+                    <Button
+                        variant={variant === "danger" ? "destructive" : "default"}
+                        onClick={onConfirm}
+                        isLoading={isLoading}
+                        className={cn(
+                            "min-w-[100px]",
+                            variant === "warning" && "bg-amber-600 hover:bg-amber-700 text-white"
+                        )}
+                    >
+                        {confirmText}
+                    </Button>
+                </div>
+            }
         >
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-4 p-6 pt-8 pr-12">
                 <div className={cn("p-3 rounded-full shrink-0", colors[variant])}>
                     {icons[variant]}
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 mt-1.5">
                     <h3 className="text-lg font-semibold leading-none tracking-tight">
                         {title}
                     </h3>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                    <p className="text-[13px] text-muted-foreground whitespace-pre-wrap leading-relaxed">
                         {description}
                     </p>
                 </div>

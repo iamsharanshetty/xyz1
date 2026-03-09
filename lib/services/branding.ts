@@ -16,6 +16,7 @@ export interface BrandingData {
 }
 
 import { validateAndSanitizeUrl } from "@/lib/utils/validation";
+import { hexToHsl } from "@/lib/utils/colors";
 
 /** Supported Google Font names we offer in the editor */
 export const KNOWN_GOOGLE_FONTS = [
@@ -390,61 +391,98 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
                 });
             });
 
-            const commonFrameworkColors = new Set(['#2563EB', '#3B82F6', '#1D4ED8', '#1E40AF', '#111827', '#374151', '#4B5563', '#9CA3AF', '#D1D5DB', '#E5E7EB', '#F3F4F6', '#F9FAFB', '#FFFFFF', '#000000']);
+            const commonFrameworkColors = new Set([
+                '#2563EB', '#3B82F6', '#1D4ED8', '#1E40AF', // Tailwind blues
+                '#111827', '#374151', '#4B5563', '#9CA3AF', '#D1D5DB', '#E5E7EB', '#F3F4F6', '#F9FAFB', // Tailwind grays
+                '#FFFFFF', '#000000',
+                // Webflow/Social Media brand color spam (often in footer/share buttons)
+                '#00A4EE', '#1DA1F2', '#1877F2', '#FF0000', '#25D366', '#E1306C', '#0077B5', '#EA4335', '#FBBC04', '#34A853', '#4285F4', '#F05022', '#7DB902', '#FFB700'
+            ]);
             const scores: Record<string, number> = {};
 
-            allPossibleColors.forEach(h => {
+            // ── Step 1: Frequency-weighted saturation scoring ──
+            // Count how many times each color appears in the full HTML+CSS (frequency is a strong brand signal)
+            const frequencyMap: Record<string, number> = {};
+            allPossibleColors.forEach(h => { frequencyMap[h] = (frequencyMap[h] || 0) + 1; });
+
+            Object.entries(frequencyMap).forEach(([h, freq]) => {
                 const l = getLightness(h);
                 const s = getSaturation(h);
                 const isCommon = commonFrameworkColors.has(h);
 
-                // 1. Primary Candidates: Vibrant Brand Range
-                if (l > 15 && l < 235 && s > 0.1) {
-                    let weight = (s * s * s * 30) + 1;
-                    if (isCommon) weight *= 0.1; // Penalise common framework colors
+                // Only score colors in a visible, chromatic range
+                if (l > 10 && l < 245 && s > 0.08) {
+                    // frequency * saturation^2 gives brand colors a natural advantage
+                    let weight = freq * (s * s * 20 + 1);
+                    if (isCommon) weight *= 0.05; // Heavily penalise social/framework noise
                     scores[h] = (scores[h] || 0) + weight;
-                }
-
-                // 2. Secondary Candidates
-                if (l > 230 && !isCommon) {
-                    scores[h] = (scores[h] || 0) + 0.5;
                 }
             });
 
-            // Contextual Boost - MUCH higher weights for specific locations
-            const highValuePatterns = [
-                { re: /\.(?:brand|navbar|primary|btn-primary|accent)[^{]*\{[^}]*(?:background|color|border)[^:]*:\s*#([0-9a-fA-F]{3,6})/gi, weight: 100 },
-                { re: /#(?:brand|header|logo|nav)[^{]*\{[^}]*(?:background|color|border)[^:]*:\s*#([0-9a-fA-F]{3,6})/gi, weight: 100 },
-                { re: /background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/gi, weight: 20 },
-                { re: /linear-gradient\([^)]+#([0-9a-fA-F]{3,6})/gi, weight: 50 },
-                { re: /fill=["']#([0-9a-fA-F]{3,6})["']/gi, weight: 80 }, // SVGs are often brand colors
-                { re: /stroke=["']#([0-9a-fA-F]{3,6})["']/gi, weight: 40 }
+            // ── Step 2: Contextual pattern boosting ──
+            // CTA/button/link patterns = strongest signal for brand color
+            const ctaPatterns = [
+                // Button backgrounds, links, CTA elements → very strong brand signal
+                { re: /(?:\.btn|\.button|\.cta|button|\[class[^"]*btn)[^{]*\{[^}]*background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/gi, weight: 500 },
+                { re: /(?:\.btn|\.button|\.cta|a)[^{]*\{[^}]*(?:^|[\s;])color:\s*#([0-9a-fA-F]{3,6})/gi, weight: 300 },
+                // CSS variables: --primary, --accent, --brand are the most reliable signals
+                { re: /(?:--primary|--accent|--brand|--color-primary|--color-brand)[^:]*:\s*#([0-9a-fA-F]{3,6})/gi, weight: 800 },
+                // SVG fills are very often brand colors (logos, icons)
+                { re: /fill=[\"']#([0-9a-fA-F]{3,6})[\"']/gi, weight: 200 },
+                // Nav/header backgrounds (often the brand color)
+                { re: /(?:\.nav|\.header|nav|header)[^{]*\{[^}]*background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/gi, weight: 400 },
+                { re: /#(?:brand|header|logo|nav|primary)[^{]*\{[^}]*(?:background|color)(?:-color)?:\s*#([0-9a-fA-F]{3,6})/gi, weight: 400 },
+                // Gradient stops — often brand colors
+                { re: /linear-gradient\([^)]+#([0-9a-fA-F]{3,6})/gi, weight: 80 },
+                // Generic background (weakest — can be background, not accent)
+                { re: /background(?:-color)?:\s*#([0-9a-fA-F]{3,6})/gi, weight: 5 },
             ];
 
-            highValuePatterns.forEach(({ re, weight }) => {
+            ctaPatterns.forEach(({ re, weight }) => {
                 let m: RegExpExecArray | null;
+                re.lastIndex = 0;
                 while ((m = re.exec(combinedStyles)) !== null) {
-                    const h = normaliseHex("#" + m[1]).toUpperCase();
-                    if (scores[h]) scores[h] *= weight;
-                    else if (isHex(h)) scores[h] = weight;
+                    const h = normaliseHex('#' + m[1]).toUpperCase();
+                    if (!isHex(h)) continue;
+                    const isCommon = commonFrameworkColors.has(h);
+                    if (isCommon) continue; // skip social/framework colors regardless of context
+                    scores[h] = (scores[h] || 0) + weight;
                 }
+            });
+
+            // ── Step 3: Warm-hue bonus (orange, amber, coral, brand-red are common brand colors) ──
+            // These hues are almost never used for backgrounds—they're nearly always brand/CTA colors
+            Object.keys(scores).forEach(h => {
+                try {
+                    const [hue, sat] = hexToHsl(h);
+                    // Warm colors: hues 0-55 (reds/oranges/ambers)
+                    if ((hue >= 0 && hue <= 55) || hue >= 330) {
+                        if (sat > 0.35) scores[h] *= 2.5; // strong warm + saturated = very likely brand
+                    }
+                } catch { /* skip */ }
             });
 
             const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
-            // console.log("Top colors found:", sorted.slice(0, 10));
 
             if (sorted.length > 0) {
-                // Prefer a vibrant color as primary if possible, but don't skip very high-scored ones
-                // Increased lightness threshold to 235 to catch bright gold/vibrants
-                const firstVibrant = sorted.slice(0, 5).find(([color]) =>
-                    getSaturation(color) > 0.15 && getLightness(color) < 240 && getLightness(color) > 15
+                // Pick the highest-scored non-framework vibrant color
+                const firstVibrant = sorted.find(([color]) =>
+                    getSaturation(color) > 0.1 &&
+                    getLightness(color) < 230 &&
+                    getLightness(color) > 15 &&
+                    !commonFrameworkColors.has(color)
                 );
-                primaryColor = firstVibrant ? firstVibrant[0] : sorted[0][0];
 
-                // For secondary, look for contrast OR another high-scored color
+                if (firstVibrant) {
+                    primaryColor = firstVibrant[0];
+                }
+                // If truly nothing found, leave undefined → Microlink will handle it
+
+                // For secondary, pick a color with strong contrast vs primary
                 const second = sorted.find(([color]) =>
                     color !== primaryColor &&
-                    (Math.abs(getLightness(color) - getLightness(primaryColor as string)) > 60 || getSaturation(color) > 0.3)
+                    !commonFrameworkColors.has(color) &&
+                    (!primaryColor || Math.abs(getLightness(color) - getLightness(primaryColor as string)) > 50)
                 );
                 if (second) data.secondaryColor = second[0];
             }
