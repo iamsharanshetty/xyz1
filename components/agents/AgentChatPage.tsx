@@ -141,6 +141,7 @@ function AgentChatContent({
     }, [backHref, router]);
 
     // ── Branding state ──
+    // overXxx already includes server-fetched branding (passed via SSR props)
     const [logoUrl, setLogoUrl] = useState(overLogo || "")
     const [primaryColor, setPrimaryColor] = useState(overPrimary || "")
     const [secondaryColor, setSecondaryColor] = useState(overSecondary || "")
@@ -196,26 +197,46 @@ function AgentChatContent({
     const _headerStyle = isPreview ? overHeader : overHeader
     const suggestedQuestions = isPreview ? overQuestions : overQuestions
 
-    // Auto-fetch branding
+    // ── Auto-fetch branding (client-side top-up) ──
+    // Runs when agentUrl changes. Captures current state values at the time of
+    // execution to avoid stale-closure issues.
     useEffect(() => {
-        const isDefaultColor = primaryColor === '#6366f1' || primaryColor === '#50518b'
-        const needsLogo = !logoUrl.trim()
-        const needsColor = !primaryColor.trim() || isDefaultColor
-        if (!agentUrl || (!needsLogo && !needsColor)) return
+        if (!agentUrl) return
+
+        // Capture snapshot of current state to use in conditions
+        // (these are the values as of when this effect fires, not stale closures)
+        const currentLogo = logoUrl
+        const currentPrimary = primaryColor
+        const currentSecondary = secondaryColor
+        const currentBg = bgColor
+        const currentFont = fontFamily
+
+        const isDefaultColor = currentPrimary === '#6366f1' || currentPrimary === '#50518b'
+        const needsLogo = !currentLogo.trim()
+        // Only re-fetch color if we have nothing or only a fallback default
+        const needsColor = !currentPrimary.trim() || isDefaultColor
+        const needsFont = !currentFont.trim()
+        const needsBg = !currentBg.trim()
+
+        // Skip the fetch entirely if we already have rich branding from the server
+        if (!needsLogo && !needsColor && !needsFont && !needsBg) return
 
         let cancelled = false
-        fetch(`/api/branding?url=${encodeURIComponent(agentUrl)}`)
+        fetch(`/api/branding?url=${encodeURIComponent(agentUrl)}&t=${Date.now()}`)
             .then(r => r.ok ? r.json() : {})
             .then((data: any) => {
                 if (cancelled) return
+                // Only overwrite state values that are still empty/default
                 if (needsLogo && data.logoUrl) setLogoUrl(data.logoUrl)
-                if (data.primaryColor && (needsColor || needsLogo)) setPrimaryColor(data.primaryColor)
-                if (!secondaryColor && data.secondaryColor) setSecondaryColor(data.secondaryColor)
-                if (!bgColor && data.backgroundColor) setBgColor(data.backgroundColor)
-                if (!fontFamily && data.fontFamily) setFontFamily(data.fontFamily)
+                if (needsColor && data.primaryColor) setPrimaryColor(data.primaryColor)
+                if (needsFont && data.fontFamily) setFontFamily(data.fontFamily)
+                if (needsBg && data.backgroundColor) setBgColor(data.backgroundColor)
+                // Secondary color: always take from fetch if currently missing
+                if (!currentSecondary && data.secondaryColor) setSecondaryColor(data.secondaryColor)
             })
             .catch(() => { })
         return () => { cancelled = true }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [agentUrl])
 
     // Detect if the website's own background is a light color (e.g. beige, cream, white)
@@ -242,10 +263,10 @@ function AgentChatContent({
             // If the website has a light background (beige/cream/white), adapt text + surfaces for readability
             ...(bgColor && isLightBg ? {
                 textColor: '#1a1a1a',
-                mutedTextColor: 'rgba(0,0,0,0.5)',
-                surfaceColor: darkenHex(bgColor, 5),
-                glassColor: hexWithAlpha(bgColor, 0.85),
-                borderColor: 'rgba(0,0,0,0.1)',
+                mutedTextColor: 'rgba(0,0,0,0.6)',
+                surfaceColor: '#ffffff', // Use pure white for surfaces on light bg for better contrast
+                glassColor: 'rgba(255,255,255,0.85)',
+                borderColor: 'rgba(0,0,0,0.15)',
             } : {}),
         }),
         ...(secondaryColor ? { secondaryColor } : {}),
@@ -783,11 +804,11 @@ function AgentChatContent({
                                         currentTheme === 'light' ? "shadow-[0_15px_40px_rgba(0,0,0,0.06)]" : "shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
                                     )}
                                     style={{
-                                        background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' ? 0.9 : 0.7),
+                                        background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' || isLightBg ? 0.95 : 0.7),
                                         backdropFilter: 'blur(40px) saturate(200%)',
-                                        borderColor: hexWithAlpha(theme.primaryColor, 0.25),
-                                        boxShadow: currentTheme === 'light'
-                                            ? '0 20px 50px rgba(0,0,0,0.06)'
+                                        borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.25),
+                                        boxShadow: currentTheme === 'light' || isLightBg
+                                            ? '0 20px 50px rgba(0,0,0,0.08)'
                                             : `0 20px 60px ${hexWithAlpha(theme.primaryColor, 0.2)}`,
                                         fontFamily: baseFontFamily,
                                     }}
@@ -806,7 +827,7 @@ function AgentChatContent({
                                                 placeholder=""
                                             />
                                             {!input && (
-                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
+                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4, fontFamily: baseFontFamily }}>
                                                     <ClientTextLoop
                                                         agentName={agentName}
                                                     />
@@ -981,10 +1002,10 @@ function AgentChatContent({
                             <div
                                 className="rounded-[32px] overflow-hidden transition-all duration-700 shadow-[0_30px_80px_rgba(0,0,0,0.6)] border"
                                 style={{
-                                    background: hexWithAlpha(theme.surfaceColor, 0.8),
+                                    background: hexWithAlpha(theme.surfaceColor, isLightBg ? 0.95 : 0.8),
                                     backdropFilter: 'blur(40px) saturate(200%)',
-                                    borderColor: hexWithAlpha(theme.primaryColor, 0.3),
-                                    boxShadow: `0 20px 60px ${hexWithAlpha('#000000', 0.6)}`,
+                                    borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.3),
+                                    boxShadow: isLightBg ? `0 20px 60px ${hexWithAlpha('#000000', 0.1)}` : `0 20px 60px ${hexWithAlpha('#000000', 0.6)}`,
                                 }}
                             >
                                 {limitReached ? (
@@ -1017,7 +1038,7 @@ function AgentChatContent({
                                                 placeholder=""
                                             />
                                             {!input && (
-                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-base opacity-30 font-bold tracking-tight uppercase" style={{ color: theme.textColor }}>
+                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-base font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4 }}>
                                                     <TextLoop interval={4}>
                                                         {[
                                                             `Direct Request to ${agentName}...`,

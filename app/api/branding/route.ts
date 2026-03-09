@@ -1,10 +1,12 @@
 // app/api/branding/route.ts
 // Lightweight API route to fetch website branding on demand.
 // Called client-side from AgentChatPage when branding is missing.
+// Uses fetchWebsiteBrandingWithFallback so even sites that block scraping
+// (403) still return a logo via Clearbit and a brand colour via domain hash.
 import { NextRequest, NextResponse } from "next/server";
-import { fetchWebsiteBranding } from "@/lib/services/branding";
+import { fetchWebsiteBrandingWithFallback } from "@/lib/services/branding";
 
-export const maxDuration = 15; // Vercel edge: allow up to 15 seconds
+export const maxDuration = 60; // Vercel edge/lambda maximum: allow up to 60 seconds
 
 export async function GET(req: NextRequest) {
     const { searchParams } = req.nextUrl;
@@ -15,11 +17,11 @@ export async function GET(req: NextRequest) {
     }
 
     try {
-        const branding = await fetchWebsiteBranding(url);
+        const branding = await fetchWebsiteBrandingWithFallback(url);
         return NextResponse.json(branding, {
             headers: {
-                // Cache for 1 hour — same site won't be refetched on every page load
-                "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+                // Short cache so it can respond to updates quickly, or no-cache in dev
+                "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
             },
         });
     } catch (error) {

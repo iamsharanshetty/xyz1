@@ -160,7 +160,124 @@ function rgbToHex(match: string): string | null {
     return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
 }
 
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/**
+ * Returns a deterministic accent color for a domain so that even
+ * sites that block scraping get a brand-like color instead of a
+ * generic indigo default.
+ */
+function domainHue(domain: string): string {
+    let hash = 0;
+    for (let i = 0; i < domain.length; i++) {
+        hash = domain.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const hue = Math.abs(hash) % 360;
+    // Convert HSL → HEX (saturation 65%, lightness 52% — looks like a brand color)
+    const s = 0.65, l = 0.52;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (hue < 60) { r = c; g = x; b = 0; }
+    else if (hue < 120) { r = x; g = c; b = 0; }
+    else if (hue < 180) { r = 0; g = c; b = x; }
+    else if (hue < 240) { r = 0; g = x; b = c; }
+    else if (hue < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    const toHex = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/**
+ * Extracts just the hostname/domain from a URL string.
+ */
+function getDomain(url: string): string {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+/**
+ * Tries to get a logo URL via Clearbit's free logo API.
+ * Returns undefined if not available.
+ */
+function clearbitLogoUrl(domain: string): string {
+    return `https://logo.clearbit.com/${domain}`;
+}
+
 // ── Main export ───────────────────────────────────────────────────────────────
+
+/**
+ * Fetch branding with intelligent fallbacks.
+ * When the primary scrape fails (e.g. 403 from the target site),
+ * this falls back to:
+ * 1. Clearbit Logo API for the site logo
+ * 2. A deterministic brand-like color derived from the domain
+ *
+ * This ensures the preview page always looks good even for
+ * sites that block server-side scraping.
+ */
+export async function fetchWebsiteBrandingWithFallback(url: string): Promise<BrandingData> {
+    if (!url) return {};
+    if (!url.startsWith('http')) url = `https://${url}`;
+    const domain = getDomain(url);
+
+    // 1. Try the full scrape first
+    let data: BrandingData = {};
+    try {
+        data = await fetchWebsiteBranding(url);
+    } catch {
+        // fetchWebsiteBranding swallows errors internally and returns {},
+        // so this catch is just extra safety.
+    }
+
+    // 2. If scrape failed to get essential branding (likely due to 403 / Cloudflare),
+    // try Microlink API to fetch dynamic metadata and color palette.
+    if (!data.logoUrl || !data.primaryColor) {
+        try {
+            // Increased timeout to 25s: Microlink uses a headless browser to bypass 
+            // the Cloudflare 403 blocks that we were hitting, which can be slow to cold-start.
+            const mlRes = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}&palette=true`, {
+                signal: AbortSignal.timeout(25000)
+            });
+            if (mlRes.ok) {
+                const mlData = await mlRes.json();
+                const d = mlData.data;
+                if (!data.logoUrl && d?.logo?.url) data.logoUrl = d.logo.url;
+                if (!data.logoUrl && d?.image?.url) data.logoUrl = d.image.url;
+                if (!data.primaryColor && d?.logo?.color) data.primaryColor = d.logo.color;
+                if (!data.secondaryColor && d?.logo?.alternative_color) data.secondaryColor = d.logo.alternative_color;
+
+                // Prioritize website OG Image background color as it better represents the site's theme 
+                // than a potentially transparent logo (which often misparses correctly as black).
+                if (!data.backgroundColor && (d?.image?.background_color || d?.logo?.background_color)) {
+                    data.backgroundColor = d?.image?.background_color || d?.logo?.background_color;
+                }
+
+                // Fallbacks from image if logo is missing palette
+                if (!data.primaryColor && d?.image?.color) data.primaryColor = d.image.color;
+                // The line `if (!data.backgroundColor && d?.image?.background_color) data.backgroundColor = d.image.background_color;` is removed as its logic is now covered above.
+
+                if (!data.title && d?.title) data.title = d.title;
+                if (!data.description && d?.description) data.description = d.description;
+            }
+        } catch (e) {
+            console.warn("Microlink fallback failed:", e);
+        }
+    }
+
+    // 3. Fill remaining gaps with deterministic fallbacks
+    if (!data.logoUrl) {
+        // Use Clearbit as a fast, reliable logo source
+        data.logoUrl = clearbitLogoUrl(domain);
+    }
+
+    if (!data.primaryColor) {
+        // Generate a deterministic brand color from the domain as absolute last resort
+        data.primaryColor = domainHue(domain);
+    }
+
+    return data;
+}
 
 export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
     if (!url.startsWith('http')) url = `https://${url}`;
@@ -398,13 +515,9 @@ export async function fetchWebsiteBranding(url: string): Promise<BrandingData> {
         return data;
     } catch (err) {
         console.error("Branding fetch error:", err);
-        return {
-            title: "Alenta AI",
-            description: "AI-powered engagement platform",
-            logoUrl: undefined,
-            primaryColor: "#6366f1",
-            secondaryColor: "#8b5cf6",
-            backgroundColor: "#030406"
-        };
+        // Do NOT return hardcoded purple/dark colours here! 
+        // Returning an empty object ensures `fetchWebsiteBrandingWithFallback`
+        // will reliably trigger its Microlink / Clearbit fallbacks.
+        return {};
     }
 }
