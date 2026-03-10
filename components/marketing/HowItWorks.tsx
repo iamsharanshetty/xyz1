@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Search, Database, Sliders, Code, MessageSquare, CheckCircle2 } from "lucide-react";
+import { Search, Database, Sliders, Code, MessageSquare } from "lucide-react";
 
 export function HowItWorks() {
     const steps = [

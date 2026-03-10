@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import {
   Brain,
   Zap,
@@ -16,7 +17,7 @@ import { motion, useMotionTemplate, useMotionValue } from "framer-motion";
 import { MouseEvent } from "react";
 
 interface Feature {
-  icon: JSX.Element;
+  icon: React.ReactNode;
   title: string;
   description: string;
   tagline: string;

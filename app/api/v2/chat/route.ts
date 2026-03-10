@@ -227,7 +227,7 @@ async function chatHandler(request: NextRequest) {
 
     const { isValidAgentRole, isValidPersona, isValidTone, isValidInstructions } = await import("@/lib/utils/validation");
 
-    const validRoles = ["sales", "support", "training", "custom"];
+    const _validRoles = ["sales", "support", "training", "custom"];
     const agentRole = isValidAgentRole(agent.role)
       ? (agent.role as "sales" | "support" | "training" | "custom")
       : "support";

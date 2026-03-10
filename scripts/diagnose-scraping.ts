@@ -18,7 +18,7 @@ async function diagnoseScraping(websiteUrl: string) {
   console.log("\n📊 STEP 1: Checking existing embeddings in database...");
   const { data: existingEmbeddings, error: dbError } = await supabase
     .from("website_embeddings")
-    .select("id, page_url, content_section, metadata, created_at")
+    .select("id, page_url, content, metadata, created_at")
     .eq("website_url", websiteUrl)
     .order("created_at", { ascending: false });
 
@@ -31,14 +31,14 @@ async function diagnoseScraping(websiteUrl: string) {
   if (existingEmbeddings && existingEmbeddings.length > 0) {
     const uniquePages = new Set(existingEmbeddings.map((e) => e.page_url));
     console.log(`   Unique pages: ${uniquePages.size}`);
-    console.log(`   Total content length: ${existingEmbeddings.reduce((sum, e) => sum + e.content_section.length, 0)} chars`);
-    console.log(`   Average chunk size: ${Math.round(existingEmbeddings.reduce((sum, e) => sum + e.content_section.length, 0) / existingEmbeddings.length)} chars`);
-    
+    console.log(`   Total content length: ${existingEmbeddings.reduce((sum, e) => sum + (e.content?.length || 0), 0)} chars`);
+    console.log(`   Average chunk size: ${Math.round(existingEmbeddings.reduce((sum, e) => sum + (e.content?.length || 0), 0) / existingEmbeddings.length)} chars`);
+
     console.log("\n   Sample chunks:");
     existingEmbeddings.slice(0, 3).forEach((e, i) => {
       console.log(`   ${i + 1}. Page: ${e.page_url}`);
-      console.log(`      Content: ${e.content_section.substring(0, 100)}...`);
-      console.log(`      Length: ${e.content_section.length} chars`);
+      console.log(`      Content: ${e.content?.substring(0, 100)}...`);
+      console.log(`      Length: ${e.content?.length} chars`);
     });
   }
 
@@ -47,7 +47,7 @@ async function diagnoseScraping(websiteUrl: string) {
   try {
     const httpScraper = new WebScraper(websiteUrl, 5);
     const httpPages = await httpScraper.scrapeWebsite();
-    
+
     console.log(`   ✅ HTTP scraper found ${httpPages.length} pages`);
     httpPages.forEach((page, i) => {
       console.log(`   ${i + 1}. ${page.url}`);
@@ -65,7 +65,7 @@ async function diagnoseScraping(websiteUrl: string) {
   try {
     const browserScraper = new BrowserScraper(websiteUrl, 5);
     const browserPages = await browserScraper.scrapeWebsite();
-    
+
     console.log(`   ✅ Browser scraper found ${browserPages.length} pages`);
     browserPages.forEach((page, i) => {
       console.log(`   ${i + 1}. ${page.url}`);
@@ -86,11 +86,11 @@ async function diagnoseScraping(websiteUrl: string) {
   try {
     const parser = new ContentParser();
     const testUrl = websiteUrl;
-    
+
     // Fetch a test page
     const response = await fetch(testUrl);
     const html = await response.text();
-    
+
     const parsed = parser.parse(html, testUrl);
     console.log(`   ✅ Parsed content:`);
     console.log(`      Title: ${parsed.title}`);
@@ -101,12 +101,12 @@ async function diagnoseScraping(websiteUrl: string) {
     console.log(`      Quality score: ${parser.calculateQualityScore(parsed)}/100`);
     console.log(`      Unique word ratio: ${parsed.metadata.uniqueWordRatio.toFixed(2)}`);
     console.log(`      Has boilerplate: ${parsed.metadata.hasBoilerplate}`);
-    
+
     console.log("\n   Sample headings:");
     parsed.headings.slice(0, 5).forEach((h, i) => {
       console.log(`      ${i + 1}. H${h.level}: ${h.text}`);
     });
-    
+
     console.log("\n   Sample content (first 500 chars):");
     console.log(`      ${parsed.mainContent.substring(0, 500)}...`);
   } catch (error) {
@@ -115,16 +115,16 @@ async function diagnoseScraping(websiteUrl: string) {
 
   // Step 5: Recommendations
   console.log("\n💡 STEP 5: Recommendations...");
-  
+
   if (existingEmbeddings && existingEmbeddings.length < 10) {
     console.log("   ⚠️  Very few embeddings found - consider:");
     console.log("      - Re-running ingestion with browser scraper (useBrowser=true)");
     console.log("      - Increasing maxPages parameter");
     console.log("      - Checking if website is a single-page application");
   }
-  
+
   if (existingEmbeddings && existingEmbeddings.length > 0) {
-    const avgChunkSize = existingEmbeddings.reduce((sum, e) => sum + e.content_section.length, 0) / existingEmbeddings.length;
+    const avgChunkSize = existingEmbeddings.reduce((sum, e) => sum + (e.content?.length || 0), 0) / existingEmbeddings.length;
     if (avgChunkSize < 500) {
       console.log("   ⚠️  Chunks are quite small - consider:");
       console.log("      - Checking if content parser is filtering too aggressively");
@@ -143,7 +143,7 @@ if (require.main === module) {
     console.error("Usage: npx tsx scripts/diagnose-scraping.ts <website-url>");
     process.exit(1);
   }
-  
+
   diagnoseScraping(websiteUrl).catch(console.error);
 }
 

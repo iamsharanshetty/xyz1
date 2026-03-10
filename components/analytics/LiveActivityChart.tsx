@@ -9,7 +9,6 @@ import {
     ResponsiveContainer,
     Tooltip,
     XAxis,
-    YAxis
 } from "recharts";
 import { Activity } from "lucide-react";
 

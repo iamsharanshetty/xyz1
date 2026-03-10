@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { handleError } from "@/lib/errors/errorHandler";
 import { ValidationError } from "@/lib/errors/AppError";
 import { logger } from "@/lib/utils/logger";
-import { AIAgentService } from "@/lib/services/aiAgent";
+
 import { isValidUUID } from "@/lib/utils/validation";
 import {
   withRateLimit,
@@ -209,7 +209,7 @@ async function analyticsGetHandler(request: NextRequest) {
   }
 }
 
-function getEmptyStats(timeRange: string) {
+function getEmptyStats(_timeRange: string) {
   return {
     summary: { totalConversations: 0, totalLeads: 0, conversionRate: 0, satisfactionRate: 0, totalFeedback: 0 },
     conversationsByDay: [],

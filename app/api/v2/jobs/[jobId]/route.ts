@@ -131,18 +131,9 @@ export async function GET(
         // If scraping is done, we have 50% base.
         // Then we add (pages_processed / total_pages) * 50
 
-        const scrapingProgress = Math.min((progressData.pages_scraped / progressData.total_pages) * 50, 50);
-
-        // Processing progress depends on how many pages we actually scraped
-        // If we only scraped 10 pages but total was 100, we normalize total_pages in the job script
-        // But here, we just use pages_processed / pages_scraped (if scraped > 0)
-
-        let processingProgress = 0;
-        const totalToProcess = progressData.pages_scraped || progressData.total_pages;
-
-        if (totalToProcess > 0) {
-          processingProgress = Math.min((progressData.pages_processed / totalToProcess) * 50, 50);
-        }
+        // Note: scrapingProgress and processingProgress calculations removed
+        // The actual progress formula below handles everything:
+        // Progress = (Scraped + Processed) / (Total * 2) * 100
 
         // If status is "scraping", we only count scraping progress
         // If status is "processing", we count scraping (full 50%) + processing

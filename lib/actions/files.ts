@@ -6,7 +6,7 @@ import { EmbeddingService } from "@/lib/services/embeddings";
 import { logger } from "@/lib/utils/logger";
 import { isValidUUID } from "@/lib/utils/validation";
 // Bypass pdf-parse index.js which has a debug check that fails in Next.js
-// @ts-expect-error: pdf-parse lib does not have proper type definitions for this internal path
+// @ts-expect-error -- pdf-parse uses CJS default export without type declarations
 import pdf from "pdf-parse/lib/pdf-parse.js";
 
 // Initialize embedding service
@@ -61,7 +61,7 @@ export async function uploadFile(formData: FormData) {
         const fileBuffer = Buffer.from(fileArrayBuffer);
 
         // Upload options
-        const { data: uploadData, error: uploadError } = await supabase.storage
+        const { data: _uploadData, error: uploadError } = await supabase.storage
             .from('agent-documents')
             .upload(fileName, fileBuffer, {
                 contentType: file.type,

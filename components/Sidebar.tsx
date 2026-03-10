@@ -16,12 +16,13 @@ import {
 
 import { cn } from "@/lib/utils"
 import { CreateOrgModal } from "./team/CreateOrgModal"
+import { useSidebar } from "@/components/dashboard/SidebarProvider"
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
     onLinkClick?: () => void
 }
 
-function NavLink({ item, pathname, onLinkClick }: { item: any, pathname: string, onLinkClick?: () => void }) {
+function NavLink({ item, pathname, onLinkClick, isCollapsed }: { item: any, pathname: string, onLinkClick?: () => void, isCollapsed?: boolean }) {
     const isActive = pathname === item.href
     return (
         <Link
@@ -31,17 +32,20 @@ function NavLink({ item, pathname, onLinkClick }: { item: any, pathname: string,
                 "group flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-all duration-200",
                 isActive
                     ? "bg-primary text-white shadow-lg shadow-primary/20"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                isCollapsed && "justify-center px-2"
             )}
+            title={isCollapsed ? item.name : undefined}
         >
-            <item.icon className={cn("h-4 w-4 transition-colors", isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground")} />
-            {item.name}
+            <item.icon className={cn("h-4 w-4 shrink-0 transition-colors", isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground")} />
+            {!isCollapsed && <span className="truncate">{item.name}</span>}
         </Link>
     )
 }
 
 export function Sidebar({ className, onLinkClick }: SidebarProps) {
     const pathname = usePathname()
+    const { isCollapsed } = useSidebar()
     const [isCreateOrgOpen, setIsCreateOrgOpen] = React.useState(false)
 
 
@@ -59,28 +63,41 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
 
     return (
         <div className={cn("flex flex-col h-full bg-card border-r border-border/50", className)}>
-            {/* Logo Area */}
-            <div className="p-6 pb-8">
+            <div className={cn("p-6 pb-8 transition-all duration-300", isCollapsed && "p-4")}>
                 <Link
                     href="https://alenta.ai"
                     className="flex items-center gap-3 group cursor-pointer"
                     onClick={onLinkClick}
                 >
-                    <div className="relative h-8 w-32 transition-all duration-300">
-                        <Image
-                            src="/logo-black.png"
-                            alt="Alenta AI"
-                            fill
-                            className="object-contain dark:hidden"
-                            priority
-                        />
-                        <Image
-                            src="/logo-white.png"
-                            alt="Alenta AI"
-                            fill
-                            className="object-contain hidden dark:block"
-                            priority
-                        />
+                    <div className={cn("relative h-8 transition-all duration-300", isCollapsed ? "w-8" : "w-32")}>
+                        {isCollapsed ? (
+                            <>
+                                <Image
+                                    src="/alenta-icon.png"
+                                    alt="Alenta"
+                                    fill
+                                    className="object-contain"
+                                    priority
+                                />
+                            </>
+                        ) : (
+                            <>
+                                <Image
+                                    src="/logo-black.png"
+                                    alt="Alenta AI"
+                                    fill
+                                    className="object-contain dark:hidden"
+                                    priority
+                                />
+                                <Image
+                                    src="/logo-white.png"
+                                    alt="Alenta AI"
+                                    fill
+                                    className="object-contain hidden dark:block"
+                                    priority
+                                />
+                            </>
+                        )}
                     </div>
                 </Link>
             </div>
@@ -88,10 +105,10 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
             {/* Navigation */}
             <div className="flex-1 px-4 py-2 space-y-2 overflow-y-auto custom-scrollbar">
                 <div>
-                    <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Platform</h3>
+                    {!isCollapsed && <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Platform</h3>}
                     <div className="space-y-1">
                         {navItems.map((item) => (
-                            <NavLink key={item.href} item={item} pathname={pathname} onLinkClick={onLinkClick} />
+                            <NavLink key={item.href} item={item} pathname={pathname} onLinkClick={onLinkClick} isCollapsed={isCollapsed} />
                         ))}
                     </div>
                 </div>
@@ -100,8 +117,8 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                 <div className="space-y-1">
                     {settingsItems.map((item) => (
                         <div key={item.href} className="relative group">
-                            <NavLink item={item} pathname={pathname} onLinkClick={onLinkClick} />
-                            {item.name === "Team Members" && (
+                            <NavLink item={item} pathname={pathname} onLinkClick={onLinkClick} isCollapsed={isCollapsed} />
+                            {item.name === "Team Members" && !isCollapsed && (
                                 <button
                                     onClick={(e) => {
                                         e.preventDefault();

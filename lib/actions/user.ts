@@ -59,6 +59,7 @@ export async function saveOnboardingData(data: {
     }
 
     // Call RPC to create org and set owner
+    // @ts-expect-error -- create_organization_v2 RPC is not yet reflected in generated Supabase types
     const { error: orgError } = await supabase.rpc('create_organization_v2', {
       org_name: orgName
     });

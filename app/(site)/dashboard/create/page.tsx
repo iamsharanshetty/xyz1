@@ -4,8 +4,8 @@ import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ArrowRight, Bot, Check, LayoutDashboard, Loader2, Sparkles, X, AlertCircle } from "lucide-react";
-import { showError, showSuccess, showInfo } from "@/lib/utils/notifications";
+import { ArrowRight, Bot, Check, Loader2, Sparkles } from "lucide-react";
+import { showError, showInfo } from "@/lib/utils/notifications";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -19,8 +19,9 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/RadioGroup";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
+import { QuantumPulseLoader } from "@/components/ui/quantum-pulse-loade";
 import { validateUrl } from "@/lib/validation";
-import { AGENT_ROLES, AgentRole, SUGGESTED_FUNCTIONS } from "@/types/agent";
+import { AGENT_ROLES, AgentRole } from "@/types/agent";
 
 const PROGRESS_STEPS = [
   "Scraping website content...",
@@ -32,7 +33,7 @@ const PROGRESS_STEPS = [
 
 function CreateAgentPageContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const _router = useRouter();
   const urlFromParam = searchParams.get("url");
 
   const [step, setStep] = React.useState<"input" | "generating" | "settings">(
@@ -58,10 +59,10 @@ function CreateAgentPageContent() {
   React.useEffect(() => {
     let timeout: NodeJS.Timeout | null = null;
     if (urlFromParam && !isLoading && step === "input") {
-      // Small delay to show the UI first
+      // Immediately start to avoid any visible delay for the user
       timeout = setTimeout(() => {
         handleStart();
-      }, 500);
+      }, 0);
     }
     return () => {
       if (timeout) clearTimeout(timeout);
@@ -90,12 +91,12 @@ function CreateAgentPageContent() {
           console.log("⚡ Realtime Update:", newData);
 
           if (newData.total_pages > 0) {
-            // Calculate progress based on scraping + processing
-            // Logic: 50% for scraping, 50% for processing
+            // ✅ IMPROVED FORMULA:
+            // Scraping (50%) + Processing (50%)
             const scrapingProgress = Math.min((newData.pages_scraped / newData.total_pages) * 50, 50);
 
             let processingProgress = 0;
-            // Processing denominator is pages_scraped (if available) or total_pages
+            // Processing depends on what's actually been scraped so far
             const totalToProcess = newData.pages_scraped || newData.total_pages;
             if (totalToProcess > 0) {
               processingProgress = Math.min((newData.pages_processed / totalToProcess) * 50, 50);
@@ -103,13 +104,14 @@ function CreateAgentPageContent() {
 
             const totalProgress = Math.round(scrapingProgress + processingProgress);
 
-            setRealProgress(totalProgress);
-            setPagesScraped(newData.pages_scraped);
-            setPagesProcessed(newData.pages_processed);
+            // Monotonic updates to prevent progress "flicker"
+            setRealProgress((prev) => Math.max(prev, totalProgress));
+            setPagesScraped((prev) => Math.max(prev, newData.pages_scraped || 0));
+            setPagesProcessed((prev) => Math.max(prev, newData.pages_processed || 0));
 
-            // Map progress to steps
+            // Map progress to steps (0-4)
             const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
-            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+            setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
 
             if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
               setRealProgress(100);
@@ -119,7 +121,7 @@ function CreateAgentPageContent() {
               setAnalysisResult({
                 success: true,
                 pages: newData.pages_processed
-              }); // Basic result, details fetched by component if needed
+              });
             } else if (newData.status === 'failed') {
               showError(newData.error_message || "Job failed");
               setIsLoading(false);
@@ -171,35 +173,29 @@ function CreateAgentPageContent() {
         }
 
         if (result.success) {
-          const { status, progress, result: jobResult } = result.data;
+          const { status, progress, result: jobResult, pagesScraped: dataPagesScraped, pagesProcessed: dataPagesProcessed } = result.data;
 
-          console.log("📊 Job status data:", { status, progress, jobResult });
+          console.log("📊 Job status data:", { status, progress, jobResult, dataPagesScraped, dataPagesProcessed });
 
           // Update progress indicator based on job progress
           if (progress !== undefined) {
-            // Store real progress percentage
+            // Store real progress percentage monotonically
             console.log("✅ Progress value received:", progress);
-            setRealProgress(Math.round(progress));
+            setRealProgress((prev) => Math.max(prev, Math.round(progress)));
 
-            if (jobResult && jobResult.pagesProcessed !== undefined) {
-              setPagesProcessed(jobResult.pagesProcessed);
-            } else if (result.data.pagesProcessed !== undefined) {
-              setPagesProcessed(result.data.pagesProcessed);
-            }
+            // Extract page counts from various possible locations in the response
+            const currentScraped = dataPagesScraped ?? jobResult?.pagesScraped ?? result.data.pagesScraped ?? 0;
+            const currentProcessed = dataPagesProcessed ?? jobResult?.pagesProcessed ?? result.data.pagesProcessed ?? 0;
 
-            if (jobResult && jobResult.pagesScraped !== undefined) {
-              setPagesScraped(jobResult.pagesScraped);
-            } else if (result.data.pagesScraped !== undefined) {
-              setPagesScraped(result.data.pagesScraped);
-            }
+            setPagesScraped((prev) => Math.max(prev, currentScraped));
+            setPagesProcessed((prev) => Math.max(prev, currentProcessed));
 
             const stepIndex = Math.floor(
               (progress / 100) * PROGRESS_STEPS.length
             );
-            setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+            setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
             console.log(
-              `Progress: ${progress}% - Step ${stepIndex + 1}/${PROGRESS_STEPS.length
-              }`
+              `Progress: ${progress}% - Step ${stepIndex + 1}/${PROGRESS_STEPS.length}`
             );
           } else if (status === "running") {
             console.log("⚠️ No progress value, status is running");
@@ -315,8 +311,13 @@ function CreateAgentPageContent() {
       console.log("Starting analysis for URL:", url);
 
       // Move to generating step BEFORE API call
+      // ✅ Reset all progress states to avoid showing stale data from previous run
       setStep("generating");
       setProgressIndex(0);
+      setRealProgress(0);
+      setPagesScraped(0);
+      setPagesProcessed(0);
+      setAnalysisResult(null);
 
       // ✅ ONLY call the V2 API - NOT /api/analyze
       console.log("Calling /api/v2/ingest...");
@@ -327,9 +328,9 @@ function CreateAgentPageContent() {
         },
         body: JSON.stringify({
           url: url,
-          useBrowser: true,
+          useBrowser: false,   // Start fast with HTTP scraper; job auto-falls back to browser if needed
           forceRefresh: true,
-          maxPages: 100, // Increased limit for large websites
+          maxPages: 50,         // Server enforces per-plan caps (10 free / 50 dev / 100 paid)
         }),
       });
 
@@ -400,10 +401,14 @@ function CreateAgentPageContent() {
         pollingIntervalRef.current = null;
       }
 
-      // Reset state
+      // Reset state for new attempt
       setIsLoading(false);
       setStep("input");
       setProgressIndex(0);
+      setRealProgress(0);
+      setPagesScraped(0);
+      setPagesProcessed(0);
+      setAnalysisResult(null);
       setCurrentJobId(null);
     }
   };
@@ -416,7 +421,7 @@ function CreateAgentPageContent() {
   });
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-8rem)] animate-in fade-in duration-500 py-10">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] animate-in fade-in duration-500 py-4">
 
       {/* Step 1: Input */}
       {step === "input" && (
@@ -469,7 +474,7 @@ function CreateAgentPageContent() {
                   disabled={isLoading}
                 >
                   {AGENT_ROLES.map((role) => {
-                    const icons: Record<string, React.ReactNode> = {
+                    const _icons: Record<string, React.ReactNode> = {
                       sales: <Sparkles className="w-4 h-4" />,
                       support: <Bot className="w-4 h-4" />,
                       custom: <Sparkles className="w-4 h-4" />,
@@ -598,148 +603,172 @@ function CreateAgentPageContent() {
       )}
 
       {/* Step 2: Generating */}
-      {
-        step === "generating" && (
-          <div className="w-full max-w-lg space-y-8">
-            <Card className="border border-purple-500/20 shadow-2xl shadow-purple-500/10">
-              <CardHeader className="text-center pb-6">
-                <CardTitle className="text-2xl mb-2">
-                  Building Your AI Agent
-                </CardTitle>
-                <p className="text-sm text-muted-foreground mt-2">
-                  {url}
-                </p>
-              </CardHeader>
+      {step === "generating" && (
+        <div className="w-full max-w-xl space-y-4 animate-in fade-in zoom-in duration-500 -mt-8">
+          <Card className="border-0 bg-card/50 backdrop-blur-xl shadow-2xl p-6 relative overflow-hidden">
+            {/* Visual background glow */}
+            <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 blur-[100px] rounded-full" />
+            <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/10 blur-[100px] rounded-full" />
 
-              <CardContent className="space-y-6">
-                {/* Large Percentage Display */}
-                <div className="text-center">
-                  <div className={cn(
-                    "text-6xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent mb-2",
-                    realProgress < 100 && "animate-pulse"
-                  )}>
-                    {realProgress}%
-                  </div>
-                  <p className={cn(
-                    "text-base text-muted-foreground transition-all duration-500",
-                    realProgress < 100 && "animate-pulse opacity-80"
-                  )}>
-                    {PROGRESS_STEPS[progressIndex]}
-                  </p>
+            <CardHeader className="text-center space-y-2 pb-4 relative z-10">
+              <CardTitle className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-500 to-violet-600">
+                Building Your AI Agent
+              </CardTitle>
+              <CardDescription className="text-sm">
+                {currentJobId ? (
+                  <>Scanning <span className="text-blue-500 font-semibold">{url}</span></>
+                ) : (
+                  <span className="flex items-center justify-center gap-2">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Connecting to server...
+                  </span>
+                )}
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-6 relative z-10">
+              {/* Large Progress Display */}
+              <div className="flex flex-col items-center justify-center space-y-2">
+                <div className="relative">
+                  <div className="absolute inset-0 bg-blue-500/20 blur-[40px] rounded-full animate-pulse" />
+                  <motion.div
+                    key={realProgress}
+                    initial={{ scale: 0.9, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="relative text-6xl font-black tracking-tighter text-foreground"
+                  >
+                    {realProgress}<span className="text-2xl font-bold text-muted-foreground ml-1">%</span>
+                  </motion.div>
+                </div>
+                <div className="flex items-center justify-center pt-2">
+                  <QuantumPulseLoader />
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="space-y-3">
+                <div className="h-2 w-full bg-secondary/50 rounded-full overflow-hidden border border-border/50">
+                  <motion.div
+                    className="h-full bg-gradient-to-r from-blue-600 to-violet-600 relative"
+                    initial={{ width: 0 }}
+                    animate={{ width: `${realProgress}%` }}
+                    transition={{ duration: 0.5, ease: "easeOut" }}
+                  >
+                    <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.2)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.2)_50%,rgba(255,255,255,0.2)_75%,transparent_75%,transparent)] bg-[length:2rem_2rem] animate-[shimmer_2s_linear_infinite]" />
+                  </motion.div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="w-full bg-secondary/50 rounded-full h-2 overflow-hidden shadow-inner">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-600 to-violet-600 transition-all duration-700 ease-out relative group"
-                      style={{ width: `${realProgress}%` }}
-                    >
-                      {realProgress > 0 && realProgress < 100 && (
-                        <div className="absolute top-0 right-0 bottom-0 w-8 bg-gradient-to-r from-transparent to-white/30 animate-shimmer" />
+                <div className="flex justify-between items-center text-xs font-semibold uppercase tracking-wider text-muted-foreground/60 px-1">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                    {pagesScraped} Pages Found
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {pagesProcessed} Indexed
+                    <div className="w-1.5 h-1.5 rounded-full bg-violet-600" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Progress Steps */}
+              <div className="space-y-3 pt-2">
+                {PROGRESS_STEPS.map((text, index) => (
+                  <div key={index} className={cn("flex items-center gap-4 text-sm transition-all duration-500",
+                    index === progressIndex ? "opacity-100 translate-x-1" :
+                      index < progressIndex ? "opacity-100" : "opacity-30"
+                  )}>
+                    <div className="relative">
+                      {index === progressIndex && (
+                        <>
+                          <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
+                          <div className="absolute inset-0 rounded-full bg-blue-500/10 animate-pulse scale-150" />
+                        </>
                       )}
-                    </div>
-                  </div>
-
-                  {/* ✅ Live Counters */}
-                  <div className="flex justify-between text-xs text-muted-foreground px-1">
-                    <span>
-                      {pagesScraped > 0 ? `Scraped: ${pagesScraped} pages` : 'Initializing scraper...'}
-                    </span>
-                    <span>
-                      {pagesProcessed > 0 ? `Processed: ${pagesProcessed} pages` : 'Waiting for content...'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Step List */}
-                <div className="space-y-3 pt-2">
-                  {PROGRESS_STEPS.map((text, index) => (
-                    <div key={index} className={cn("flex items-center gap-4 text-sm transition-all duration-500",
-                      index === progressIndex ? "opacity-100 translate-x-1" :
-                        index < progressIndex ? "opacity-100" : "opacity-30"
-                    )}>
-                      <div className="relative">
-                        {index === progressIndex && realProgress < 100 && (
-                          <>
-                            <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
-                            <div className="absolute inset-0 rounded-full bg-blue-500/10 animate-pulse scale-150" />
-                          </>
-                        )}
-                        <div className={cn("relative w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold border-2 transition-colors duration-500",
-                          index < progressIndex ? "bg-green-500 border-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]" :
-                            index === progressIndex ? "bg-blue-600 border-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]" : "border-border text-muted-foreground"
-                        )}>
-                          {index < progressIndex ? <Check className="w-3.5 h-3.5" /> : index + 1}
-                        </div>
-                      </div>
-                      <span className={cn("font-medium transition-colors duration-500",
-                        index === progressIndex ? "text-foreground" :
-                          index < progressIndex ? "text-muted-foreground/80" : "text-muted-foreground"
+                      <div className={cn("relative w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 transition-colors duration-500",
+                        index < progressIndex ? "bg-green-500 border-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]" :
+                          index === progressIndex ? "bg-blue-600 border-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]" : "border-border text-muted-foreground"
                       )}>
-                        {text}
-                      </span>
+                        {index < progressIndex ? <Check className="w-3 h-3" strokeWidth={3} /> : index + 1}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </CardContent>
+                    <span className={cn("font-medium transition-colors duration-500",
+                      index === progressIndex ? "text-foreground" :
+                        index < progressIndex ? "text-muted-foreground/80" : "text-muted-foreground"
+                    )}>
+                      {text}
+                    </span>
+                  </div>
+                ))}
+              </div>
 
-              {/* ✅ NEW: Proceed Anyway Button - Show if 3-4 pages scraped/processed */}
-              {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1)) && (
-                <Button
-                  onClick={async () => {
-                    // Logic to proceed with partial data
-                    setIsSkipping(true); // Start loading animation
-                    try {
-                      // 1. Create the agent with what we have
-                      const { createAgent } = await import("@/lib/actions/agents");
-                      const res = await createAgent({
-                        name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
-                        websiteUrl: url,
-                        role: selectedRole,
-                        settings: {
-                          tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
-                          ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
-                          ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
-                        },
-                      });
+              {/* Action Buttons */}
+              <div className="flex flex-col gap-2 pt-2">
+                {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1)) && (
+                  <Button
+                    onClick={async () => {
+                      setIsSkipping(true);
+                      try {
+                        const { createAgent } = await import("@/lib/actions/agents");
+                        const res = await createAgent({
+                          name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
+                          websiteUrl: url,
+                          role: selectedRole,
+                          settings: {
+                            tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
+                            ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
+                            ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
+                          },
+                        });
 
-                      if (res.success && res.agentId) {
-                        // 2. Redirect to dashboard with jobId to show progress there
-                        window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
-                      } else {
-                        showError(res.error || "Failed to create agent");
-                        setIsSkipping(false); // Stop loading on error
+                        if (res.success && res.agentId) {
+                          window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
+                        } else {
+                          showError(res.error || "Failed to create agent");
+                          setIsSkipping(false);
+                        }
+                      } catch (e) {
+                        console.error("Failed to proceed:", e);
+                        setIsSkipping(false);
+                        showError("Failed to proceed with creation");
                       }
-                    } catch (e) {
-                      console.error("Failed to proceed:", e);
-                      setIsSkipping(false); // Stop loading on error
-                      showError("Failed to proceed with creation");
-                    }
-                  }}
-                  className="w-full bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md"
-                  variant="outline"
-                  disabled={isSkipping}
-                >
-                  {isSkipping ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Configuring Agent...
-                    </>
-                  ) : (
-                    <>
-                      Config is ready? Skip Waiting <ArrowRight className="w-4 h-4 ml-2" />
-                    </>
-                  )}
-                </Button>
-              )}
+                    }}
+                    className="w-full h-10 bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md rounded-xl text-sm font-bold group"
+                    variant="outline"
+                    disabled={isSkipping}
+                  >
+                    {isSkipping ? (
+                      <>
+                        <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                        Configuring Agent...
+                      </>
+                    ) : (
+                      <>
+                        Continue to Configuration →
+                      </>
+                    )}
+                  </Button>
+                )}
 
-              <Button variant="ghost" className="w-full text-muted-foreground hover:text-red-500" onClick={handleCancelJob}>
-                Cancel Process
-              </Button>
-            </Card>
-          </div>
-        )
-      }
+                <Button
+                  variant="ghost"
+                  className="w-full text-muted-foreground hover:text-red-500 transition-colors py-2 h-auto text-xs font-semibold"
+                  onClick={handleCancelJob}
+                  disabled={!currentJobId}
+                >
+                  Cancel Process
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <style jsx global>{`
+            @keyframes shimmer {
+              0% { background-position: 0 0; }
+              100% { background-position: 2rem 0; }
+            }
+          `}</style>
+        </div>
+      )}
 
       {/* Step 3: Settings/Success */}
       {step === "settings" && analysisResult && (
@@ -849,6 +878,53 @@ function CreateAgentPageContent() {
                       <>Configure Agent <ArrowRight className="w-4 h-4 ml-2" /></>
                     )}
                   </Button>
+
+                  <Button
+                    variant="outline"
+                    className="w-full h-11 border-border/60 hover:border-purple-500/50 hover:bg-purple-500/5 text-foreground font-medium transition-all duration-200"
+                    disabled={isLoading || isRedirecting}
+                    onClick={async () => {
+                      setIsLoading(true);
+                      try {
+                        const { createAgent } = await import("@/lib/actions/agents");
+                        const res = await createAgent({
+                          name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
+                          websiteUrl: url,
+                          role: selectedRole,
+                          settings: {
+                            tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
+                            ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
+                            ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
+                          },
+                        });
+
+                        if (res.success && res.agentId) {
+                          setIsRedirecting(true);
+                          const redirectUrl = `/agent-preview/${res.agentId}`;
+                          window.location.href = redirectUrl;
+                        } else {
+                          showError(res.error || "Failed to create agent");
+                          setIsLoading(false);
+                        }
+                      } catch (e) {
+                        console.error(e);
+                        showError("Failed to save agent");
+                        setIsLoading(false);
+                      }
+                    }}
+                  >
+                    {isRedirecting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Redirecting...
+                      </>
+                    ) : isLoading ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      "Preview Your Agent"
+                    )}
+                  </Button>
+
                   <Button variant="outline" className="w-full h-11" onClick={() => {
                     setStep("input");
                     setUrl("");

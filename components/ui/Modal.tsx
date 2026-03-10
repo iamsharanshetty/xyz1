@@ -1,5 +1,6 @@
 import * as React from "react"
 import { X } from "lucide-react"
+import { createPortal } from "react-dom"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/Button"
@@ -12,8 +13,6 @@ interface ModalProps {
     footer?: React.ReactNode
     className?: string
 }
-
-import { createPortal } from "react-dom"
 
 export function Modal({
     isOpen,
@@ -59,34 +58,47 @@ export function Modal({
     return createPortal(
         <div
             ref={overlayRef}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
             onClick={handleOverlayClick}
         >
             <div
                 className={cn(
-                    "relative z-[100] w-full max-w-lg gap-4 border border-white/5 bg-background/80 backdrop-blur-2xl p-6 shadow-2xl duration-200 animate-in fade-in zoom-in-95 sm:rounded-[28px]",
+                    "relative z-[201] w-full border border-white/5 bg-background/90 backdrop-blur-2xl shadow-2xl duration-200 animate-in fade-in zoom-in-95 rounded-[28px] flex flex-col overflow-hidden",
+                    /* default max-width — overridable via className */
+                    "max-w-lg",
+                    /* height cap + scroll */
+                    "max-h-[90vh]",
                     className
                 )}
             >
-                <div className="flex flex-col space-y-1.5 text-center sm:text-left">
-                    {title && (
-                        <h2 className="text-lg font-semibold leading-none tracking-tight">
+                {/* Close button — always absolutely positioned */}
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute right-3 top-3 z-10 rounded-xl opacity-60 hover:opacity-100 transition-opacity bg-black/20 hover:bg-black/40"
+                    onClick={onClose}
+                >
+                    <X className="h-4 w-4" />
+                    <span className="sr-only">Close</span>
+                </Button>
+
+                {/* Optional title */}
+                {title && (
+                    <div className="shrink-0 px-6 pt-6 pb-2">
+                        <h2 className="text-lg font-semibold leading-none tracking-tight pr-8">
                             {title}
                         </h2>
-                    )}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
-                        onClick={onClose}
-                    >
-                        <X className="h-4 w-4" />
-                        <span className="sr-only">Close</span>
-                    </Button>
+                    </div>
+                )}
+
+                {/* Scrollable body */}
+                <div className="overflow-y-auto flex-1 min-h-0 scrollbar-hide">
+                    {children}
                 </div>
-                <div className="py-4">{children}</div>
+
+                {/* Optional footer */}
                 {footer && (
-                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2">
+                    <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 px-6 pb-6">
                         {footer}
                     </div>
                 )}

@@ -31,7 +31,7 @@ export function DefaultAgentSettingsCard({ initialSettings }: DefaultAgentSettin
         // Debounce or immediate save? Immediate for settings usually fine or small debounce
         // For buttons/toggles, immediate is good.
         setSaving(true);
-        const res = await updateSettings({ default_agent_settings: updated });
+        const res = await updateSettings(updated);
         if (res.success) {
             showSuccess("Settings updated");
         } else {

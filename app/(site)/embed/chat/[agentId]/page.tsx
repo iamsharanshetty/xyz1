@@ -17,7 +17,7 @@ export default async function EmbedChatPage({
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = await params;
-  const supabase = await createClient();
+  const _supabase = await createClient();
 
   // Fetch agent details to customize the widget
   // If agentId is "demo", we use mock data

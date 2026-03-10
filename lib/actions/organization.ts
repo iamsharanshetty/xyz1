@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
+
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { cache } from "react";
@@ -644,7 +644,7 @@ export async function updateOrganizationLogo(orgId: string, logoUrl: string) {
     if (logoUrl) {
         try {
             validLogoUrl = validateAndSanitizeUrl(logoUrl);
-        } catch (error) {
+        } catch {
             return { success: false, error: "Invalid logo URL provided." };
         }
     }

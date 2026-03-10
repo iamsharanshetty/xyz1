@@ -95,7 +95,7 @@ async function agentsPostHandler(request: NextRequest) {
     let body;
     try {
       body = await request.json();
-    } catch (e) {
+    } catch {
       throw new ValidationError("Invalid request body. Expected JSON.");
     }
 

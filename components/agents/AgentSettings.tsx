@@ -21,7 +21,7 @@ export function AgentSettingsModal({ agent, isOpen, onClose }: AgentSettingsModa
     const settings = agent.settings || {};
 
     // Local state for form fields
-    const [name, setName] = useState(agent.name);
+    const [name, _setName] = useState(agent.name);
     const [description, setDescription] = useState(settings.description || "");
     const [tone, setTone] = useState(settings.tone || "");
     const [isLoading, setIsLoading] = useState(false);

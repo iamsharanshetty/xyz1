@@ -10,16 +10,13 @@ import {
     Palette,
     Wand2,
     Trash2,
-    AlertCircle,
     HelpCircle,
     X,
     Loader2,
     Upload,
     MessageSquare,
     Type,
-    Layout,
     Plus,
-    Eye,
     RotateCcw,
     Bot,
     Sparkles
@@ -28,8 +25,7 @@ import { updateAgentSettings, syncAgentBrandingAction } from "@/lib/actions/agen
 import { KNOWN_GOOGLE_FONTS } from "@/lib/services/branding"
 import { showError, showSuccess } from "@/lib/utils/notifications"
 import { isValidHex } from "@/lib/utils/colors"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/Tooltip"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs"
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select"
 import { createClient } from "@/lib/supabase/client"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
@@ -116,6 +112,7 @@ export function AgentInterface({ agent }: { agent: any }) {
     const [isSaving, setIsSaving] = useState(false);
     const [isUploadingLogo, setIsUploadingLogo] = useState(false);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [logoError, setLogoError] = useState(false);
 
     // Form Stats
     const [displayName, setDisplayName] = useState("");
@@ -222,7 +219,7 @@ export function AgentInterface({ agent }: { agent: any }) {
     async function handleSave() {
         setIsSaving(true);
         try {
-            await updateAgentSettings(agent.id, {
+            const result = await updateAgentSettings(agent.id, {
                 displayName,
                 welcomeMessage,
                 logoUrl,
@@ -234,8 +231,13 @@ export function AgentInterface({ agent }: { agent: any }) {
                 headerStyle,
                 suggestedQuestions,
             });
-            showSuccess("Interface settings saved");
-            router.refresh();
+
+            if (result.success) {
+                showSuccess("Interface settings saved");
+                router.refresh();
+            } else {
+                showError(result.error || "Failed to save settings");
+            }
         } catch (error: any) {
             showError(error.message || "Failed to save settings");
         } finally {
@@ -460,15 +462,31 @@ export function AgentInterface({ agent }: { agent: any }) {
                                 <div className="flex items-center gap-6 p-6 rounded-2xl border border-dashed border-border/60 bg-muted/20">
                                     <div className="relative group/logo">
                                         <div className="w-20 h-20 rounded-2xl bg-background border border-border/40 flex items-center justify-center overflow-hidden shadow-xl transition-transform group-hover/logo:scale-105">
-                                            {logoUrl ? (
-                                                <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" />
-                                            ) : (
-                                                <Bot className="w-8 h-8 text-muted-foreground/40" />
-                                            )}
+                                            {(() => {
+                                                const fallbackUrl = agent?.website_url && !logoError
+                                                    ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(new URL(agent.website_url.startsWith('http') ? agent.website_url : `https://${agent.website_url}`).hostname)}&sz=256`
+                                                    : null;
+                                                const displayUrl = logoUrl || fallbackUrl;
+
+                                                if (displayUrl) {
+                                                    return (
+                                                        <img
+                                                            src={displayUrl}
+                                                            alt="Logo"
+                                                            className="w-full h-full object-cover"
+                                                            onError={() => setLogoError(true)}
+                                                        />
+                                                    );
+                                                }
+                                                return <Bot className="w-8 h-8 text-muted-foreground/40" />;
+                                            })()}
                                         </div>
                                         {logoUrl && (
                                             <button
-                                                onClick={() => setLogoUrl("")}
+                                                onClick={() => {
+                                                    setLogoUrl("");
+                                                    setLogoError(false); // reset error state when explicitly clearing
+                                                }}
                                                 className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-destructive text-destructive-foreground shadow-lg flex items-center justify-center opacity-0 group-hover/logo:opacity-100 transition-opacity"
                                             >
                                                 <X className="w-3 h-3" />

@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
 
     // ✅ FIXED: Check available RPC functions instead of calling non-existent one
     // Query pg_proc to see what functions are available
-    const { data: availableFunctions, error: funcError } = await supabase
+    const { data: _availableFunctions, error: funcError } = await supabase
       .rpc("match_website_content", {
         query_embedding: "[]", // Empty array just to test if function exists
         match_threshold: 0.5,

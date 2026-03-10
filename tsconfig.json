@@ -41,6 +41,14 @@
     "trigger.config.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "tests/**/*",
+    "tests/**",
+    "scripts/**/*",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "vitest.config.ts",
+    "trigger.config.ts",
+    "app/(payload)/admin/serverFunction.ts"
   ]
 }

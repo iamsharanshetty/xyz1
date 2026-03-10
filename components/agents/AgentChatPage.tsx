@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react"
 import { useChat } from "@ai-sdk/react"
-import type { Message } from "ai"
+
 import ReactMarkdown from "react-markdown"
 import {
     PromptInput,
@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/PromptInput"
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid } from "lucide-react"
+import { Badge } from "@/components/ui/Badge"
+import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -20,13 +21,15 @@ import { useTheme } from "next-themes"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TextLoop } from "@/components/ui/TextLoop"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useSearchParams, useRouter } from "next/navigation"
 import { Suspense } from "react"
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary"
-import { generateTheme, hexWithAlpha, getContrastColor, BrandTheme, hexToRgbString, lightenHex, darkenHex, hexToHsl } from "@/lib/utils/colors"
+import { generateTheme, hexWithAlpha, darkenHex, hexToHsl, getContrastColor } from "@/lib/utils/colors"
 import { sanitizeCssValue } from "@/lib/utils/validation"
 import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
+import { Modal } from "@/components/ui/Modal"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
 
 type BubbleShape = 'rounded' | 'pill' | 'sharp'
 type HeaderStyle = 'glassmorphism' | 'gradient' | 'flat'
@@ -47,6 +50,7 @@ interface AgentChatPageProps {
     headerStyle?: HeaderStyle
     suggestedQuestions?: string[]
     isPreview?: boolean
+    status?: string
 }
 
 const BUBBLE_RADIUS: Record<BubbleShape, string> = {
@@ -108,13 +112,15 @@ function AgentChatContent({
     headerStyle: propHeader = 'glassmorphism',
     suggestedQuestions: propQuestions = [],
     isPreview: propPreview = false,
+    status,
 }: AgentChatPageProps) {
     const searchParams = useSearchParams()
+    const router = useRouter()
     const { theme: currentTheme } = useTheme()
 
     // ── Live Streaming Overrides ──
     const agentName = decodeHTMLEntities(searchParams.get('name') || propAgentName)
-    const welcomeMessage = decodeHTMLEntities(searchParams.get('welcome') || propWelcome)
+    const _welcomeMessage = decodeHTMLEntities(searchParams.get('welcome') || propWelcome)
     const overLogo = searchParams.get('logo') || propLogoUrl
     const overPrimary = searchParams.get('primary') || propPrimaryColor
     const overSecondary = searchParams.get('secondary') || propSecondaryColor
@@ -127,13 +133,25 @@ function AgentChatContent({
         : propQuestions
     const isPreview = searchParams.get('preview') === 'true' || propPreview
 
+    // ── Pre-fetch dashboard to make back button instant ──
+    useEffect(() => {
+        if (backHref) {
+            router.prefetch(backHref);
+        }
+    }, [backHref, router]);
+
     // ── Branding state ──
+    // overXxx already includes server-fetched branding (passed via SSR props)
     const [logoUrl, setLogoUrl] = useState(overLogo || "")
     const [primaryColor, setPrimaryColor] = useState(overPrimary || "")
     const [secondaryColor, setSecondaryColor] = useState(overSecondary || "")
     const [bgColor, setBgColor] = useState(overBg || "")
     const [fontFamily, setFontFamily] = useState(overFont || "")
     const [faviconError, setFaviconError] = useState(false)
+    const [isIntegrationModalOpen, setIsIntegrationModalOpen] = useState(false)
+    const [isPublishModalOpen, setIsPublishModalOpen] = useState(false)
+    const [isCopied, setIsCopied] = useState(false)
+    const [publishStatus, setPublishStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
 
     // Anonymous User Limitation State
     const [isAnonymousUser, setIsAnonymousUser] = useState(false)
@@ -176,29 +194,49 @@ function AgentChatContent({
     }, [isPreview, overLogo, overPrimary, overSecondary, overBg, overFont, searchParams])
 
     const chatBubbleShape = isPreview ? overShape : overShape
-    const headerStyle = isPreview ? overHeader : overHeader
+    const _headerStyle = isPreview ? overHeader : overHeader
     const suggestedQuestions = isPreview ? overQuestions : overQuestions
 
-    // Auto-fetch branding
+    // ── Auto-fetch branding (client-side top-up) ──
+    // Runs when agentUrl changes. Captures current state values at the time of
+    // execution to avoid stale-closure issues.
     useEffect(() => {
-        const isDefaultColor = primaryColor === '#6366f1' || primaryColor === '#50518b'
-        const needsLogo = !logoUrl.trim()
-        const needsColor = !primaryColor.trim() || isDefaultColor
-        if (!agentUrl || (!needsLogo && !needsColor)) return
+        if (!agentUrl) return
+
+        // Capture snapshot of current state to use in conditions
+        // (these are the values as of when this effect fires, not stale closures)
+        const currentLogo = logoUrl
+        const currentPrimary = primaryColor
+        const currentSecondary = secondaryColor
+        const currentBg = bgColor
+        const currentFont = fontFamily
+
+        const isDefaultColor = currentPrimary === '#6366f1' || currentPrimary === '#50518b'
+        const needsLogo = !currentLogo.trim()
+        // Only re-fetch color if we have nothing or only a fallback default
+        const needsColor = !currentPrimary.trim() || isDefaultColor
+        const needsFont = !currentFont.trim()
+        const needsBg = !currentBg.trim()
+
+        // Skip the fetch entirely if we already have rich branding from the server
+        if (!needsLogo && !needsColor && !needsFont && !needsBg) return
 
         let cancelled = false
-        fetch(`/api/branding?url=${encodeURIComponent(agentUrl)}`)
+        fetch(`/api/branding?url=${encodeURIComponent(agentUrl)}&t=${Date.now()}`)
             .then(r => r.ok ? r.json() : {})
             .then((data: any) => {
                 if (cancelled) return
+                // Only overwrite state values that are still empty/default
                 if (needsLogo && data.logoUrl) setLogoUrl(data.logoUrl)
-                if (data.primaryColor && (needsColor || needsLogo)) setPrimaryColor(data.primaryColor)
-                if (!secondaryColor && data.secondaryColor) setSecondaryColor(data.secondaryColor)
-                if (!bgColor && data.backgroundColor) setBgColor(data.backgroundColor)
-                if (!fontFamily && data.fontFamily) setFontFamily(data.fontFamily)
+                if (needsColor && data.primaryColor) setPrimaryColor(data.primaryColor)
+                if (needsFont && data.fontFamily) setFontFamily(data.fontFamily)
+                if (needsBg && data.backgroundColor) setBgColor(data.backgroundColor)
+                // Secondary color: always take from fetch if currently missing
+                if (!currentSecondary && data.secondaryColor) setSecondaryColor(data.secondaryColor)
             })
             .catch(() => { })
         return () => { cancelled = true }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [agentUrl])
 
     // Detect if the website's own background is a light color (e.g. beige, cream, white)
@@ -225,10 +263,10 @@ function AgentChatContent({
             // If the website has a light background (beige/cream/white), adapt text + surfaces for readability
             ...(bgColor && isLightBg ? {
                 textColor: '#1a1a1a',
-                mutedTextColor: 'rgba(0,0,0,0.5)',
-                surfaceColor: darkenHex(bgColor, 5),
-                glassColor: hexWithAlpha(bgColor, 0.85),
-                borderColor: 'rgba(0,0,0,0.1)',
+                mutedTextColor: 'rgba(0,0,0,0.6)',
+                surfaceColor: '#ffffff', // Use pure white for surfaces on light bg for better contrast
+                glassColor: 'rgba(255,255,255,0.85)',
+                borderColor: 'rgba(0,0,0,0.15)',
             } : {}),
         }),
         ...(secondaryColor ? { secondaryColor } : {}),
@@ -287,18 +325,58 @@ function AgentChatContent({
 
     const isScriptFont = fontFamily ? SCRIPT_FONTS.some(f => f.toLowerCase() === fontFamily.toLowerCase()) : false
     const baseFontFamily = "-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif"
-
-    // For script fonts, we use a beautiful Serif for the "Welcome to" part to avoid the blobby look
-    const headingBaseFontFamily = isScriptFont ? "'Playfair Display', 'Lora', serif" : baseFontFamily
     const brandFontFamily = fontFamily ? `'${fontFamily}', ${baseFontFamily}` : baseFontFamily
 
+    // Primary font decision for all body text / input / messages
+    const bodyFontFamily = isScriptFont ? baseFontFamily : brandFontFamily
+
+    // For script fonts, we use a beautiful Serif for the "Welcome to" part to avoid the blobby look
+    const headingBaseFontFamily = isScriptFont ? "'Playfair Display', 'Lora', serif" : bodyFontFamily
     const formattedName = formatAgentName(agentName)
+
+    const isIntegrated = status === 'active' || status === 'running'
+
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://alenta.ai";
+    const embedCode = `<!-- Alenta AI Agent Embed -->
+<script
+  src="${origin}/widget.js"
+  data-agent-id="${agentId}"
+  data-primary-color="${primaryColor || '#8C36D1'}"
+  defer
+></script>`;
+
+    const copyToClipboard = () => {
+        navigator.clipboard.writeText(embedCode);
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2000);
+    };
+
+    // ── Publish agent — marks agent active, future changes auto-sync via the script ──
+    const publishAgent = async () => {
+        setPublishStatus('loading')
+        try {
+            const res = await fetch(`/api/v2/agents/${agentId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'active' }),
+            })
+            if (!res.ok) throw new Error('Failed')
+            setPublishStatus('success')
+            setTimeout(() => {
+                setPublishStatus('idle')
+                setIsIntegrationModalOpen(false)
+            }, 2000)
+        } catch {
+            setPublishStatus('error')
+            setTimeout(() => setPublishStatus('idle'), 3000)
+        }
+    }
 
     return (
         <div
             className={cn("flex flex-col h-full relative overflow-hidden", isPreview ? "rounded-none shadow-none" : "shadow-none")}
             style={{
-                fontFamily: isScriptFont ? baseFontFamily : brandFontFamily,
+                fontFamily: bodyFontFamily,
                 backgroundColor: theme.backgroundColor || '#030406',
             }}
         >
@@ -361,24 +439,23 @@ function AgentChatContent({
                 isPreview ? "absolute top-0 left-0 right-0" : "fixed top-0 left-0 right-0"
             )}>
                 {!isPreview && (
-                    <Link href={backHref} className="relative z-10">
-                        <motion.button
-                            whileHover={{ scale: 1.05, backgroundColor: 'rgba(255,255,255,0.08)' }}
-                            whileTap={{ scale: 0.95 }}
-                            className="w-12 h-12 md:w-14 md:h-14 rounded-2xl flex items-center justify-center transition-all shadow-2xl backdrop-blur-md group"
-                            style={{
-                                background: currentTheme === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
-                                border: currentTheme === 'light' ? '1px solid rgba(0,0,0,0.1)' : '1px solid rgba(255,255,255,0.1)',
-                            }}
-                        >
-                            <ArrowLeft className="w-5 h-5 transition-colors" style={{ color: theme.mutedTextColor }} />
-                        </motion.button>
-                    </Link>
+                    <motion.button
+                        whileHover={{ scale: 1.05, backgroundColor: 'rgba(255,255,255,0.08)' }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => router.push(backHref)}
+                        className="relative z-10 w-12 h-12 md:w-14 md:h-14 rounded-2xl flex items-center justify-center transition-all shadow-2xl backdrop-blur-md group"
+                        style={{
+                            background: currentTheme === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
+                            border: currentTheme === 'light' ? '1px solid rgba(0,0,0,0.1)' : '1px solid rgba(255,255,255,0.1)',
+                        }}
+                    >
+                        <ArrowLeft className="w-5 h-5 transition-colors" style={{ color: theme.mutedTextColor }} />
+                    </motion.button>
                 )}
 
                 <nav
                     className={cn(
-                        "w-full max-w-4xl h-16 rounded-[24px] flex items-center px-5 gap-4 transition-all duration-300 shadow-2xl relative overflow-hidden group"
+                        "w-full max-w-5xl h-16 rounded-[24px] flex items-center px-4 md:px-6 gap-3 md:gap-6 transition-all duration-300 shadow-2xl relative overflow-hidden group"
                     )}
                     style={{
                         background: theme.glassColor,
@@ -391,9 +468,9 @@ function AgentChatContent({
                 >
                     <div className="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent pointer-events-none" />
 
-                    <div className="flex items-center gap-4 relative z-10 shrink-0">
+                    <div className="flex items-center gap-3 relative z-10 shrink-0">
                         <div
-                            className="w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden shadow-2xl p-2 transition-transform duration-700 hover:rotate-[360deg] relative group/logo"
+                            className="w-9 h-9 md:w-10 md:h-10 rounded-2xl flex items-center justify-center overflow-hidden shadow-2xl p-2 transition-transform duration-700 hover:rotate-[360deg] relative group/logo"
                             style={{
                                 background: '#ffffff',
                                 border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.3)}`
@@ -406,44 +483,268 @@ function AgentChatContent({
                                 <Bot className="w-5 h-5 relative z-10" style={{ color: theme.primaryColor }} />
                             )}
                         </div>
-                        <div className="flex flex-col h-full justify-center">
-                            <h2 className="text-[16px] font-black tracking-tight leading-none truncate max-w-[150px] md:max-w-[300px]" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
-                                {formattedName || 'AI Assistant'}
-                            </h2>
-                        </div>
+                        <h2 className="hidden sm:block text-[15px] md:text-[16px] font-black tracking-tight leading-none truncate max-w-[120px] md:max-w-[200px]" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
+                            {formattedName || 'AI Assistant'}
+                        </h2>
                     </div>
 
                     <div className="flex-1" />
 
-                    <div className="relative z-10 flex items-center gap-4">
-                        {agentUrl && (
-                            <a
-                                href={agentUrl}
-                                target="_blank"
-                                className="hidden md:flex items-center gap-2 px-4 py-2 rounded-xl border transition-all text-[11px] font-bold tracking-wide"
+                    <div className="relative z-10 flex items-center gap-2 md:gap-3">
+                        <Link href={`/dashboard/agent/${agentId}?tab=interface`}>
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
+                                className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg"
                                 style={{
-                                    background: currentTheme === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
-                                    borderColor: currentTheme === 'light' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)',
-                                    fontFamily: baseFontFamily,
+                                    background: 'rgba(255,255,255,0.05)',
+                                    borderColor: 'rgba(255,255,255,0.1)',
+                                    color: theme.textColor,
                                 }}
                             >
-                                <Globe className="w-3.5 h-3.5" style={{ color: theme.textColor }} />
-                                <span style={{ color: theme.textColor }}>Website</span>
-                            </a>
-                        )}
-                        <div className="w-[1px] h-6 mx-1 hidden sm:block" style={{ backgroundColor: currentTheme === 'light' ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)' }} />
-                        <div
+                                <span>UI Controls</span>
+                            </motion.button>
+                        </Link>
+
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => setIsIntegrationModalOpen(true)}
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border-0 transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg"
                             style={{
-                                background: currentTheme === 'light' ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)',
-                                color: theme.mutedTextColor
+                                background: 'linear-gradient(135deg, #7c3aed 0%, #a855f7 100%)',
+                                color: '#ffffff',
+                                boxShadow: '0 4px 15px rgba(124,58,237,0.40)'
                             }}
-                            className="rounded-2xl shrink-0"
                         >
-                            <ThemeToggle className="w-10 h-10 rounded-2xl backdrop-blur-md transition-all flex items-center justify-center shrink-0" />
-                        </div>
+                            <span>Integrate</span>
+                        </motion.button>
+
+                        <div className="w-[1px] h-6 mx-1 bg-white/10 hidden sm:block" />
+
+                        <ThemeToggle className="w-9 h-9 md:w-10 md:h-10 rounded-2xl backdrop-blur-md transition-all flex items-center justify-center shrink-0 hover:bg-white/10" />
                     </div>
                 </nav>
             </header>
+
+            <Modal
+                isOpen={isIntegrationModalOpen}
+                onClose={() => setIsIntegrationModalOpen(false)}
+                title={""}
+                className="max-w-2xl border-none"
+            >
+                {/* ── Premium Header Banner ── */}
+                <div
+                    className="relative overflow-hidden px-7 pt-7 pb-6 rounded-t-[28px]"
+                    style={{ background: `linear-gradient(135deg, ${hexWithAlpha(theme.primaryColor, 0.18)} 0%, ${hexWithAlpha(theme.secondaryColor, 0.10)} 100%)` }}
+                >
+                    {/* Decorative glow blobs */}
+                    <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full blur-[60px] pointer-events-none opacity-30" style={{ background: theme.primaryColor }} />
+                    <div className="absolute -bottom-4 left-10 w-24 h-24 rounded-full blur-[40px] pointer-events-none opacity-20" style={{ background: theme.secondaryColor }} />
+
+                    <div className="relative z-10 flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div>
+                                <div className="flex items-center gap-2 mb-0.5">
+                                    <h2 className="text-[17px] font-black tracking-tight" style={{ color: theme.textColor }}>
+                                        {isIntegrated ? 'Publish Agent' : 'Integrate Agent'}
+                                    </h2>
+                                    <Badge
+                                        className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border-0"
+                                        style={{
+                                            background: isIntegrated ? 'rgba(52,211,153,0.15)' : hexWithAlpha(theme.primaryColor, 0.15),
+                                            color: isIntegrated ? '#34d399' : theme.primaryColor
+                                        }}
+                                    >
+                                        {isIntegrated ? '● Live' : '● Draft'}
+                                    </Badge>
+                                </div>
+                                <p className="text-[12px] font-medium" style={{ color: theme.mutedTextColor }}>
+                                    Embed your AI agent anywhere in minutes
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── Body ── */}
+                <div className="px-7 pb-7 pt-5 space-y-5">
+
+                    {/* Code block */}
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <Code className="w-3.5 h-3.5" style={{ color: theme.mutedTextColor }} />
+                                <span className="text-[11px] font-black uppercase tracking-[0.12em]" style={{ color: theme.mutedTextColor }}>Embed Snippet</span>
+                            </div>
+                            <AnimatePresence mode="wait">
+                                {isCopied ? (
+                                    <motion.div
+                                        key="copied"
+                                        initial={{ opacity: 0, scale: 0.8 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: 0.8 }}
+                                        className="flex items-center gap-1.5 text-emerald-400 text-[11px] font-black uppercase tracking-widest"
+                                    >
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                        Copied!
+                                    </motion.div>
+                                ) : (
+                                    <motion.span key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                                        className="text-[10px] font-semibold" style={{ color: theme.mutedTextColor }}
+                                    >
+                                        Click to copy
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
+                        </div>
+
+                        <div className="relative group cursor-pointer" onClick={copyToClipboard}>
+                            {/* Traffic-light dots */}
+                            <div className="absolute top-0 left-0 right-0 h-9 flex items-center px-4 gap-1.5 rounded-t-2xl z-10"
+                                style={{ background: 'rgba(0,0,0,0.5)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}
+                            >
+                                <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/70" />
+                                <span className="ml-2 text-[10px] font-mono" style={{ color: 'rgba(255,255,255,0.3)' }}>widget.js</span>
+                            </div>
+                            <pre
+                                className="pt-10 pb-5 px-5 rounded-2xl overflow-x-auto text-[12.5px] leading-[1.85] border transition-all duration-300 group-hover:border-white/20"
+                                style={{
+                                    background: 'rgba(0,0,0,0.6)',
+                                    backdropFilter: 'blur(20px)',
+                                    border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.12)}`,
+                                    fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace",
+                                }}
+                            >
+                                <code>
+                                    {/* Comment */}
+                                    <span style={{ color: '#6b7280' }}>{'<!-- Alenta AI Agent Embed -->'}</span>{'\n'}
+                                    {/* Opening tag */}
+                                    <span style={{ color: '#93c5fd' }}>{'<script'}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#86efac' }}>{'src'}</span><span style={{ color: '#cbd5e1' }}>{'='}</span><span style={{ color: '#fde68a' }}>{`"${origin}/widget.js"`}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#86efac' }}>{'data-agent-id'}</span><span style={{ color: '#cbd5e1' }}>{'='}</span><span style={{ color: '#fde68a' }}>{`"${agentId}"`}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#86efac' }}>{'data-primary-color'}</span><span style={{ color: '#cbd5e1' }}>{'='}</span><span style={{ color: '#fde68a' }}>{`"${primaryColor || '#8C36D1'}"`}</span>{'\n'}
+                                    {'  '}<span style={{ color: '#c4b5fd' }}>{'defer'}</span>{'\n'}
+                                    <span style={{ color: '#93c5fd' }}>{'>'}{'</script>'}</span>
+                                </code>
+                            </pre>
+                            {/* Hover copy overlay */}
+                            <motion.div
+                                className="absolute inset-0 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                                style={{ background: hexWithAlpha(theme.primaryColor, 0.08) }}
+                            >
+                                <div
+                                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-2xl"
+                                    style={{ background: theme.accentGradient, color: '#fff' }}
+                                >
+                                    <Copy className="w-4 h-4" />
+                                    Copy snippet
+                                </div>
+                            </motion.div>
+                        </div>
+
+                        <div className="flex items-center gap-2 px-1">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <p className="text-[11px] font-medium" style={{ color: theme.mutedTextColor }}>
+                                Paste just before the closing <code className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[10px]">&lt;/body&gt;</code> tag of your site.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Steps */}
+                    <div className="space-y-2">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Terminal className="w-3.5 h-3.5" style={{ color: theme.mutedTextColor }} />
+                            <span className="text-[11px] font-black uppercase tracking-[0.12em]" style={{ color: theme.mutedTextColor }}>Setup Steps</span>
+                        </div>
+                        {[
+                            { icon: Copy, label: 'Copy snippet', desc: 'Click the code block above — it copies instantly to your clipboard.' },
+                            { icon: Code, label: 'Paste into site', desc: 'Drop it just before </body> in your HTML, CMS, or template.' },
+                            { icon: Zap, label: 'Go live', desc: 'Your AI agent appears on your site immediately — no build step needed.' },
+                        ].map(({ icon: Icon, label, desc }, i) => (
+                            <div
+                                key={i}
+                                className="flex items-start gap-4 p-4 rounded-2xl border transition-all duration-200 hover:border-white/10"
+                                style={{
+                                    background: hexWithAlpha(theme.primaryColor, 0.04),
+                                    borderColor: hexWithAlpha(theme.primaryColor, 0.08),
+                                }}
+                            >
+                                <div
+                                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-[12px] font-black"
+                                    style={{ background: hexWithAlpha(theme.primaryColor, 0.15), color: theme.primaryColor }}
+                                >
+                                    <Icon className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold mb-0.5" style={{ color: theme.textColor }}>{label}</p>
+                                    <p className="text-[12px] leading-relaxed" style={{ color: theme.mutedTextColor }}>{desc}</p>
+                                </div>
+                                <div className="ml-auto shrink-0 mt-0.5">
+                                    <div
+                                        className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black"
+                                        style={{ background: hexWithAlpha(theme.primaryColor, 0.12), color: theme.primaryColor }}
+                                    >
+                                        {i + 1}
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Footer CTA */}
+                    {/* Publish error state */}
+                    {publishStatus === 'error' && (
+                        <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-[12px] font-semibold">
+                            Something went wrong publishing. Please try again.
+                        </div>
+                    )}
+
+                    <div className="flex items-center justify-between pt-4 mt-1 border-t border-white/[0.07]">
+                        {/* Left: copy snippet helper */}
+                        <button
+                            onClick={copyToClipboard}
+                            className="flex items-center gap-1.5 text-[11px] font-semibold transition-all duration-150 hover:opacity-100 opacity-60"
+                            style={{ color: 'rgba(255,255,255,0.8)' }}
+                        >
+                            {isCopied
+                                ? <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
+                                : <><Copy className="w-3.5 h-3.5" /><span>Copy snippet</span></>
+                            }
+                        </button>
+
+                        {/* Right: Close + Publish */}
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="ghost"
+                                className="h-9 px-4 rounded-xl text-[12px] font-semibold transition-all"
+                                style={{ color: 'rgba(255,255,255,0.45)' }}
+                                onClick={() => { setIsIntegrationModalOpen(false); setPublishStatus('idle') }}
+                                disabled={publishStatus === 'loading'}
+                            >
+                                Close
+                            </Button>
+                            <Button
+                                className="h-9 px-5 rounded-xl text-[12px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all duration-200 hover:opacity-90 active:scale-95 disabled:opacity-60"
+                                style={{
+                                    background: 'linear-gradient(135deg, #7c3aed 0%, #a855f7 100%)',
+                                    color: '#ffffff',
+                                    boxShadow: '0 4px 18px rgba(124,58,237,0.45)',
+                                }}
+                                onClick={publishAgent}
+                                disabled={publishStatus === 'loading' || publishStatus === 'success'}
+                            >
+                                {publishStatus === 'loading' && <><div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />Publishing...</>}
+                                {publishStatus === 'success' && <><Check className="w-3.5 h-3.5" />Published!</>}
+                                {(publishStatus === 'idle' || publishStatus === 'error') && <><Rocket className="w-3.5 h-3.5" />Publish</>}
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </Modal>
+
 
             <main className={cn(
                 "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28 pb-20 md:pb-32",
@@ -503,11 +804,11 @@ function AgentChatContent({
                                         currentTheme === 'light' ? "shadow-[0_15px_40px_rgba(0,0,0,0.06)]" : "shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
                                     )}
                                     style={{
-                                        background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' ? 0.9 : 0.7),
+                                        background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' || isLightBg ? 0.95 : 0.7),
                                         backdropFilter: 'blur(40px) saturate(200%)',
-                                        borderColor: hexWithAlpha(theme.primaryColor, 0.25),
-                                        boxShadow: currentTheme === 'light'
-                                            ? '0 20px 50px rgba(0,0,0,0.06)'
+                                        borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.25),
+                                        boxShadow: currentTheme === 'light' || isLightBg
+                                            ? '0 20px 50px rgba(0,0,0,0.08)'
                                             : `0 20px 60px ${hexWithAlpha(theme.primaryColor, 0.2)}`,
                                         fontFamily: baseFontFamily,
                                     }}
@@ -522,11 +823,11 @@ function AgentChatContent({
                                         <div className="relative flex-1 flex items-center min-h-[44px] px-4">
                                             <PromptInputTextarea
                                                 className="text-lg py-2 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium text-left"
-                                                style={{ color: theme.textColor }}
+                                                style={{ color: theme.textColor, fontFamily: bodyFontFamily }}
                                                 placeholder=""
                                             />
                                             {!input && (
-                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: 0.4, fontFamily: baseFontFamily }}>
+                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4, fontFamily: baseFontFamily }}>
                                                     <ClientTextLoop
                                                         agentName={agentName}
                                                     />
@@ -536,22 +837,28 @@ function AgentChatContent({
 
                                         <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
                                             <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
-                                                <NeonButton
-                                                    size="icon"
-                                                    className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-2xl border-none group"
-                                                    onClick={() => handleSubmit()}
-                                                    disabled={!input.trim() && !isLoading}
-                                                    style={{
-                                                        background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
-                                                        boxShadow: isLoading ? 'none' : `0 8px 25px ${hexWithAlpha(theme.primaryColor, 0.5)}`
-                                                    }}
+                                                <motion.div
+                                                    whileHover={{ scale: 1.05, filter: "brightness(1.5) saturate(1.2)" }}
+                                                    whileTap={{ scale: 0.95 }}
+                                                    className="inline-flex"
                                                 >
-                                                    {isLoading ? (
-                                                        <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
-                                                    ) : (
-                                                        <Send className="w-5 h-5 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                                                    )}
-                                                </NeonButton>
+                                                    <NeonButton
+                                                        size="icon"
+                                                        className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all duration-300 shadow-2xl border-none group"
+                                                        onClick={() => handleSubmit()}
+                                                        disabled={!input.trim() && !isLoading}
+                                                        style={{
+                                                            background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
+                                                            boxShadow: isLoading ? 'none' : `0 0 25px ${hexWithAlpha(theme.primaryColor, 0.6)}`
+                                                        }}
+                                                    >
+                                                        {isLoading ? (
+                                                            <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
+                                                        ) : (
+                                                            <Send className="w-5 h-5 text-white transition-all duration-300" />
+                                                        )}
+                                                    </NeonButton>
+                                                </motion.div>
                                             </PromptInputAction>
                                         </PromptInputActions>
                                     </PromptInput>
@@ -589,7 +896,7 @@ function AgentChatContent({
                             className="flex-1 overflow-y-auto scrollbar-hide px-3 md:px-6"
                         >
                             <div className="max-w-4xl w-full mx-auto space-y-10 pb-12 pt-4">
-                                {messages.map((m) => (
+                                {messages.filter(m => m.role !== 'assistant' || m.content.trim().length > 0).map((m) => (
                                     <motion.div
                                         key={m.id}
                                         initial={{ opacity: 0, y: 15 }}
@@ -612,31 +919,37 @@ function AgentChatContent({
 
                                             <div
                                                 className={cn(
-                                                    "px-6 py-5 text-[15px] leading-[1.7] relative transition-all duration-300",
+                                                    "px-6 py-5 text-base leading-[1.7] relative transition-all duration-300",
                                                     bubbleRadius,
                                                     m.role === 'user' ? "rounded-tr-sm shadow-2xl" : "rounded-tl-sm border shadow-2xl"
                                                 )}
                                                 style={m.role === 'user' ? {
                                                     background: theme.accentGradient,
                                                     color: theme.userBubbleText,
-                                                    fontFamily: baseFontFamily,
+                                                    fontFamily: bodyFontFamily,
                                                 } : {
                                                     background: hexWithAlpha(theme.surfaceColor, 0.85),
                                                     backdropFilter: 'blur(25px) saturate(160%)',
                                                     border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
                                                     color: theme.textColor,
-                                                    fontFamily: baseFontFamily,
+                                                    fontFamily: bodyFontFamily,
                                                 }}
                                             >
                                                 {m.role === 'assistant' ? (
-                                                    <div className={cn(
-                                                        "prose prose-sm max-w-none prose-p:my-2 font-medium",
-                                                        !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
-                                                    )}>
+                                                    <div
+                                                        className={cn(
+                                                            "prose max-w-none prose-p:my-2 font-medium text-base",
+                                                            !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
+                                                        )}
+                                                        style={{
+                                                            fontFamily: bodyFontFamily,
+                                                            fontSize: '16px'
+                                                        }}
+                                                    >
                                                         <ReactMarkdown>{m.content}</ReactMarkdown>
                                                     </div>
                                                 ) : (
-                                                    <div className="whitespace-pre-wrap font-semibold tracking-tight">{m.content}</div>
+                                                    <div className="whitespace-pre-wrap font-medium">{m.content}</div>
                                                 )}
 
                                                 <div className={cn(
@@ -650,19 +963,25 @@ function AgentChatContent({
                                     </motion.div>
                                 ))}
 
-                                {isLoading && messages[messages.length - 1]?.role !== 'assistant' && (
-                                    <div className="flex justify-start pl-14">
+                                {isLoading && (messages.length === 0 || messages[messages.length - 1]?.role !== 'assistant' || messages[messages.length - 1]?.content.trim().length === 0) && (
+                                    <div className="flex justify-start items-center">
+                                        <div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-2xl ring-1 ring-white/20 mr-4 mt-1 p-2 transform rotate-[-3deg]">
+                                            {finalLogo ? (
+                                                <img src={finalLogo} alt="" className="w-full h-full object-contain" onError={() => setFaviconError(true)} />
+                                            ) : (
+                                                <Bot className="w-5 h-5" style={{ color: theme.primaryColor }} />
+                                            )}
+                                        </div>
                                         <motion.div
                                             initial={{ opacity: 0 }}
                                             animate={{ opacity: 1 }}
-                                            className="px-5 py-2.5 bg-white/5 rounded-2xl border border-white/10 flex items-center gap-4 shadow-xl backdrop-blur-md"
+                                            className="px-4 py-3 bg-white/5 rounded-2xl border border-white/10 flex items-center justify-center shadow-xl backdrop-blur-md"
                                         >
-                                            <div className="flex gap-1.5">
-                                                <div className="w-2 h-2 rounded-full animate-bounce [animation-delay:-0.3s]" style={{ backgroundColor: theme.primaryColor }} />
-                                                <div className="w-2 h-2 rounded-full animate-bounce [animation-delay:-0.15s]" style={{ backgroundColor: theme.primaryColor }} />
-                                                <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: theme.primaryColor }} />
+                                            <div className="flex gap-1.5 px-1">
+                                                <div className="w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.3s]" style={{ backgroundColor: theme.primaryColor }} />
+                                                <div className="w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.15s]" style={{ backgroundColor: theme.primaryColor }} />
+                                                <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: theme.primaryColor }} />
                                             </div>
-                                            <span className="text-[10px] font-black uppercase tracking-[0.25em] text-white/60">Processing Insight...</span>
                                         </motion.div>
                                     </div>
                                 )}
@@ -673,91 +992,99 @@ function AgentChatContent({
                 </AnimatePresence>
             </main>
 
-            {messages.length > 0 && (
-                <footer className={cn(
-                    "z-[60] p-6 pb-8 pointer-events-none transition-all duration-300",
-                    isPreview ? "absolute bottom-0 left-0 right-0" : "fixed bottom-0 left-0 right-0"
-                )}>
-                    <div className="max-w-4xl w-full mx-auto pointer-events-auto relative">
-                        <div
-                            className="rounded-[32px] overflow-hidden transition-all duration-700 shadow-[0_30px_80px_rgba(0,0,0,0.6)] border"
-                            style={{
-                                background: hexWithAlpha(theme.surfaceColor, 0.8),
-                                backdropFilter: 'blur(40px) saturate(200%)',
-                                borderColor: hexWithAlpha(theme.primaryColor, 0.3),
-                                boxShadow: `0 20px 60px ${hexWithAlpha('#000000', 0.6)}`,
-                            }}
-                        >
-                            {limitReached ? (
-                                <div className="flex flex-col items-center justify-center p-5 text-center animate-in fade-in zoom-in-95 duration-300">
-                                    <h3 className="text-[15px] font-bold mb-1.5" style={{ color: theme.textColor }}>
-                                        Free limit reached (5/5 messages)
-                                    </h3>
-                                    <p className="text-[13px] mb-4 opacity-80" style={{ color: theme.textColor }}>
-                                        Please log in or map this agent to your own account to continue.
-                                    </p>
-                                    <Link href="/login" className="inline-block w-full max-w-[240px]">
-                                        <Button className="w-full shadow-lg transition-transform hover:scale-105 border-none font-semibold" style={{ background: theme.primaryColor, color: '#ffffff' }}>
-                                            Log in or Sign up
-                                        </Button>
-                                    </Link>
-                                </div>
-                            ) : (
-                                <PromptInput
-                                    value={input}
-                                    onValueChange={setInput}
-                                    isLoading={isLoading}
-                                    onSubmit={() => handleSubmit()}
-                                    className="p-1.5 gap-0 border-none bg-transparent"
-                                    disabled={isLoading}
-                                >
-                                    <div className="relative flex-1 flex items-center min-h-[36px] px-4">
-                                        <PromptInputTextarea
-                                            className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
-                                            style={{ color: theme.textColor }}
-                                            placeholder=""
-                                        />
-                                        {!input && (
-                                            <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] opacity-30 font-bold tracking-tight uppercase" style={{ color: theme.textColor }}>
-                                                <TextLoop interval={4}>
-                                                    {[
-                                                        `Direct Request to ${agentName}...`,
-                                                        "Check available slots",
-                                                        "Corporate service inquiries",
-                                                    ].map((text) => (
-                                                        <span key={text} className="block truncate">{text}</span>
-                                                    ))}
-                                                </TextLoop>
-                                            </div>
-                                        )}
+            {
+                messages.length > 0 && (
+                    <footer className={cn(
+                        "z-[60] p-6 pb-8 pointer-events-none transition-all duration-300",
+                        isPreview ? "absolute bottom-0 left-0 right-0" : "fixed bottom-0 left-0 right-0"
+                    )}>
+                        <div className="max-w-4xl w-full mx-auto pointer-events-auto relative">
+                            <div
+                                className="rounded-[32px] overflow-hidden transition-all duration-700 shadow-[0_30px_80px_rgba(0,0,0,0.6)] border"
+                                style={{
+                                    background: hexWithAlpha(theme.surfaceColor, isLightBg ? 0.95 : 0.8),
+                                    backdropFilter: 'blur(40px) saturate(200%)',
+                                    borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.3),
+                                    boxShadow: isLightBg ? `0 20px 60px ${hexWithAlpha('#000000', 0.1)}` : `0 20px 60px ${hexWithAlpha('#000000', 0.6)}`,
+                                }}
+                            >
+                                {limitReached ? (
+                                    <div className="flex flex-col items-center justify-center p-5 text-center animate-in fade-in zoom-in-95 duration-300">
+                                        <h3 className="text-[15px] font-bold mb-1.5" style={{ color: theme.textColor }}>
+                                            Free limit reached (5/5 messages)
+                                        </h3>
+                                        <p className="text-[13px] mb-4 opacity-80" style={{ color: theme.textColor }}>
+                                            Please log in or map this agent to your own account to continue.
+                                        </p>
+                                        <Link href="/login" className="inline-block w-full max-w-[240px]">
+                                            <Button className="w-full shadow-lg transition-transform hover:scale-105 border-none font-semibold" style={{ background: theme.primaryColor, color: '#ffffff' }}>
+                                                Log in or Sign up
+                                            </Button>
+                                        </Link>
                                     </div>
+                                ) : (
+                                    <PromptInput
+                                        value={input}
+                                        onValueChange={setInput}
+                                        isLoading={isLoading}
+                                        onSubmit={() => handleSubmit()}
+                                        className="p-1.5 gap-0 border-none bg-transparent"
+                                        disabled={isLoading}
+                                    >
+                                        <div className="relative flex-1 flex items-center min-h-[36px] px-4">
+                                            <PromptInputTextarea
+                                                className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                                style={{ color: theme.textColor, fontFamily: bodyFontFamily }}
+                                                placeholder=""
+                                            />
+                                            {!input && (
+                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-base font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4 }}>
+                                                    <TextLoop interval={4}>
+                                                        {[
+                                                            `Direct Request to ${agentName}...`,
+                                                            "Check available slots",
+                                                            "Corporate service inquiries",
+                                                        ].map((text) => (
+                                                            <span key={text} className="block truncate">{text}</span>
+                                                        ))}
+                                                    </TextLoop>
+                                                </div>
+                                            )}
+                                        </div>
 
-                                    <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
-                                        <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
-                                            <NeonButton
-                                                size="icon"
-                                                className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all hover:scale-105 active:scale-95 shadow-2xl border-none group"
-                                                onClick={() => handleSubmit()}
-                                                disabled={!input.trim() && !isLoading}
-                                                style={{
-                                                    background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
-                                                    boxShadow: isLoading ? 'none' : `0 8px 25px ${hexWithAlpha(theme.primaryColor, 0.3)}`
-                                                }}
-                                            >
-                                                {isLoading ? (
-                                                    <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
-                                                ) : (
-                                                    <Send className="w-5 h-5 text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                                                )}
-                                            </NeonButton>
-                                        </PromptInputAction>
-                                    </PromptInputActions>
-                                </PromptInput>
-                            )}
+                                        <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
+                                            <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
+                                                <motion.div
+                                                    whileHover={{ scale: 1.05, filter: "brightness(1.5) saturate(1.2)" }}
+                                                    whileTap={{ scale: 0.95 }}
+                                                    className="inline-flex"
+                                                >
+                                                    <NeonButton
+                                                        size="icon"
+                                                        className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all duration-300 shadow-2xl border-none group"
+                                                        onClick={() => handleSubmit()}
+                                                        disabled={!input.trim() && !isLoading}
+                                                        style={{
+                                                            background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
+                                                            boxShadow: isLoading ? 'none' : `0 0 25px ${hexWithAlpha(theme.primaryColor, 0.6)}`
+                                                        }}
+                                                    >
+                                                        {isLoading ? (
+                                                            <div className="w-1.5 h-1.5 rounded-full animate-ping" style={{ backgroundColor: getContrastColor(theme.primaryColor) }} />
+                                                        ) : (
+                                                            <Send className="w-5 h-5 transition-all duration-300" style={{ color: getContrastColor(theme.primaryColor) }} />
+                                                        )}
+                                                    </NeonButton>
+                                                </motion.div>
+                                            </PromptInputAction>
+                                        </PromptInputActions>
+                                    </PromptInput>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                </footer>
-            )}
+                    </footer>
+                )
+            }
         </div>
     )
 }

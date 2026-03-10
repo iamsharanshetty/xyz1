@@ -1,6 +1,6 @@
 import { streamText } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
-import { config } from '@/lib/config';
+
 
 // Create an OpenAI provider instance
 const openai = createOpenAI({

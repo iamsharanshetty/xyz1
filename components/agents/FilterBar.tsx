@@ -1,7 +1,7 @@
 "use client";
 
-import { Search, ChevronDown, Filter } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Search, Filter } from "lucide-react";
+
 import {
     Select,
     SelectContent,

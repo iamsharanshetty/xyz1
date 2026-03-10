@@ -1,0 +1,58 @@
+﻿app/(site)/blog/[slug]/page.tsx(210,49): error TS2503: Cannot find namespace 'JSX'.
+app/(site)/blog/[slug]/page.tsx(217,21): error TS2604: JSX element type 'Component' does not have any construct or call signatures.
+app/(site)/blog/[slug]/page.tsx(217,21): error TS2786: 'Component' cannot be used as a JSX component.
+  Its type 'string | number | symbol' is not a valid JSX element type.
+    Type 'number' is not assignable to type 'ElementType'.
+app/(site)/dashboard/analytics/block.tsx(56,34): error TS2769: No overload matches this call.
+  Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
+    Argument of type 'string | null' is not assignable to parameter of type 'string | number | Date'.
+      Type 'null' is not assignable to type 'string | number | Date'.
+  Overload 2 of 4, '(value: string | number): Date', gave the following error.
+    Argument of type 'string | null' is not assignable to parameter of type 'string | number'.
+      Type 'null' is not assignable to type 'string | number'.
+app/(site)/dashboard/analytics/block.tsx(56,69): error TS2769: No overload matches this call.
+  Overload 1 of 4, '(value: string | number | Date): Date', gave the following error.
+    Argument of type 'string | null' is not assignable to parameter of type 'string | number | Date'.
+      Type 'null' is not assignable to type 'string | number | Date'.
+  Overload 2 of 4, '(value: string | number): Date', gave the following error.
+    Argument of type 'string | null' is not assignable to parameter of type 'string | number'.
+      Type 'null' is not assignable to type 'string | number'.
+app/(site)/dashboard/analytics/block.tsx(61,13): error TS2322: Type '{ id: string; event_type: string; created_at: string | null; agent_id: string; metadata: Json; }[]' is not assignable to type 'AnalyticsEvent[]'.
+  Type '{ id: string; event_type: string; created_at: string | null; agent_id: string; metadata: Json; }' is not assignable to type 'AnalyticsEvent'.
+    Types of property 'created_at' are incompatible.
+      Type 'string | null' is not assignable to type 'string'.
+        Type 'null' is not assignable to type 'string'.
+app/(site)/dashboard/settings/page.tsx(33,91): error TS2322: Type '{ initialProfile: any; initialOrganization: any; userRole: any; }' is not assignable to type 'IntrinsicAttributes & { initialProfile: Profile | null; initialOrganization?: Organization | null | undefined; }'.
+  Property 'userRole' does not exist on type 'IntrinsicAttributes & { initialProfile: Profile | null; initialOrganization?: Organization | null | undefined; }'.
+app/(site)/demo/DemoForm.tsx(37,49): error TS2345: Argument of type '{ firstName: FormDataEntryValue | null; lastName: FormDataEntryValue | null; email: FormDataEntryValue | null; website: FormDataEntryValue | null; goals: FormDataEntryValue | null; }' is not assignable to parameter of type '{ firstName: string | null; lastName: string | null; email: string | null; website: string | null; goals: string | null; }'.
+  Types of property 'firstName' are incompatible.
+    Type 'FormDataEntryValue | null' is not assignable to type 'string | null'.
+      Type 'File' is not assignable to type 'string'.
+app/api/seed-blog/route.ts(434,17): error TS2322: Type '{ title: string; slug: string; excerpt: string; content: string; author: string; publishedAt: string; status: "published"; }' is not assignable to type '(Omit<Post, "id" | "createdAt" | "deletedAt" | "updatedAt"> & Partial<Pick<Post, "id" | "createdAt" | "deletedAt" | "updatedAt">>) | DraftDataFromCollectionSlug<...>'.
+  Type '{ title: string; slug: string; excerpt: string; content: string; author: string; publishedAt: string; status: "published"; }' is not assignable to type 'DraftDataFromCollectionSlug<"posts">'.
+    Type '{ title: string; slug: string; excerpt: string; content: string; author: string; publishedAt: string; status: "published"; }' is not assignable to type 'Partial<Omit<Post, "id" | "sizes" | "createdAt" | "deletedAt" | "updatedAt">>'.
+      Types of property 'content' are incompatible.
+        Type 'string' is not assignable to type '{ [k: string]: unknown; root: { type: string; children: { [k: string]: unknown; type: any; version: number; }[]; direction: "ltr" | "rtl" | null; format: "" | "center" | "start" | "end" | "left" | "right" | "justify"; indent: number; version: number; }; }'.
+components/agents/AgentKnowledgeBase.tsx(79,17): error TS2552: Cannot find name '_trackingUrl'. Did you mean 'trackingUrl'?
+components/agents/AgentPageWithProgress.tsx(14,41): error TS2339: Property '_agentId' does not exist on type 'AgentPageWithProgressProps'.
+components/analytics/AnalyticsChart.tsx(106,33): error TS2322: Type '(value: number) => [number, "Conversations"]' is not assignable to type 'Formatter<number, "Conversations"> & ((value: number, name: "Conversations", item: Payload<number, "Conversations">, index: number, payload: Payload<number, "Conversations">[]) => ReactNode | [...])'.
+  Type '(value: number) => [number, "Conversations"]' is not assignable to type 'Formatter<number, "Conversations">'.
+    Types of parameters 'value' and 'value' are incompatible.
+      Type 'number | undefined' is not assignable to type 'number'.
+        Type 'undefined' is not assignable to type 'number'.
+components/analytics/RealtimeAnalyticsBoard.tsx(41,65): error TS2339: Property '_initialAgents' does not exist on type 'RealtimeAnalyticsBoardProps'.
+components/dashboard/TeamSwitcher.tsx(34,89): error TS2339: Property '_userName' does not exist on type 'TeamSwitcherProps'.
+components/marketing/Features.tsx(19,9): error TS2503: Cannot find namespace 'JSX'.
+components/settings/DefaultAgentSettingsCard.tsx(34,44): error TS2353: Object literal may only specify known properties, and 'default_agent_settings' does not exist in type 'Partial<Record<"role" | "company_size" | "industry" | "use_case" | "goals" | "team_size", string | number | boolean | null>>'.
+components/ui/animated-grid-pattern.tsx(31,5): error TS2339: Property '_repeatDelay' does not exist on type 'AnimatedGridPatternProps'.
+components/ui/AnimatedGridPattern.tsx(31,5): error TS2339: Property '_repeatDelay' does not exist on type 'AnimatedGridPatternProps'.
+lib/actions/agents.ts(517,13): error TS2339: Property '_checkUserRole' does not exist on type 'typeof import("C:/Users/User/Documents/Alenta_dumpers/cycle-7/alenta/lib/actions/organization")'.
+lib/actions/agents.ts(1398,17): error TS2339: Property '_error' does not exist on type 'PostgrestSingleResponse<{ id: string; event_type: string; created_at: string | null; metadata: Json; }[]>'.
+seed-blog-v2.ts(358,21): error TS2353: Object literal may only specify known properties, and 'coverImage' does not exist in type '(Omit<Post, "id" | "createdAt" | "deletedAt" | "updatedAt"> & Partial<Pick<Post, "id" | "createdAt" | "deletedAt" | "updatedAt">>) | DraftDataFromCollectionSlug<...>'.
+seed-blog.ts(298,17): error TS2322: Type '{ title: string; slug: string; excerpt: string; category: string; seoTitle: string; seoDescription: string; keywords: string; content: { root: { type: string; children: ({ type: string; children: { text: string; type: string; }[]; tag?: undefined; listType?: undefined; } | { ...; } | { ...; })[]; direction: string; ...' is not assignable to type '(Omit<Post, "id" | "createdAt" | "deletedAt" | "updatedAt"> & Partial<Pick<Post, "id" | "createdAt" | "deletedAt" | "updatedAt">>) | DraftDataFromCollectionSlug<...>'.
+  Type '{ title: string; slug: string; excerpt: string; category: string; seoTitle: string; seoDescription: string; keywords: string; content: { root: { type: string; children: ({ type: string; children: { text: string; type: string; }[]; tag?: undefined; listType?: undefined; } | { ...; } | { ...; })[]; direction: string; ...' is not assignable to type 'DraftDataFromCollectionSlug<"posts">'.
+    Type '{ title: string; slug: string; excerpt: string; category: string; seoTitle: string; seoDescription: string; keywords: string; content: { root: { type: string; children: ({ type: string; children: { text: string; type: string; }[]; tag?: undefined; listType?: undefined; } | { ...; } | { ...; })[]; direction: string; ...' is not assignable to type 'Partial<Omit<Post, "id" | "sizes" | "createdAt" | "deletedAt" | "updatedAt">>'.
+      The types of 'content.root.children' are incompatible between these types.
+        Type '({ type: string; children: { text: string; type: string; }[]; tag?: undefined; listType?: undefined; } | { type: string; tag: string; children: { text: string; type: string; }[]; listType?: undefined; } | { type: string; tag: string; listType: string; children: { ...; }[]; })[]' is not assignable to type '{ [k: string]: unknown; type: any; version: number; }[]'.
+          Type '{ type: string; children: { text: string; type: string; }[]; tag?: undefined; listType?: undefined; } | { type: string; tag: string; children: { text: string; type: string; }[]; listType?: undefined; } | { type: string; tag: string; listType: string; children: { ...; }[]; }' is not assignable to type '{ [k: string]: unknown; type: any; version: number; }'.
+            Property 'version' is missing in type '{ type: string; children: { text: string; type: string; }[]; tag?: undefined; listType?: undefined; }' but required in type '{ [k: string]: unknown; type: any; version: number; }'.

@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { UserPlus, Mail, AlertCircle, Check } from "lucide-react";
+import { Mail, AlertCircle, Check } from "lucide-react";
 import { inviteMember } from "@/lib/actions/organization";
 import {
     Select,

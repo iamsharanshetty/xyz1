@@ -1,41 +1,66 @@
+"use client";
+
 import Link from 'next/link';
 import { Facebook, Instagram, Linkedin } from 'lucide-react';
 
 export function Footer() {
     return (
-        <footer className="bg-slate-50 dark:bg-slate-950 py-12 border-t border-slate-200 dark:border-slate-800">
-            <div className="container mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-6">
-                <div className="text-center md:text-left text-slate-500 dark:text-slate-400">
-                    <p>© {new Date().getFullYear()} Alenta AI. All rights reserved.</p>
-                </div>
+        <footer className="relative overflow-hidden" style={{
+            background: 'linear-gradient(180deg, rgba(6,2,18,0) 0%, rgba(6,2,18,0.95) 30%, #060212 100%)',
+        }}>
 
-                <div className="flex items-center gap-6">
+
+            {/* Very faint ambient orb so it doesn't look flat */}
+            <div
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[80px] pointer-events-none"
+                style={{
+                    background: 'radial-gradient(ellipse, rgba(139,92,246,0.06) 0%, transparent 70%)',
+                }}
+            />
+
+            <div className="relative z-10 container mx-auto px-6 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
+                {/* Copyright */}
+                <p className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                    © {new Date().getFullYear()} Alenta AI. All rights reserved.
+                </p>
+
+                {/* Social icons */}
+                <div className="flex items-center gap-4">
                     <Link
                         href="https://www.facebook.com/share/1GqbhJJgHh/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                         aria-label="Facebook"
+                        className="transition-all duration-200 hover:scale-110"
+                        style={{ color: 'rgba(255,255,255,0.35)' }}
+                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.color = '#1877f2'}
+                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.color = 'rgba(255,255,255,0.35)'}
                     >
-                        <Facebook className="size-5" />
+                        <Facebook className="w-5 h-5" />
                     </Link>
                     <Link
                         href="https://www.instagram.com/alentainc/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-slate-400 hover:text-pink-600 dark:hover:text-pink-400 transition-colors"
                         aria-label="Instagram"
+                        className="transition-all duration-200 hover:scale-110"
+                        style={{ color: 'rgba(255,255,255,0.35)' }}
+                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.color = '#e1306c'}
+                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.color = 'rgba(255,255,255,0.35)'}
                     >
-                        <Instagram className="size-5" />
+                        <Instagram className="w-5 h-5" />
                     </Link>
                     <Link
                         href="https://www.linkedin.com/company/alentainc/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-slate-400 hover:text-blue-700 dark:hover:text-blue-500 transition-colors"
                         aria-label="LinkedIn"
+                        className="transition-all duration-200 hover:scale-110"
+                        style={{ color: 'rgba(255,255,255,0.35)' }}
+                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.color = '#0a66c2'}
+                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.color = 'rgba(255,255,255,0.35)'}
                     >
-                        <Linkedin className="size-5" />
+                        <Linkedin className="w-5 h-5" />
                     </Link>
                 </div>
             </div>

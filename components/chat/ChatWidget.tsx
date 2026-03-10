@@ -6,7 +6,7 @@ import { Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { ShiningText } from "@/components/ui/ShiningText";
-import Image from "next/image";
+
 
 interface ChatWidgetProps {
   agentId?: string;

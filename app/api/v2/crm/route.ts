@@ -123,10 +123,10 @@ async function crmSyncHandler(request: NextRequest) {
         phone: lead.phone || undefined,
         company: lead.company || undefined,
         interest: lead.interest || undefined,
-        capturedAt: lead.captured_at,
+        capturedAt: lead.captured_at || new Date().toISOString(),
         conversationId: lead.conversation_id || "",
       },
-      lead.agents?.name || "Unknown Agent"
+      (lead.agents as any)?.name || "Unknown Agent"
     );
 
     if (!result.success) {
@@ -168,7 +168,7 @@ export const PUT = withRateLimit(crmRateLimiter, crmSyncHandler);
  * GET /api/v2/crm/status - Get CRM integration status
  * Rate Limited: 10 requests per minute per IP
  */
-async function crmStatusHandler(request: NextRequest) {
+async function crmStatusHandler(_request: NextRequest) {
   try {
     const crmService = new CRMService();
 

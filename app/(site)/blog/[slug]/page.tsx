@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 import Link from 'next/link'
-import { ArrowLeft, Calendar, User, Clock } from 'lucide-react'
+import { ArrowLeft, Calendar, User } from 'lucide-react'
 
 // ... existing meta logic (generateMetadata) ...
 
@@ -80,7 +80,7 @@ export default async function BlogPost({ params }: PageProps) {
     // Calculate read time (rough estimate: 200 words per minute)
     // Extract text from Lexical JSON nodes if possible, or just rough estimate based on JSON size
     // For now, hardcode or basic checks
-    const readTime = "5 min read" // Placeholder or implement a util
+    const _readTime = "5 min read" // Placeholder or implement a util
 
     return (
         <div className="relative min-h-screen bg-background text-foreground font-sans selection:bg-purple-500/30">
@@ -136,16 +136,18 @@ export default async function BlogPost({ params }: PageProps) {
                                     {/* Replace with post.author if available */}
                                 </div>
                                 <div className="w-px h-4 bg-border" />
-                                <div className="flex items-center gap-2">
-                                    <Calendar className="w-4 h-4" />
-                                    <time dateTime={post.publishedAt} suppressHydrationWarning>
-                                        {new Date(post.publishedAt).toLocaleDateString(undefined, {
-                                            year: 'numeric',
-                                            month: 'long',
-                                            day: 'numeric'
-                                        })}
-                                    </time>
-                                </div>
+                                {post.publishedAt && (
+                                    <div className="flex items-center gap-2">
+                                        <Calendar className="w-4 h-4" />
+                                        <time dateTime={post.publishedAt} suppressHydrationWarning>
+                                            {new Date(post.publishedAt).toLocaleDateString(undefined, {
+                                                year: 'numeric',
+                                                month: 'long',
+                                                day: 'numeric'
+                                            })}
+                                        </time>
+                                    </div>
+                                )}
                                 {/* <div className="w-px h-4 bg-border hidden sm:block" />
                                 <div className="flex items-center gap-2 hidden sm:flex">
                                      <Clock className="w-4 h-4" />
@@ -155,7 +157,7 @@ export default async function BlogPost({ params }: PageProps) {
                         </header>
 
                         {/* Featured Image - Wide & Cinematic */}
-                        {post.image && typeof post.image !== 'string' && post.image.url && (
+                        {post.image && typeof post.image === 'object' && post.image.url && (
                             <div className="mb-16 md:mb-24 w-full">
                                 <div className="relative aspect-[21/9] md:aspect-[2.4/1] w-full rounded-2xl md:rounded-3xl overflow-hidden border border-white/10 shadow-2xl group">
                                     <Image
@@ -205,7 +207,7 @@ function RichText({ content }: { content: any }) {
 
     return content.root.children.map((node: any, i: number) => {
         if (node.type === 'heading') {
-            const Component = node.tag as keyof JSX.IntrinsicElements
+            const Component = node.tag as any
             const sizeClass =
                 node.tag === 'h1' ? 'text-4xl md:text-5xl mt-12 mb-6' :
                     node.tag === 'h2' ? 'text-3xl md:text-4xl mt-10 mb-5' :

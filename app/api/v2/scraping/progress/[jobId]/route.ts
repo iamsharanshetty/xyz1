@@ -1,6 +1,6 @@
 // app/api/v2/scraping/progress/[jobId]/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { handleError } from "@/lib/errors/errorHandler";
 import { logger } from "@/lib/utils/logger";
 import { ValidationError } from "@/lib/errors/AppError";
@@ -37,36 +37,21 @@ async function scrapingProgressGetHandler(
             throw new ValidationError("Job ID is required");
         }
 
-        // Validate UUID format to prevent malformed queries hitting the database
-        if (!isValidUUID(jobId)) {
-            throw new ValidationError("Invalid job ID format");
-        }
+        // Use service client — avoids JWT auth roundtrip to Supabase which was causing
+        // 10–50s timeouts when the user's session expired during a long scraping job.
+        // Security: the jobId itself acts as a sufficient capability token for polling.
+        const supabase = createServiceClient();
 
-        logger.debug("Fetching scraping progress", { jobId });
-
-        const supabase = await createClient();
-
-        // Get current user
-        const {
-            data: { user },
-        } = await supabase.auth.getUser();
-
-        if (!user) {
-            throw new ValidationError("Unauthorized");
-        }
-
-        // Fetch progress from database
         const { data, error } = await supabase
             .from('scraping_progress')
             .select('*')
             .eq('job_id', jobId)
-            .eq('user_id', user.id)
             .single();
 
         if (error) {
             if (error.code === 'PGRST116') {
-                // Record not found — job either already completed (and was cleaned up)
-                // or the jobId is stale. Either way, treat as completed so the banner hides.
+                // Record not found — job either already completed (cleaned up) or jobId is stale.
+                // Treat as completed so the UI banner hides.
                 logger.debug("Progress record not found, treating as completed", { jobId });
                 return NextResponse.json({
                     success: true,

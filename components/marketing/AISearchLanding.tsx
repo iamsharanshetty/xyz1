@@ -21,7 +21,7 @@ import { BlurredStagger } from "@/components/ui/BlurredStagger"
 import { Particles } from "@/components/ui/Particles"
 import { NeonButton } from "@/components/ui/NeonButton" // Reverted to original NeonButton component
 import { Button as NeonSubmitButton } from "@/components/ui/neon-button"
-import { ArrowUp, Square, Search, Sparkles, Globe, MessageCircle, Zap, ArrowRight } from "lucide-react"
+import { ArrowUp, Square, Sparkles, Globe, MessageCircle, Zap, ArrowRight } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn } from "@/lib/utils"
 import { useTheme } from "next-themes"
@@ -57,7 +57,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
 
     const [user, setUser] = useState<any>(null)
     const router = useRouter()
-    const [currentSlide, setCurrentSlide] = useState(0)
+    const [_currentSlide, setCurrentSlide] = useState(0)
 
     // Conversation flow state
     const [showUrlForm, setShowUrlForm] = useState(false)
@@ -82,11 +82,17 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
             const supabase = createClient()
             const { data: { user } } = await supabase.auth.getUser()
             setUser(user)
+
+            // Prefetch dashboard route immediately so navigation is instant
+            if (user) {
+                router.prefetch('/dashboard/create')
+                router.prefetch('/dashboard')
+            }
         }
         checkUser()
     }, [])
 
-    const handleCreateAgent = () => {
+    const _handleCreateAgent = () => {
         if (user) {
             router.push('/dashboard/create')
         } else {
@@ -166,11 +172,11 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                     const supabase = createClient()
                     await supabase.auth.signInAnonymously()
                     router.push(`/try?url=${encodeURIComponent(finalUrl)}`)
-                }, 1000)
+                }, 50)
             } else {
                 setTimeout(() => {
                     router.push(`/dashboard/create?url=${encodeURIComponent(finalUrl)}`)
-                }, 1500)
+                }, 50)
             }
 
             return;
@@ -247,10 +253,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
         // Set redirecting message instead of adding a message bubble
         setRedirectingMessage(`Perfect! I'll help you set up an AI agent for ${websiteUrl}. Redirecting...`)
 
-        // Redirect to dashboard with URL
+        // Redirect to dashboard with URL - near-instant for best UX
         setTimeout(() => {
             router.push(`/dashboard/create?url=${encodeURIComponent(websiteUrl)}`)
-        }, 1500)
+        }, 50)
     }
 
     const suggestions = [

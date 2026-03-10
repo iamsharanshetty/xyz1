@@ -89,6 +89,7 @@ describe("ContentParser", () => {
     it("should give high score to quality content", () => {
       const content = {
         title: "Good Title",
+        description: "Good Description",
         mainContent:
           "This is substantial content with multiple sentences. ".repeat(50),
         headings: [
@@ -118,6 +119,7 @@ describe("ContentParser", () => {
     it("should give low score to poor content", () => {
       const content = {
         title: "",
+        description: "",
         mainContent: "Short content.",
         headings: [],
         paragraphs: [],
