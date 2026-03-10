@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 
 interface ActionButtonProps {
   button: ButtonAction;
+  /** Agent's brand colour \u2014 used as the button background. */
+  primaryColor?: string;
   onClick?: (button: ButtonAction) => void;
   className?: string;
 }
@@ -20,19 +22,8 @@ const actionIcons: Record<ActionType, typeof ExternalLink> = {
   other: ExternalLink,
 };
 
-const actionColors: Record<ActionType, string> = {
-  booking: "bg-blue-600 hover:bg-blue-700",
-  contact: "bg-green-600 hover:bg-green-700",
-  purchase: "bg-orange-600 hover:bg-orange-700",
-  signup: "bg-purple-600 hover:bg-purple-700",
-  subscribe: "bg-purple-600 hover:bg-purple-700",
-  download: "bg-indigo-600 hover:bg-indigo-700",
-  other: "bg-gray-600 hover:bg-gray-700",
-};
-
-export function ActionButton({ button, onClick, className }: ActionButtonProps) {
-  const Icon = actionIcons[button.actionType] || ExternalLink;
-  const colorClass = actionColors[button.actionType] || actionColors.other;
+export function ActionButton({ button, primaryColor = "#2563eb", onClick, className }: ActionButtonProps) {
+  const Icon = actionIcons[button.actionType] ?? ExternalLink;
 
   const handleClick = () => {
     if (onClick) {
@@ -47,17 +38,17 @@ export function ActionButton({ button, onClick, className }: ActionButtonProps) 
       onClick={handleClick}
       className={cn(
         "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium",
-        "transition-colors duration-200 shadow-sm hover:shadow-md",
-        "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500",
-        colorClass,
+        "transition-all duration-200 shadow-sm hover:shadow-md hover:brightness-90 active:scale-95",
+        "focus:outline-none focus:ring-2 focus:ring-offset-2",
         className
       )}
+      style={{ backgroundColor: primaryColor }}
       aria-label={`${button.actionType} action: ${button.text}`}
       title={button.href || button.text}
     >
-      <Icon className="w-4 h-4" aria-hidden="true" />
+      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>{button.text}</span>
-      {button.href && <ExternalLink className="w-3 h-3 opacity-75" aria-hidden="true" />}
+      {button.href && <ExternalLink className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />}
     </button>
   );
 }

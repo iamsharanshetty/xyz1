@@ -453,59 +453,74 @@ export class EmbeddingService {
     supabase: any = null
   ): Promise<{ chunksSaved: number; chunksCreated: number; chunksSkipped: number }> {
     if (!supabase) supabase = createServiceClient();
+
     // Split content into chunks (approx 1000 chars each)
     const chunks = this.splitIntoChunks(content, 1000);
 
-    // Generate embeddings for each chunk
-    // ✅ ENHANCEMENT: Prepend metadata to content for better retrieval
-    const augmentedChunks = chunks.map(chunk => {
-      const title = metadata?.title || metadata?.originalName || "";
-      const source = metadata?.sourceType === 'file' ? `File: ${metadata?.originalName || ""}` : `Source: ${metadata?.title || ""}`;
+    // ✅ Explicitly pull out buttons/images before spreading metadata
+    // This ensures they are only stored once (in chunk 0) and not duplicated
+    // across every chunk's metadata via the spread.
+    const buttons: any[] = Array.isArray(metadata?.buttons) ? metadata.buttons : [];
+    const images: any[] = Array.isArray(metadata?.images) ? metadata.images : [];
 
-      // Add context header to each chunk
+    // Build a clean base metadata object that never contains buttons/images at the top level
+    const { buttons: _b, images: _i, ...baseMetadata } = metadata ?? {};
+
+    // Prepend source context header to each chunk for better retrieval quality
+    const augmentedChunks = chunks.map(chunk => {
+      const title = baseMetadata?.title || baseMetadata?.originalName || "";
+      const source = baseMetadata?.sourceType === 'file'
+        ? `File: ${baseMetadata?.originalName || ""}`
+        : `Source: ${baseMetadata?.title || ""}`;
       return `[${source}] ${title ? `Title: ${title}` : ""}\n\n${chunk}`;
     });
 
     const embeddings = await generateEmbeddings(augmentedChunks);
 
-    // Extract buttons and images from metadata if present
-    const buttons = metadata?.buttons || [];
-    const images = metadata?.images || [];
-
-    // Prepare records for insertion
+    // Prepare records — buttons/images only go into chunk index 0 to avoid duplication
     const records = chunks.map((chunk, index) => ({
       website_url: websiteUrl,
       page_url: pageUrl,
-      content: augmentedChunks[index], // ✅ Store augmented content for better context
+      content: augmentedChunks[index],
       embedding: embeddings[index],
       metadata: {
-        ...metadata,
+        ...baseMetadata,
         chunkIndex: index,
         totalChunks: chunks.length,
-        // Store buttons and images in first chunk only (to avoid duplication)
-        ...(index === 0 && {
-          buttons: buttons.length > 0 ? buttons : undefined,
-          images: images.length > 0 ? images : undefined,
-        }),
+        // ✅ Attach buttons/images only to the first chunk
+        ...(index === 0 && buttons.length > 0 && { buttons }),
+        ...(index === 0 && images.length > 0 && { images }),
       },
     }));
 
-    // Insert into database
     const { error } = await supabase.from("website_embeddings").insert(records);
 
     if (error) {
       throw new Error(`Failed to store embeddings: ${error.message}`);
     }
 
+    logger.info("✅ Stored embeddings", {
+      websiteUrl,
+      pageUrl,
+      chunks: records.length,
+      buttons: buttons.length,
+      images: images.length,
+    });
+
     return {
       chunksSaved: records.length,
       chunksCreated: records.length,
-      chunksSkipped: 0
+      chunksSkipped: 0,
     };
   }
 
   /**
-   * Get buttons for a website or specific page
+   * Get buttons for a website or specific page.
+   *
+   * ✅ FIX: Uses all URL variations (www / no-www / trailing-slash) so that data
+   * stored under any normalised form of the URL is always found.
+   * ✅ FIX: Filters to only rows that actually contain a `buttons` key in
+   * metadata, avoiding a full-table scan across all chunks.
    */
   async getPageButtons(
     websiteUrl: string,
@@ -513,32 +528,39 @@ export class EmbeddingService {
     supabase: any = null
   ): Promise<any[]> {
     if (!supabase) supabase = createServiceClient();
-    
+
     try {
+      // Resolve all URL variations so the lookup is URL-form-agnostic
+      const urlVariations = normalizeUrl(websiteUrl);
+
       let query = supabase
         .from("website_embeddings")
         .select("metadata")
-        .eq("website_url", websiteUrl);
-      
+        .in("website_url", urlVariations)
+        // Only fetch rows where buttons were stored (chunk index 0)
+        .not("metadata->buttons", "is", null);
+
       if (pageUrl) {
-        query = query.eq("page_url", pageUrl);
+        // Also try page-URL variations for the specific page
+        const pageUrlVariations = normalizeUrl(pageUrl);
+        query = query.in("page_url", pageUrlVariations);
       }
-      
+
       const { data, error } = await query;
-      
+
       if (error) {
-        logger.warn("Failed to retrieve buttons", { error });
+        logger.warn("Failed to retrieve buttons", { error, websiteUrl });
         return [];
       }
-      
-      // Extract buttons from metadata (stored in first chunk)
+
+      // Deduplicate by text + href key
       const buttons: any[] = [];
       const seen = new Map<string, boolean>();
-      
+
       for (const item of data || []) {
-        const metadata = item.metadata || {};
-        if (metadata.buttons && Array.isArray(metadata.buttons)) {
-          for (const button of metadata.buttons) {
+        const meta = item.metadata || {};
+        if (Array.isArray(meta.buttons)) {
+          for (const button of meta.buttons) {
             const key = `${button.text}_${button.href || ''}`;
             if (!seen.has(key)) {
               seen.set(key, true);
@@ -547,16 +569,27 @@ export class EmbeddingService {
           }
         }
       }
-      
+
+      logger.debug("getPageButtons result", {
+        websiteUrl,
+        urlVariations,
+        found: buttons.length,
+      });
+
       return buttons;
     } catch (error) {
-      logger.warn("Error retrieving buttons", { error });
+      logger.warn("Error retrieving buttons", { error, websiteUrl });
       return [];
     }
   }
 
   /**
-   * Get images for a website or specific page
+   * Get images for a website or specific page.
+   *
+   * ✅ FIX: Uses all URL variations (www / no-www / trailing-slash) so that data
+   * stored under any normalised form of the URL is always found.
+   * ✅ FIX: Filters to only rows that actually contain an `images` key in
+   * metadata, avoiding a full-table scan across all chunks.
    */
   async getPageImages(
     websiteUrl: string,
@@ -564,43 +597,55 @@ export class EmbeddingService {
     supabase: any = null
   ): Promise<any[]> {
     if (!supabase) supabase = createServiceClient();
-    
+
     try {
+      // Resolve all URL variations so the lookup is URL-form-agnostic
+      const urlVariations = normalizeUrl(websiteUrl);
+
       let query = supabase
         .from("website_embeddings")
         .select("metadata")
-        .eq("website_url", websiteUrl);
-      
+        .in("website_url", urlVariations)
+        // Only fetch rows where images were stored (chunk index 0)
+        .not("metadata->images", "is", null);
+
       if (pageUrl) {
-        query = query.eq("page_url", pageUrl);
+        const pageUrlVariations = normalizeUrl(pageUrl);
+        query = query.in("page_url", pageUrlVariations);
       }
-      
+
       const { data, error } = await query;
-      
+
       if (error) {
-        logger.warn("Failed to retrieve images", { error });
+        logger.warn("Failed to retrieve images", { error, websiteUrl });
         return [];
       }
-      
-      // Extract images from metadata (stored in first chunk)
+
+      // Deduplicate images by src URL
       const images: any[] = [];
       const seen = new Set<string>();
-      
+
       for (const item of data || []) {
-        const metadata = item.metadata || {};
-        if (metadata.images && Array.isArray(metadata.images)) {
-          for (const image of metadata.images) {
-            if (!seen.has(image.src)) {
+        const meta = item.metadata || {};
+        if (Array.isArray(meta.images)) {
+          for (const image of meta.images) {
+            if (image.src && !seen.has(image.src)) {
               seen.add(image.src);
               images.push(image);
             }
           }
         }
       }
-      
+
+      logger.debug("getPageImages result", {
+        websiteUrl,
+        urlVariations,
+        found: images.length,
+      });
+
       return images;
     } catch (error) {
-      logger.warn("Error retrieving images", { error });
+      logger.warn("Error retrieving images", { error, websiteUrl });
       return [];
     }
   }
