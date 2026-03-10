@@ -53,9 +53,11 @@ export async function middleware(request: NextRequest) {
     // Protect /dashboard routes and other protected areas
     const protectedPaths = ["/dashboard", "/onboarding", "/agent-setup"];
     const isProtected = protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path));
+    const isPreview = request.nextUrl.pathname.match(/^\/dashboard\/agent\/[^/]+\/preview(\/.*)?$/);
 
-    if (isProtected) {
-        if (!user) {
+    if (isProtected && !isPreview) {
+        if (!user || user.is_anonymous) {
+            console.log(`[Middleware] Blocking ${user?.is_anonymous ? 'anonymous ' : ''}access to protected path: ${request.nextUrl.pathname}`);
             const loginUrl = new URL("/login", request.url);
             loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
             return NextResponse.redirect(loginUrl);
