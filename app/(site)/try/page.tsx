@@ -4,7 +4,7 @@ import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ArrowRight, Bot, Check, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, Bot, Check, Loader2, Sparkles, AlertCircle } from "lucide-react";
 import { showError, showInfo } from "@/lib/utils/notifications";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
@@ -54,6 +54,7 @@ function CreateAgentPageContent() {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [analysisResult, setAnalysisResult] = React.useState<any>(null);
   const [currentJobId, setCurrentJobId] = React.useState<string | null>(null);
+  const [trialLimitReached, setTrialLimitReached] = React.useState(false);
   const pollingIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
 
   // Auto-start if URL is provided
@@ -369,7 +370,17 @@ function CreateAgentPageContent() {
         err instanceof Error
           ? err.message
           : "Failed to analyze website. Please try again.";
-      showError(errorMessage);
+
+      // Handle trial limit
+      if (errorMessage.includes("Trial limit exceeded") || errorMessage.includes("TRIAL_LIMIT_EXCEEDED")) {
+        setTrialLimitReached(true);
+        showError("Free trial limit reached", {
+          description: "Please sign up or subscribe to continue creating agents."
+        });
+      } else {
+        showError(errorMessage);
+      }
+
       setIsLoading(false);
       setStep("input");
     }
@@ -583,21 +594,52 @@ function CreateAgentPageContent() {
                 )}
               </div>
 
-              <Button
-                className="w-full h-13 text-base font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] mt-2"
-                onClick={handleStart}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" /> Starting...
-                  </>
-                ) : (
-                  <>
-                    Generate Agent <ArrowRight className="w-5 h-5 ml-2" />
-                  </>
-                )}
-              </Button>
+              {trialLimitReached && (
+                <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-start gap-3 text-left">
+                  <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-semibold">Free trial limit reached</p>
+                    <p className="opacity-90">You've reached the limit for anonymous agent creation. Please create an account to continue.</p>
+                  </div>
+                </div>
+              )}
+
+              {!trialLimitReached ? (
+                <Button
+                  className="w-full h-13 text-base font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] mt-2"
+                  onClick={handleStart}
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      Starting Analysis...
+                    </>
+                  ) : (
+                    <>
+                      Create Agent
+                      <ArrowRight className="ml-2 h-5 w-5" />
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-3 mt-2">
+                  <Button
+                    className="flex-1 h-13 text-base font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01]"
+                    onClick={() => router.push("/login")}
+                  >
+                    Get Started
+                    <ArrowRight className="ml-2 h-5 w-5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1 h-13 text-base font-bold rounded-xl border-purple-500/30 hover:bg-purple-500/5 transition-all duration-300"
+                    onClick={() => router.push("/#pricing")}
+                  >
+                    Subscribe
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -710,8 +752,8 @@ function CreateAgentPageContent() {
                       });
 
                       if (res.success && res.agentId) {
-                        // 2. Redirect to dashboard with jobId to show progress there
-                        window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
+                        // 2. Redirect to preview page to show progress (prevents dashboard access)
+                        window.location.href = `/dashboard/agent/${res.agentId}/preview?jobId=${currentJobId}`;
                       } else {
                         showError(res.error || "Failed to create agent");
                         setIsSkipping(false); // Stop loading on error
@@ -827,11 +869,11 @@ function CreateAgentPageContent() {
                           // Success! Set redirecting state immediately
                           setIsRedirecting(true);
                           // Include jobId if it exists
-                          const _redirectUrl = currentJobId
-                            ? `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`
-                            : `/dashboard/agent/${res.agentId}`;
+                          const redirectUrl = currentJobId
+                            ? `/dashboard/agent/${res.agentId}/preview?jobId=${currentJobId}`
+                            : `/dashboard/agent/${res.agentId}/preview`;
                           setTimeout(() => {
-                            router.push(`/agent-preview/${res.agentId}`);
+                            router.push(redirectUrl);
                           }, 1500);
                         } else {
                           showError(res.error || "Failed to create agent");

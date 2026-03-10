@@ -13,6 +13,7 @@ import { handleError } from "@/lib/errors/errorHandler";
 import { logger } from "@/lib/utils/logger";
 import { ValidationError } from "@/lib/errors/AppError";
 import { withRateLimit, ingestRateLimiter } from "@/lib/middleware/rateLimiter";
+import { GatekeeperService } from "@/lib/services/gatekeeper";
 
 async function ingestPostHandler(request: NextRequest) {
   try {
@@ -50,6 +51,27 @@ async function ingestPostHandler(request: NextRequest) {
       throw new ValidationError("User not authenticated");
     }
 
+    // ✅ GATEKEEPER TRIAL LIMIT CHECK (For Anonymous Users)
+    if (user.is_anonymous) {
+      const { allowed, reason, remaining } = await GatekeeperService.checkTrialLimit(request);
+      if (!allowed) {
+        logger.warn("Gatekeeper blocked trial migration", { userId: user.id, reason });
+        return NextResponse.json(
+          {
+            success: false,
+            error: {
+              code: "TRIAL_LIMIT_EXCEEDED",
+              message: reason,
+              remaining,
+            },
+          },
+          { status: 403 }
+        );
+      }
+      logger.info("Gatekeeper allowed trial", { userId: user.id, remaining });
+    }
+
+    // ✅ GLOBAL PLAN LIMIT CHECK
     // Fetch plan info — default to free if this query is slow
     let isPaid = false;
     try {
@@ -166,6 +188,11 @@ async function ingestPostHandler(request: NextRequest) {
       jobId: handle.id,
       url,
     });
+
+    // ✅ Increment trial count for anonymous users
+    if (user.is_anonymous) {
+      await GatekeeperService.incrementTrialCount(request);
+    }
 
     return NextResponse.json(
       {
