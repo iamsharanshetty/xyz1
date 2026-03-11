@@ -6,7 +6,9 @@ import { Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { ShiningText } from "@/components/ui/ShiningText";
-
+import { ActionButton } from "./ActionButton";
+import { MessageImage } from "./MessageImage";
+import { ButtonAction, PageImage } from "@/lib/types/extractions";
 
 interface ChatWidgetProps {
   agentId?: string;
@@ -53,8 +55,21 @@ export function ChatWidget({
     }
   }, [propIsOpen]);
 
+  // [Task 6.4] Buttons/images per message ID.
+  // Populated in two phases:
+  //   Phase 1 (fast): stream metadata (2: SSE data parts) — arrives while AI is typing
+  //   Phase 2 (accurate): response-parsed result from /api/v2/chat/actions in onFinish
+  const [messageActions, setMessageActions] = useState<Map<string, { buttons: ButtonAction[]; images: PageImage[] }>>(new Map());
+
+  // Track all image URLs shown so far — prevents repeating images on follow-ups
+  const shownImageUrlsRef = useRef<Set<string>>(new Set());
+
+  // [Task 6.4] Track the ID of the currently-streaming assistant message
+  // Used to correlate stream metadata with the right message entry.
+  const streamingMsgIdRef = useRef<string | null>(null);
+
   // AI SDK v4 useChat - simplified configuration
-  const { messages, setMessages, isLoading, error, append, reload } = useChat({
+  const { messages, setMessages, isLoading, error, data: streamData, append, reload } = useChat({
     api: "/api/v2/chat",
     body: {
       agentId,
@@ -63,7 +78,99 @@ export function ChatWidget({
     onError: (err: Error) => {
       console.error("Chat error:", err);
     },
+    onFinish: async (message) => {
+      // Only fetch UI actions for assistant messages
+      if (message.role !== 'assistant' || !websiteUrl) return;
+
+      try {
+        // Get the last user query for intent detection
+        const lastUserMessage = messages
+          .filter(m => m.role === 'user')
+          .slice(-1)[0]?.content ?? '';
+
+        const response = await fetch('/api/v2/chat/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agentId,
+            websiteUrl,
+            query: lastUserMessage,
+            // Task 6.3: send the AI's full response text for response parsing
+            assistantResponse: message.content,
+            // Pass already-shown image URLs so we don't repeat them
+            shownImageUrls: Array.from(shownImageUrlsRef.current),
+          }),
+        });
+
+        const actionData = await response.json();
+
+        // [Task 6.4] Phase 2: ALWAYS update messageActions with the response-parsed
+        // result, even if empty — this clears any stale Phase 1 (stream) buttons
+        // when the AI's response indicates nothing should be shown.
+        (actionData.images ?? []).forEach((img: PageImage) => {
+          if (img.src) shownImageUrlsRef.current.add(img.src);
+        });
+
+        setMessageActions(prev => {
+          const next = new Map(prev);
+          next.set(message.id, {
+            buttons: actionData.buttons ?? [],
+            images: actionData.images ?? [],
+          });
+          return next;
+        });
+      } catch (err) {
+        console.error('Failed to fetch actions:', err);
+      }
+    },
   });
+
+  // [Task 6.4] Phase 1a: Track which message is currently streaming
+  // When isLoading becomes true and the last message is assistant, capture its id.
+  useEffect(() => {
+    if (isLoading) {
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg?.role === 'assistant') {
+        streamingMsgIdRef.current = lastMsg.id;
+      }
+    } else {
+      // Streaming done — clear the ref (onFinish will have taken over)
+      streamingMsgIdRef.current = null;
+    }
+  }, [isLoading, messages]);
+
+  // [Task 6.4] Phase 1b: Consume structured metadata from the SSE stream.
+  // The backend sends buttons/images in a 2: data part at stream start.
+  // We eagerly apply them so the user sees action buttons while AI is still typing.
+  useEffect(() => {
+    if (!streamData || streamData.length === 0) return;
+
+    // Find the most recent metadata packet in the accumulated stream data
+    const latestMeta = [...streamData]
+      .reverse()
+      .find((d): d is Record<string, any> =>
+        typeof d === 'object' && d !== null && (d as any).type === 'metadata'
+      );
+
+    if (!latestMeta) return;
+
+    const msgId = streamingMsgIdRef.current;
+    if (!msgId) return;
+
+    const streamButtons: ButtonAction[] = latestMeta.buttons ?? [];
+    const streamImages: PageImage[] = latestMeta.images ?? [];
+
+    if (streamButtons.length === 0 && streamImages.length === 0) return;
+
+    // Only set Phase 1 data if Phase 2 hasn't already refined this message.
+    // This prevents a race where stream data arrives after onFinish fires.
+    setMessageActions(prev => {
+      if (prev.has(msgId)) return prev; // Phase 2 already set — don't overwrite
+      const next = new Map(prev);
+      next.set(msgId, { buttons: streamButtons, images: streamImages });
+      return next;
+    });
+  }, [streamData]);
 
   const [showPreviewNotice, setShowPreviewNotice] = useState(false);
 
@@ -237,6 +344,40 @@ export function ChatWidget({
                   </ReactMarkdown>
                 )}
               </div>
+
+              {/* Buttons and images rendered OUTSIDE the bubble, full-width below it */}
+              {m.role === 'assistant' && (() => {
+                const actions = messageActions.get(m.id);
+                if (!actions) return null;
+                const hasButtons = (actions.buttons?.length ?? 0) > 0;
+                const hasImages = (actions.images?.length ?? 0) > 0;
+                if (!hasButtons && !hasImages) return null;
+
+                return (
+                  <div className="mt-2 ml-10 space-y-3 animate-in fade-in slide-in-from-bottom-1 duration-300">
+                    {/* Action buttons */}
+                    {hasButtons && (
+                      <div className="flex flex-wrap gap-2">
+                        {actions.buttons!.map((button: ButtonAction, idx: number) => (
+                          <ActionButton
+                            key={idx}
+                            button={button}
+                            primaryColor={primaryColor}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {/* Images — full chat width, max-height capped */}
+                    {hasImages && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {actions.images!.map((image: PageImage, idx: number) => (
+                          <MessageImage key={idx} image={image} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           ))}
 
@@ -282,7 +423,7 @@ export function ChatWidget({
               className="flex-1 bg-slate-100 dark:bg-slate-800 p-3 rounded-full text-sm outline-none focus:ring-2 focus:ring-blue-500/50 text-slate-900 dark:text-white transition-all pl-4"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Type a message..."
+              placeholder={`Ask ${title} anything...`}
               disabled={isLoading}
               style={{
                 boxShadow: input ? `0 0 0 1px ${primaryColor}20` : undefined,

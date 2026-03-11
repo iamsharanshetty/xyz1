@@ -21,7 +21,9 @@ import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/utils";
 import { QuantumPulseLoader } from "@/components/ui/quantum-pulse-loade";
 import { validateUrl } from "@/lib/validation";
-import { AGENT_ROLES, AgentRole } from "@/types/agent";
+import { AGENT_ROLES, AgentRole, SUGGESTED_FUNCTIONS } from "@/types/agent";
+import { useRealtimeSubscription } from "@/lib/hooks/useRealtimeSubscription";
+import { getSharedPollingService, removeSharedPollingService } from "@/lib/services/pollingService";
 
 const PROGRESS_STEPS = [
   "Scraping website content...",
@@ -53,7 +55,7 @@ function CreateAgentPageContent() {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [analysisResult, setAnalysisResult] = React.useState<any>(null);
   const [currentJobId, setCurrentJobId] = React.useState<string | null>(null);
-  const pollingIntervalRef = React.useRef<NodeJS.Timeout | null>(null);
+  // Note: pollingIntervalRef removed - using PollingService now
 
   // Auto-start if URL is provided
   React.useEffect(() => {
@@ -69,230 +71,193 @@ function CreateAgentPageContent() {
     };
   }, [urlFromParam]);
 
-  // ✅ Supabase Realtime Subscription
-  React.useEffect(() => {
-    if (!currentJobId) return;
+  // ✅ Supabase Realtime Subscription with status tracking
+  const { isActive: isRealtimeActive } = useRealtimeSubscription({
+    channelName: `job-${currentJobId}`,
+    table: 'scraping_progress',
+    filter: currentJobId ? `job_id=eq.${currentJobId}` : undefined,
+    event: 'UPDATE',
+    enabled: !!currentJobId,
+    onUpdate: (payload) => {
+      const newData = payload.new as any;
+      console.log("⚡ Realtime Update:", newData);
 
-    console.log("🔌 Setting up Supabase Realtime for job:", currentJobId);
+      if (newData.total_pages > 0) {
+        // Calculate progress based on scraping + processing
+        // Logic: 50% for scraping, 50% for processing
+        const scrapingProgress = Math.min((newData.pages_scraped / newData.total_pages) * 50, 50);
 
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`job-${currentJobId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'scraping_progress',
-          filter: `job_id=eq.${currentJobId}`,
-        },
-        (payload) => {
-          const newData = payload.new as any;
-          console.log("⚡ Realtime Update:", newData);
-
-          if (newData.total_pages > 0) {
-            // ✅ IMPROVED FORMULA:
-            // Scraping (50%) + Processing (50%)
-            const scrapingProgress = Math.min((newData.pages_scraped / newData.total_pages) * 50, 50);
-
-            let processingProgress = 0;
-            // Processing depends on what's actually been scraped so far
-            const totalToProcess = newData.pages_scraped || newData.total_pages;
-            if (totalToProcess > 0) {
-              processingProgress = Math.min((newData.pages_processed / totalToProcess) * 50, 50);
-            }
-
-            const totalProgress = Math.round(scrapingProgress + processingProgress);
-
-            // Monotonic updates to prevent progress "flicker"
-            setRealProgress((prev) => Math.max(prev, totalProgress));
-            setPagesScraped((prev) => Math.max(prev, newData.pages_scraped || 0));
-            setPagesProcessed((prev) => Math.max(prev, newData.pages_processed || 0));
-
-            // Map progress to steps (0-4)
-            const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
-            setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
-
-            if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
-              setRealProgress(100);
-              setProgressIndex(PROGRESS_STEPS.length - 1);
-              setIsLoading(false);
-              setStep("settings");
-              setAnalysisResult({
-                success: true,
-                pages: newData.pages_processed
-              });
-            } else if (newData.status === 'failed') {
-              showError(newData.error_message || "Job failed");
-              setIsLoading(false);
-              setStep("input");
-            }
-          }
+        let processingProgress = 0;
+        // Processing depends on what's actually been scraped so far
+        const totalToProcess = newData.pages_scraped || newData.total_pages;
+        if (totalToProcess > 0) {
+          processingProgress = Math.min((newData.pages_processed / totalToProcess) * 50, 50);
         }
-      )
-      .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [currentJobId]);
+        const totalProgress = Math.round(scrapingProgress + processingProgress);
 
-  // Cleanup polling interval on unmount (keeping polling as fallback/initial check)
-  React.useEffect(() => {
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
+        // Monotonic updates to prevent progress "flicker"
+        setRealProgress((prev) => Math.max(prev, totalProgress));
+        setPagesScraped((prev) => Math.max(prev, newData.pages_scraped || 0));
+        setPagesProcessed((prev) => Math.max(prev, newData.pages_processed || 0));
+
+        // Map progress to steps (0-4)
+        const stepIndex = Math.floor((totalProgress / 100) * PROGRESS_STEPS.length);
+        setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
+
+        if (newData.status === 'completed' || (newData.status === 'running' && newData.pages_processed > 0 && newData.pages_processed >= newData.pages_scraped)) {
+          setRealProgress(100);
+          setProgressIndex(PROGRESS_STEPS.length - 1);
+          setIsLoading(false);
+          setStep("settings");
+          setAnalysisResult({
+            success: true,
+            pages: newData.pages_processed
+          });
+        } else if (newData.status === 'failed') {
+          showError(newData.error_message || "Job failed");
+          setIsLoading(false);
+          setStep("input");
+        }
       }
-    };
-  }, []);
+    },
+  });
+
+  // Note: Polling cleanup is now handled by the polling service effect
 
 
   /**
-   * Poll job status from Trigger.dev
+   * Poll job status from Trigger.dev with optimized polling service
    */
-  const pollJobStatus = async (jobId: string) => {
-    const maxAttempts = 3600; // Poll for up to 30 minutes (3600 × 500ms = 30 minutes)
-    let attempts = 0;
+  React.useEffect(() => {
+    if (!currentJobId) return;
 
-    const poll = async () => {
-      try {
-        console.log(
-          `Polling job status... Attempt ${attempts + 1}/${maxAttempts}`
-        );
+    let lastProgress = -1;
+    let lastPagesProcessed = -1;
+    let lastPagesScraped = -1;
 
-        const response = await fetch(`/api/v2/jobs/${jobId}`);
-        const result = await response.json();
+    const pollingService = getSharedPollingService(
+      `job-status-${currentJobId}`,
+      {
+        interval: 3000, // Start with 3 seconds
+        maxInterval: 30000, // Max 30 seconds
+        backoffMultiplier: 1.5, // Exponential backoff
+        enabled: !isRealtimeActive, // Disable polling when Realtime is active
+        onPoll: async () => {
+          try {
+            const response = await fetch(`/api/v2/jobs/${currentJobId}`);
+            const result = await response.json();
 
-        console.log("Job status response:", result);
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message ||
-            `Failed to check job status: ${response.status}`
-          );
-        }
-
-        if (result.success) {
-          const { status, progress, result: jobResult, pagesScraped: dataPagesScraped, pagesProcessed: dataPagesProcessed } = result.data;
-
-          console.log("📊 Job status data:", { status, progress, jobResult, dataPagesScraped, dataPagesProcessed });
-
-          // Update progress indicator based on job progress
-          if (progress !== undefined) {
-            // Store real progress percentage monotonically
-            console.log("✅ Progress value received:", progress);
-            setRealProgress((prev) => Math.max(prev, Math.round(progress)));
-
-            // Extract page counts from various possible locations in the response
-            const currentScraped = dataPagesScraped ?? jobResult?.pagesScraped ?? result.data.pagesScraped ?? 0;
-            const currentProcessed = dataPagesProcessed ?? jobResult?.pagesProcessed ?? result.data.pagesProcessed ?? 0;
-
-            setPagesScraped((prev) => Math.max(prev, currentScraped));
-            setPagesProcessed((prev) => Math.max(prev, currentProcessed));
-
-            const stepIndex = Math.floor(
-              (progress / 100) * PROGRESS_STEPS.length
-            );
-            setProgressIndex((prev) => Math.max(prev, Math.min(stepIndex, PROGRESS_STEPS.length - 1)));
-            console.log(
-              `Progress: ${progress}% - Step ${stepIndex + 1}/${PROGRESS_STEPS.length}`
-            );
-          } else if (status === "running") {
-            console.log("⚠️ No progress value, status is running");
-            // Fallback: slowly increment progress if no specific progress reported
-            setProgressIndex((prev) => {
-              const next = prev + 1;
-              return next < PROGRESS_STEPS.length - 1 ? next : prev;
-            });
-          }
-
-          if (status === "completed" || (status === "running" && pagesProcessed > 0 && pagesProcessed >= pagesScraped)) {
-            // ✅ Job finished successfully or all scraped pages are processed
-            console.log("Job completed or fully processed:", jobResult);
-
-            // Stop polling
-            if (pollingIntervalRef.current) {
-              clearInterval(pollingIntervalRef.current);
-              pollingIntervalRef.current = null;
-            }
-
-            // Complete the progress animation
-            setProgressIndex(PROGRESS_STEPS.length - 1);
-
-            // Wait a moment to show completion
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-
-            // Store analysis results
-            setAnalysisResult(result.data.result || { success: true, pages: pagesProcessed });
-
-            // Move to settings step
-            setStep("settings");
-            setIsLoading(false);
-            return;
-          } else if (status === "failed") {
-            // ❌ Job failed
-            throw new Error(
-              result.data.error?.message || "Job processing failed"
-            );
-          } else if (status === "running" || status === "pending") {
-            // 🔄 Still processing
-            attempts++;
-
-            if (attempts >= maxAttempts) {
+            console.log("Job status response:", result);
+            if (!response.ok) {
               throw new Error(
-                "The ingestion job is taking longer than expected due to the website's size. It's still running in the background, but this view has timed out. Please check your dashboard in a few minutes."
+                result.error?.message ||
+                `Failed to check job status: ${response.status}`
               );
             }
-            // Continue polling (interval will call this function again)
-          } else if (status === "canceled") {
-            // 🚫 Job was canceled
-            // Stop polling immediately
-            if (pollingIntervalRef.current) {
-              clearInterval(pollingIntervalRef.current);
-              pollingIntervalRef.current = null;
+
+            if (result.success) {
+              const { status, progress, result: jobResult } = result.data;
+
+              // Check if data changed
+              const progressChanged = progress !== undefined && progress !== lastProgress;
+              const pagesChanged =
+                (jobResult?.pagesProcessed !== undefined && jobResult.pagesProcessed !== lastPagesProcessed) ||
+                (result.data.pagesProcessed !== undefined && result.data.pagesProcessed !== lastPagesProcessed) ||
+                (jobResult?.pagesScraped !== undefined && jobResult.pagesScraped !== lastPagesScraped) ||
+                (result.data.pagesScraped !== undefined && result.data.pagesScraped !== lastPagesScraped);
+
+              if (progressChanged || pagesChanged) {
+                pollingService.markChange(); // Reset backoff on change
+                lastProgress = progress;
+                if (jobResult?.pagesProcessed !== undefined) lastPagesProcessed = jobResult.pagesProcessed;
+                else if (result.data.pagesProcessed !== undefined) lastPagesProcessed = result.data.pagesProcessed;
+                if (jobResult?.pagesScraped !== undefined) lastPagesScraped = jobResult.pagesScraped;
+                else if (result.data.pagesScraped !== undefined) lastPagesScraped = result.data.pagesScraped;
+              }
+
+              // Update progress indicator based on job progress
+              if (progress !== undefined) {
+                setRealProgress(Math.round(progress));
+
+                if (jobResult && jobResult.pagesProcessed !== undefined) {
+                  setPagesProcessed(jobResult.pagesProcessed);
+                } else if (result.data.pagesProcessed !== undefined) {
+                  setPagesProcessed(result.data.pagesProcessed);
+                }
+
+                if (jobResult && jobResult.pagesScraped !== undefined) {
+                  setPagesScraped(jobResult.pagesScraped);
+                } else if (result.data.pagesScraped !== undefined) {
+                  setPagesScraped(result.data.pagesScraped);
+                }
+
+                const stepIndex = Math.floor(
+                  (progress / 100) * PROGRESS_STEPS.length
+                );
+                setProgressIndex(Math.min(stepIndex, PROGRESS_STEPS.length - 1));
+              } else if (status === "running") {
+                // Fallback: slowly increment progress if no specific progress reported
+                setProgressIndex((prev) => {
+                  const next = prev + 1;
+                  return next < PROGRESS_STEPS.length - 1 ? next : prev;
+                });
+              }
+
+              if (status === "completed" || (status === "running" && pagesProcessed > 0 && pagesProcessed >= pagesScraped)) {
+                // ✅ Job finished successfully
+                pollingService.stop();
+                setProgressIndex(PROGRESS_STEPS.length - 1);
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+                setAnalysisResult(result.data.result || { success: true, pages: pagesProcessed });
+                setStep("settings");
+                setIsLoading(false);
+              } else if (status === "failed") {
+                pollingService.stop();
+                throw new Error(
+                  result.data.error?.message || "Job processing failed"
+                );
+              } else if (status === "canceled") {
+                pollingService.stop();
+                setIsLoading(false);
+                setStep("input");
+                showInfo("Job was canceled", {
+                  description: "The agent creation process has been stopped.",
+                });
+              }
+            } else {
+              throw new Error(result.error?.message || "Failed to get job status");
+            }
+          } catch (error) {
+            pollingService.stop();
+            const errorMessage =
+              error instanceof Error ? error.message : "Failed to check job status";
+            if (errorMessage !== "Job was canceled") {
+              showError(errorMessage);
             }
             setIsLoading(false);
             setStep("input");
-            showInfo("Job was canceled", {
-              description: "The agent creation process has been stopped.",
-            });
-            return;
           }
-        } else {
-          throw new Error(result.error?.message || "Failed to get job status");
-        }
-      } catch (error) {
-
-        console.error("Error polling job status:", error);
-
-        // Stop polling on error
-        if (pollingIntervalRef.current) {
-          clearInterval(pollingIntervalRef.current);
-          pollingIntervalRef.current = null;
-        }
-
-        const errorMessage =
-          error instanceof Error ? error.message : "Failed to check job status";
-
-        // Don't set error if it's just a cancellation
-        if (errorMessage !== "Job was canceled") {
-          showError(errorMessage);
-        }
-
-        setIsLoading(false);
-        setStep("input");
+        },
+        onError: (error) => {
+          console.error("Polling error:", error);
+        },
       }
-    };
+    );
 
-    // Start polling immediately, then every 500ms for real-time updates
-    poll();
+    // Update enabled state when Realtime status changes
+    pollingService.setEnabled(!isRealtimeActive);
 
-    // Clear existing interval if any
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
+    // Start polling if Realtime is not active
+    if (!isRealtimeActive) {
+      pollingService.start();
     }
-    pollingIntervalRef.current = setInterval(poll, 500); // Fast polling for real-time progress
-  };
+
+    return () => {
+      pollingService.destroy();
+      removeSharedPollingService(`job-status-${currentJobId}`);
+    };
+  }, [currentJobId, isRealtimeActive]);
 
   /**
    * Handle form submission - trigger background job
@@ -351,13 +316,10 @@ function CreateAgentPageContent() {
         );
       }
 
-      // Start polling for job status
+      // Set job ID - polling will start automatically via useEffect
       const jobId = result.data.jobId;
       console.log("Job created with ID:", jobId);
       setCurrentJobId(jobId);
-
-      // Start polling
-      await pollJobStatus(jobId);
     } catch (err) {
       console.error("Analysis error:", err);
       const errorMessage =
@@ -395,11 +357,8 @@ function CreateAgentPageContent() {
       console.error("Error canceling job:", error);
       showError("Failed to cancel job");
     } finally {
-      // Stop polling
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
+      // Stop polling (handled by polling service cleanup)
+      removeSharedPollingService(`job-status-${currentJobId}`);
 
       // Reset state for new attempt
       setIsLoading(false);
@@ -425,23 +384,23 @@ function CreateAgentPageContent() {
 
       {/* Step 1: Input */}
       {step === "input" && (
-        <div className="w-full max-w-2xl space-y-8 text-center">
-          <div className="space-y-3">
-            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400">
+        <div className="w-full max-w-6xl space-y-10 text-center">
+          <div className="space-y-4">
+            <h1 className="text-5xl font-bold tracking-tight sm:text-6xl text-foreground">
               Create New Agent
             </h1>
-            <p className="text-base text-muted-foreground max-w-md mx-auto leading-relaxed">
+            <p className="text-lg text-muted-foreground max-w-xl mx-auto leading-relaxed">
               Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
             </p>
           </div>
 
-          <Card className="border-purple-500/20 shadow-2xl shadow-purple-500/10 bg-card/80 backdrop-blur-sm overflow-hidden">
-            <CardContent className="p-8 space-y-7">
+          <Card className="border border-border/60 shadow-xl bg-card/95 backdrop-blur-xl overflow-hidden">
+            <CardContent className="p-10 space-y-8">
 
               {/* Website URL */}
-              <div className="space-y-2 text-left">
-                <label htmlFor="website-url" className="text-sm font-semibold text-foreground ml-1 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />
+              <div className="space-y-3 text-left">
+                <label htmlFor="website-url" className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary" />
                   Website URL
                 </label>
                 <div className="relative group">
@@ -453,55 +412,65 @@ function CreateAgentPageContent() {
                     placeholder="https://example.com"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    className="h-14 pl-12 text-base bg-secondary/50 border-border/60 focus-visible:ring-0 focus-visible:ring-offset-0 !ring-0 focus:border-primary/60 rounded-xl transition-all placeholder:text-muted-foreground"
+                    className="h-14 pl-12 text-base bg-background border-border focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:ring-offset-0 focus:border-primary rounded-xl transition-all placeholder:text-muted-foreground shadow-sm"
                     disabled={isLoading}
                     autoFocus
                   />
                 </div>
-                <p className="text-[11px] text-muted-foreground ml-1">We'll crawl and index up to 100 pages from this domain.</p>
+                <p className="text-xs text-muted-foreground">We'll crawl and index up to 100 pages from this domain.</p>
               </div>
 
               {/* Agent Personality */}
-              <div className="space-y-3 text-left">
-                <label className="text-sm font-semibold text-foreground ml-1 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 inline-block" />
+              <div className="space-y-4 text-left">
+                <label className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-primary" />
                   Agent Personality
                 </label>
                 <RadioGroup
                   value={selectedRole}
                   onValueChange={(value) => setSelectedRole(value as AgentRole)}
-                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-4"
                   disabled={isLoading}
                 >
                   {AGENT_ROLES.map((role) => {
-                    const _icons: Record<string, React.ReactNode> = {
-                      sales: <Sparkles className="w-4 h-4" />,
-                      support: <Bot className="w-4 h-4" />,
-                      custom: <Sparkles className="w-4 h-4" />,
+                    const icons: Record<string, React.ReactNode> = {
+                      sales: <Sparkles className="w-5 h-5" />,
+                      support: <Bot className="w-5 h-5" />,
+                      custom: <Sparkles className="w-5 h-5" />,
                     };
                     return (
                       <label
                         key={role.id}
                         htmlFor={role.id}
                         className={cn(
-                          "relative flex flex-col gap-2 rounded-xl border p-4 cursor-pointer transition-all duration-200 hover:border-purple-500/50 hover:bg-purple-500/5 select-none",
+                          "relative flex flex-col gap-3 rounded-2xl border-2 p-5 cursor-pointer transition-all duration-300 hover:scale-[1.02] select-none group",
                           selectedRole === role.id
-                            ? "border-purple-500 bg-purple-500/10 ring-1 ring-purple-500/50 shadow-lg shadow-purple-500/10"
-                            : "border-border/50 bg-card"
+                            ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
+                            : "border-border bg-background hover:border-primary/30 hover:bg-accent/50"
                         )}
                       >
                         <RadioGroupItem value={role.id} id={role.id} className="sr-only" />
                         <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1 min-w-0 pr-2">
-                            <p className="font-semibold text-[15px] text-foreground leading-tight">{role.label}</p>
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className={cn(
+                              "w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-300",
+                              selectedRole === role.id
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary"
+                            )}>
+                              {icons[role.id]}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-base text-foreground leading-tight">{role.label}</p>
+                            </div>
                           </div>
                           {selectedRole === role.id && (
-                            <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center shrink-0 mt-0.5">
-                              <Check className="w-3 h-3 text-white" />
+                            <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center shrink-0 shadow-md">
+                              <Check className="w-4 h-4 text-white" />
                             </div>
                           )}
                         </div>
-                        <p className="text-[13px] text-muted-foreground leading-relaxed mt-1">{role.description}</p>
+                        <p className="text-sm text-muted-foreground leading-relaxed">{role.description}</p>
                       </label>
                     );
                   })}
@@ -516,26 +485,28 @@ function CreateAgentPageContent() {
                     transition={{ duration: 0.3, ease: "easeOut" }}
                     className="overflow-hidden"
                   >
-                    <div className="mt-3 rounded-xl border border-purple-500/20 bg-purple-500/5 p-5 space-y-4">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Sparkles className="w-4 h-4 text-purple-400" />
-                        <p className="text-sm font-semibold text-purple-400">Configure your custom persona</p>
+                    <div className="mt-4 rounded-2xl border-2 border-primary/20 bg-primary/5 p-6 space-y-5">
+                      <div className="flex items-center gap-2.5 mb-2">
+                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Sparkles className="w-4 h-4 text-primary" />
+                        </div>
+                        <p className="text-sm font-semibold text-foreground">Configure your custom persona</p>
                       </div>
 
                       {/* Role / Job Title */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">What role should this agent play?</label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">What role should this agent play?</label>
                         <Input
                           placeholder="e.g. Real Estate Advisor, Fitness Coach, Legal Assistant..."
                           value={customPersona.roleName}
                           onChange={(e) => setCustomPersona(p => ({ ...p, roleName: e.target.value }))}
-                          className="h-10 text-sm bg-background/50 border-border/60 focus:border-purple-500/50 rounded-lg"
+                          className="h-11 text-sm bg-background border-border focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-lg"
                         />
                       </div>
 
                       {/* Tone */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Preferred communication tone</label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">Preferred communication tone</label>
                         <div className="flex flex-wrap gap-2">
                           {["Professional", "Friendly", "Casual", "Formal", "Empathetic", "Concise"].map((t) => (
                             <button
@@ -543,10 +514,10 @@ function CreateAgentPageContent() {
                               type="button"
                               onClick={() => setCustomPersona(p => ({ ...p, tone: t.toLowerCase() }))}
                               className={cn(
-                                "px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
+                                "px-4 py-2 rounded-lg text-sm font-medium border transition-all",
                                 customPersona.tone === t.toLowerCase()
-                                  ? "bg-purple-500/15 text-purple-400 border-purple-500/40"
-                                  : "bg-background/50 border-border/50 text-muted-foreground hover:border-purple-500/30 hover:text-foreground"
+                                  ? "bg-primary/15 text-primary border-primary/40 shadow-sm"
+                                  : "bg-background border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
                               )}
                             >
                               {t}
@@ -556,25 +527,25 @@ function CreateAgentPageContent() {
                       </div>
 
                       {/* Key Topics */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Key topics this agent should specialise in</label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">Key topics this agent should specialise in</label>
                         <Input
                           placeholder="e.g. property listings, mortgage advice, market trends..."
                           value={customPersona.keyTopics}
                           onChange={(e) => setCustomPersona(p => ({ ...p, keyTopics: e.target.value }))}
-                          className="h-10 text-sm bg-background/50 border-border/60 focus:border-purple-500/50 rounded-lg"
+                          className="h-11 text-sm bg-background border-border focus:border-primary focus:ring-2 focus:ring-primary/20 rounded-lg"
                         />
                       </div>
 
                       {/* Special Instructions */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">Any special instructions or rules? <span className="opacity-60">(optional)</span></label>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium text-foreground">Any special instructions or rules? <span className="opacity-60">(optional)</span></label>
                         <textarea
                           rows={3}
                           placeholder="e.g. Always recommend booking a consultation. Never discuss competitor products..."
                           value={customPersona.specialInstructions}
                           onChange={(e) => setCustomPersona(p => ({ ...p, specialInstructions: e.target.value }))}
-                          className="w-full rounded-lg border border-border/60 bg-background/50 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-purple-500/50 resize-none transition-colors"
+                          className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 resize-none transition-colors"
                         />
                       </div>
                     </div>
@@ -583,17 +554,18 @@ function CreateAgentPageContent() {
               </div>
 
               <Button
-                className="w-full h-13 text-base font-bold shadow-lg shadow-primary/25 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] mt-2"
+                className="w-full h-14 text-base font-semibold shadow-lg shadow-primary/20 rounded-xl bg-gradient-to-r from-primary via-primary to-purple-600 hover:from-primary/90 hover:via-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] hover:shadow-xl hover:shadow-primary/30 mt-4 flex items-center justify-center gap-2 group"
                 onClick={handleStart}
                 disabled={isLoading}
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" /> Starting...
+                    <Loader2 className="w-5 h-5 animate-spin" /> Starting...
                   </>
                 ) : (
                   <>
-                    Generate Agent <ArrowRight className="w-5 h-5 ml-2" />
+                    Generate Agent
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </>
                 )}
               </Button>

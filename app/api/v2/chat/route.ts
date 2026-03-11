@@ -334,6 +334,15 @@ async function handleStreamingChat(
           settings
         );
 
+        // Get buttons and images for the website
+        const { buttons, images } = await aiService.getButtonsAndImages(
+          context.websiteUrl,
+          message
+        );
+
+        // Add buttons/images to context
+        (context as any).availableActions = { buttons, images };
+
         const hasInterestSignal = await aiService.detectInterestSignalPublic(
           message,
           context.conversationHistory
@@ -341,15 +350,23 @@ async function handleStreamingChat(
 
         const extractedLeadData = aiService.extractLeadDataPublic(message);
 
-        // Send metadata as Data Part (Type 2)
-        const metadata = {
+        // [Task 6.4] Send structured action metadata as a Vercel AI SDK Data Part (2:).
+        // This arrives at the frontend while the AI is still streaming text, so buttons
+        // can be shown immediately (Phase 1). onFinish refines them (Phase 2).
+        const streamMetadata = {
           type: "metadata",
           conversationId,
           contextFound: relevantContent.length > 0,
+          // Stable ID so the frontend can correlate this data part to the right message.
+          // Format: <conversationId>-<turn-count-as-hex>
+          messageId: `${conversationId}-${Date.now().toString(16)}`,
+          // Only include fields that have content to keep the payload small
+          ...(buttons.length > 0 && { buttons }),
+          ...(images.length > 0 && { images }),
         };
 
         try {
-          controller.enqueue(encoder.encode(`2:${JSON.stringify([metadata])}\n`));
+          controller.enqueue(encoder.encode(`2:${JSON.stringify([streamMetadata])}\n`));
           metadataSent = true;
         } catch (e) {
           logger.warn("Failed to send initial metadata - stream may have closed", { error: e, conversationId });

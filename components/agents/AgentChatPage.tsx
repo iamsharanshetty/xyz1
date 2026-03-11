@@ -4,6 +4,9 @@ import { useEffect, useState, useRef } from "react"
 import { useChat } from "@ai-sdk/react"
 
 import ReactMarkdown from "react-markdown"
+import { ActionButton } from "@/components/chat/ActionButton"
+import { MessageImage } from "@/components/chat/MessageImage"
+import { ButtonAction, PageImage } from "@/lib/types/extractions"
 import {
     PromptInput,
     PromptInputTextarea,
@@ -285,9 +288,91 @@ function AgentChatContent({
         return null
     })()
 
+    // Store buttons/images per message ID
+    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[] }>>(new Map());
+
+    // Store the last user message for use in onFinish
+    const lastUserQueryRef = useRef<string>('');
+
     const { messages, input, setInput, append, isLoading } = useChat({
         api: "/api/v2/chat",
-        body: { agentId },
+        body: { agentId, websiteUrl: agentUrl },
+        onFinish: async (message) => {
+            // When message finishes, fetch buttons/images if it's an assistant message
+            if (message.role === 'assistant' && agentUrl) {
+                try {
+                    // Use the stored last user message or get from messages array
+                    const query = lastUserQueryRef.current || messages.filter(m => m.role === 'user').slice(-1)[0]?.content || '';
+
+                    logger.debug('Fetching buttons/images for message', {
+                        messageId: message.id.substring(0, 8),
+                        query: query.substring(0, 50),
+                        websiteUrl: agentUrl
+                    });
+
+                    // Get the last assistant message before this one for context
+                    const previousAssistantMessage = messages
+                        .filter(m => m.role === 'assistant' && m.id !== message.id)
+                        .slice(-1)[0]?.content || '';
+
+                    // Collect all image src URLs already shown across all previous messages
+                    const shownImageUrls: string[] = [];
+                    messageActions.forEach((actions) => {
+                        actions.images?.forEach((img) => {
+                            if (img.src && !shownImageUrls.includes(img.src)) {
+                                shownImageUrls.push(img.src);
+                            }
+                        });
+                    });
+
+                    const response = await fetch('/api/v2/chat/actions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            agentId,
+                            websiteUrl: agentUrl,
+                            query,
+                            previousAssistantMessage,
+                            shownImageUrls,
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch actions: ${response.statusText}`);
+                    }
+
+                    const data = await response.json();
+
+                    logger.debug('Received buttons/images data', {
+                        messageId: message.id.substring(0, 8),
+                        buttonsCount: data.buttons?.length || 0,
+                        imagesCount: data.images?.length || 0
+                    });
+
+                    if ((data.buttons && data.buttons.length > 0) || (data.images && data.images.length > 0)) {
+                        setMessageActions(prev => {
+                            const newMap = new Map(prev);
+                            newMap.set(message.id, {
+                                buttons: data.buttons || [],
+                                images: data.images || [],
+                            });
+                            logger.debug('Updated messageActions', {
+                                messageId: message.id.substring(0, 8),
+                                totalActions: newMap.size
+                            });
+                            return newMap;
+                        });
+                    } else {
+                        logger.debug('No buttons/images found for query', { query: query.substring(0, 50) });
+                    }
+                } catch (err) {
+                    logger.error('Failed to fetch actions:', {
+                        error: err instanceof Error ? err.message : String(err),
+                        messageId: message.id.substring(0, 8)
+                    });
+                }
+            }
+        },
     })
 
     const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -300,6 +385,9 @@ function AgentChatContent({
     const handleSubmit = async (text?: string) => {
         const content = (text ?? input).trim()
         if (!content || isLoading) return
+
+        // Store the user's query for use in onFinish callback
+        lastUserQueryRef.current = content;
 
         if (isAnonymousUser) {
             if (anonymousMessageCount >= 5) {
@@ -936,18 +1024,42 @@ function AgentChatContent({
                                                 }}
                                             >
                                                 {m.role === 'assistant' ? (
-                                                    <div
-                                                        className={cn(
-                                                            "prose max-w-none prose-p:my-2 font-medium text-base",
-                                                            !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
-                                                        )}
-                                                        style={{
-                                                            fontFamily: bodyFontFamily,
-                                                            fontSize: '16px'
-                                                        }}
-                                                    >
-                                                        <ReactMarkdown>{m.content}</ReactMarkdown>
-                                                    </div>
+                                                    <>
+                                                        <div
+                                                            className={cn(
+                                                                "prose max-w-none prose-p:my-2 font-medium text-base",
+                                                                !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
+                                                            )}
+                                                            style={{
+                                                                fontFamily: bodyFontFamily,
+                                                                fontSize: '16px'
+                                                            }}
+                                                        >
+                                                            <ReactMarkdown>{m.content}</ReactMarkdown>
+                                                        </div>
+                                                        {/* Render buttons and images from messageActions */}
+                                                        {(() => {
+                                                            const actions = messageActions.get(m.id);
+                                                            return (
+                                                                <>
+                                                                    {actions?.buttons && actions.buttons.length > 0 && (
+                                                                        <div className="mt-4 flex flex-wrap gap-2">
+                                                                            {actions.buttons.map((button: ButtonAction, idx: number) => (
+                                                                                <ActionButton key={idx} button={button} />
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                    {actions?.images && actions.images.length > 0 && (
+                                                                        <div className="mt-4 space-y-3">
+                                                                            {actions.images.map((image: PageImage, idx: number) => (
+                                                                                <MessageImage key={idx} image={image} />
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                </>
+                                                            );
+                                                        })()}
+                                                    </>
                                                 ) : (
                                                     <div className="whitespace-pre-wrap font-medium">{m.content}</div>
                                                 )}

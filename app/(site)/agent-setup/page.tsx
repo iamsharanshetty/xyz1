@@ -144,7 +144,8 @@ export default function AgentSetupPage() {
 
     // Start polling immediately
     poll();
-    pollingIntervalRef.current = setInterval(poll, 5000); // Poll every 5 seconds
+    // Poll every 5 seconds (already reasonable, but could be increased to 8-10s if Realtime is working)
+    pollingIntervalRef.current = setInterval(poll, 5000);
   };
 
   /**
@@ -307,7 +308,8 @@ export default function AgentSetupPage() {
 
     // Start polling immediately
     poll();
-    pollingIntervalRef.current = setInterval(poll, 2000); // Poll every 2 seconds
+    // Poll every 3 seconds (increased from 2s to reduce load)
+    pollingIntervalRef.current = setInterval(poll, 3000);
   };
 
   /**

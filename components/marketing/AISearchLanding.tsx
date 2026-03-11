@@ -272,33 +272,33 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
 
             <AnimatedGridPattern
                 numSquares={60}
-                maxOpacity={0.1}
+                maxOpacity={0.05}
                 duration={3}
                 repeatDelay={1}
                 className={cn(
                     "z-0",
                     "[mask-image:radial-gradient(600px_circle_at_center,white,transparent)]",
-                    "inset-x-0 inset-y-[-20%] h-[140%] skew-y-12 opacity-40 dark:opacity-20 flex-none",
+                    "inset-x-0 inset-y-[-20%] h-[140%] skew-y-12 opacity-30 dark:opacity-15 flex-none",
                 )}
             />
 
             <Particles
                 className="absolute inset-0 z-10"
-                quantity={80}
+                quantity={50}
                 ease={80}
                 color={color}
                 refresh
             />
 
             <main className={cn(
-                "transition-all duration-500 ease-in-out w-full max-w-4xl mx-auto",
+                "transition-all duration-500 ease-in-out w-full max-w-5xl mx-auto",
                 messages.length === 0
-                    ? "relative z-10 h-full flex flex-col items-center justify-center"
+                    ? "relative z-10 h-full flex flex-col items-center justify-center px-4"
                     : "fixed top-28 bottom-24 left-0 right-0 z-10 overflow-y-auto scrollbar-hide px-4"
             )}>
                 <div className={cn(
                     "w-full transition-all duration-500 flex flex-col mx-auto",
-                    messages.length === 0 ? "max-w-2xl px-6 md:px-0 space-y-10" : "max-w-3xl pb-4"
+                    messages.length === 0 ? "max-w-3xl px-6 md:px-0 space-y-12" : "max-w-3xl pb-4"
                 )}>
                     {/* Hero text */}
                     <AnimatePresence mode="wait">
@@ -307,16 +307,28 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                 initial={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -40, scale: 0.95 }}
                                 transition={{ duration: 0.5, ease: "easeInOut" }}
-                                className="text-center space-y-4 mb-4"
+                                className="text-center space-y-5 mb-12"
                             >
-                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-primary/20 blur-[100px] rounded-full -z-10 pointer-events-none" />
-                                <BlurIn
-                                    word="Type in Your Website's URL"
-                                    className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground drop-shadow-sm"
-                                />
-                                <div className="mt-4 text-lg text-muted-foreground font-medium max-w-2xl mx-auto px-4">
-                                    <BlurredStagger text="And watch how Alenta turns your dead website into a LIVE AGENT" />
-                                </div>
+                                {/* Subtle glow effect */}
+                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-primary/10 blur-[100px] rounded-full -z-10 pointer-events-none" />
+                                
+                                <motion.div
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.1, duration: 0.5, ease: "easeOut" }}
+                                >
+                                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold tracking-tight text-foreground whitespace-nowrap">
+                                        Type in Your Website's URL
+                                    </h1>
+                                </motion.div>
+                                <motion.div
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.2, duration: 0.5, ease: "easeOut" }}
+                                    className="mt-6 text-lg md:text-xl text-muted-foreground font-normal max-w-2xl mx-auto leading-relaxed"
+                                >
+                                    And watch how Alenta turns your dead website into a <span className="font-medium text-foreground">LIVE AGENT</span>
+                                </motion.div>
                             </motion.div>
                         )}
                     </AnimatePresence>
@@ -335,10 +347,10 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         m.role === 'user' ? "justify-end" : "justify-start"
                                     )}>
                                         <div className={cn(
-                                            "max-w-[85%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed break-words",
+                                            "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed break-words shadow-sm transition-all",
                                             m.role === 'user'
-                                                ? "bg-primary text-primary-foreground rounded-br-sm"
-                                                : "bg-white/5 dark:bg-zinc-800/50 text-foreground rounded-bl-sm"
+                                                ? "bg-foreground text-background rounded-br-sm"
+                                                : "bg-muted/50 backdrop-blur-sm text-foreground rounded-bl-sm border border-border"
                                         )}>
                                             {m.role === 'assistant' ? (
                                                 <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-zinc-100 dark:prose-pre:bg-zinc-900 prose-pre:p-2 prose-pre:rounded-md">
@@ -376,11 +388,11 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                             transition={{ duration: 0.3 }}
                                             className="w-full flex justify-start"
                                         >
-                                            <div className="max-w-md w-full p-4 bg-gradient-to-br from-purple-50 to-indigo-50 dark:from-purple-950/30 dark:to-indigo-950/30 rounded-2xl shadow-lg">
-                                                <form onSubmit={handleUrlSubmit} className="space-y-3">
-                                                    <div className="flex items-center gap-2 mb-2">
-                                                        <Globe className="size-5 text-primary dark:text-purple-400" />
-                                                        <label className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                                            <div className="max-w-md w-full p-5 bg-background/80 backdrop-blur-xl rounded-2xl shadow-lg border border-border">
+                                                <form onSubmit={handleUrlSubmit} className="space-y-4">
+                                                    <div className="flex items-center gap-2.5 mb-3">
+                                                        <Globe className="size-5 text-muted-foreground" />
+                                                        <label className="text-sm font-medium text-foreground">
                                                             Enter your website URL
                                                         </label>
                                                     </div>
@@ -390,19 +402,24 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                                             value={websiteUrl}
                                                             onChange={(e) => setWebsiteUrl(e.target.value)}
                                                             placeholder="https://example.com"
-                                                            className="flex-1 px-4 py-2.5 rounded-lg bg-white dark:bg-zinc-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                                                            className="flex-1 px-4 py-2.5 rounded-lg bg-background text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-ring outline-none transition-all border border-border text-sm"
                                                             required
                                                             autoFocus
                                                         />
-                                                        <NeonSubmitButton
+                                                        <button
                                                             type="submit"
-                                                            variant="solid"
-                                                            className="px-6 py-2.5"
+                                                            className={cn(
+                                                                "px-4 py-2.5 rounded-lg bg-foreground text-background",
+                                                                "transition-all duration-200 hover:opacity-90 active:scale-95",
+                                                                "flex items-center justify-center gap-2 text-sm font-medium",
+                                                                "shadow-sm hover:shadow-md"
+                                                            )}
                                                         >
+                                                            Continue
                                                             <ArrowRight className="size-4" />
-                                                        </NeonSubmitButton>
+                                                        </button>
                                                     </div>
-                                                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                                                    <p className="text-xs text-muted-foreground">
                                                         {user ? "We'll analyze your website and set up your AI agent" : "You'll need to log in to continue"}
                                                     </p>
                                                 </form>
@@ -423,21 +440,24 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                     )}>
                         <motion.div
                             layout
-                            className="w-full max-w-2xl"
+                            className="w-full max-w-3xl"
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.2, duration: 0.6 }}
                         >
                             <PromptInput
                                 value={input}
                                 onValueChange={setInput}
                                 isLoading={isLoading}
                                 onSubmit={handleSubmit}
-                                className="p-1.5 border-white/20 dark:border-white/10 bg-white/80 dark:bg-black/60 backdrop-blur-2xl rounded-2xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 transition-all hover:bg-white/90 dark:hover:bg-black/70"
+                                className="p-1.5 border border-border bg-background/80 backdrop-blur-xl rounded-2xl shadow-sm transition-all hover:shadow-md hover:border-border/80"
                             >
                                 <div className="relative flex-1 flex items-center">
                                     <PromptInputTextarea
-                                        className="text-sm py-0.5 px-2 z-10 bg-transparent"
+                                        className="text-base py-2 px-4 z-10 bg-transparent placeholder:text-muted-foreground"
                                     />
                                     {!input && (
-                                        <div className="absolute left-2 pointer-events-none text-slate-400 dark:text-zinc-500 text-sm">
+                                        <div className="absolute left-4 pointer-events-none text-muted-foreground text-base">
                                             <TextLoop interval={3}>
                                                 {[
                                                     "Ask Alenta AI anything..",
@@ -452,23 +472,27 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         </div>
                                     )}
                                 </div>
-                                <PromptInputActions className="justify-end pt-1.5 px-1">
+                                <PromptInputActions className="justify-end pt-1.5 px-1.5">
                                     <PromptInputAction
                                         tooltip={isLoading ? "Generating..." : "Send"}
                                     >
-                                        <NeonButton
-                                            size="icon"
-                                            variant="solid"
-                                            className="h-8 w-8 rounded-lg bg-primary hover:bg-primary/90 transition-all shadow-md hover:scale-105 active:scale-95 border-none"
+                                        <button
                                             onClick={handleSubmit}
                                             disabled={!input.trim() && !isLoading}
+                                            className={cn(
+                                                "h-9 w-9 rounded-lg bg-foreground text-background",
+                                                "flex items-center justify-center",
+                                                "transition-all duration-200 hover:scale-105 active:scale-95",
+                                                "disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100",
+                                                "shadow-sm hover:shadow-md"
+                                            )}
                                         >
                                             {isLoading ? (
-                                                <Square className="size-3.5 fill-current" />
+                                                <Square className="size-4 fill-current" />
                                             ) : (
-                                                <ArrowUp className="size-4 text-white" />
+                                                <ArrowUp className="size-4" />
                                             )}
-                                        </NeonButton>
+                                        </button>
                                     </PromptInputAction>
                                 </PromptInputActions>
                             </PromptInput>
@@ -480,7 +504,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         initial={{ opacity: 0 }}
                                         animate={{ opacity: 1 }}
                                         exit={{ opacity: 0, height: 0 }}
-                                        transition={{ duration: 0.3 }}
+                                        transition={{ duration: 0.3, delay: 0.3 }}
                                         className="relative pt-4 w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,white_15%,white_85%,transparent)]"
                                     >
                                         <motion.div
@@ -499,13 +523,19 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                         >
                                             {/* Render suggestions 4 times for seamless infinite loop */}
                                             {[...suggestions, ...suggestions, ...suggestions, ...suggestions].map((s, i) => (
-                                                <div
+                                                <motion.button
                                                     key={i}
-                                                    className="flex items-center gap-2 px-5 py-2.5 bg-white/60 dark:bg-zinc-900/50 backdrop-blur-sm whitespace-nowrap shadow-sm transition-all border border-slate-200/50 dark:border-zinc-700/50 rounded-full cursor-default select-none"
+                                                    whileHover={{ scale: 1.02, y: -2 }}
+                                                    whileTap={{ scale: 0.98 }}
+                                                    onClick={() => {
+                                                        setInput(s.text)
+                                                        handleSubmit()
+                                                    }}
+                                                    className="flex items-center gap-2.5 px-4 py-2.5 bg-background/60 backdrop-blur-sm whitespace-nowrap shadow-sm transition-all border border-border rounded-full cursor-pointer select-none hover:bg-background/80 hover:shadow-md hover:border-border/80 group"
                                                 >
-                                                    <s.icon className="size-4 text-muted-foreground" />
-                                                    <span className="text-sm font-medium text-muted-foreground">{s.text}</span>
-                                                </div>
+                                                    <s.icon className="size-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                                                    <span className="text-sm font-medium text-foreground">{s.text}</span>
+                                                </motion.button>
                                             ))}
                                         </motion.div>
                                     </motion.div>

@@ -1,0 +1,447 @@
+/**
+ * Image Extractor Service
+ * Extracts images from web pages and classifies them
+ */
+
+import * as cheerio from "cheerio";
+import { Page } from "puppeteer";
+import { PageImage, ImageType } from "../types/extractions";
+import { logger } from "@/lib/utils/logger";
+
+export class ImageExtractor {
+  private readonly MIN_IMAGE_SIZE = 50; // Minimum width/height in pixels
+  private readonly MAX_IMAGE_SIZE = 10000; // Maximum width/height in pixels
+
+  /**
+   * Extract images from HTML using Cheerio (for HTTP scraper)
+   */
+  extractFromHTML(html: string, baseUrl: string): PageImage[] {
+    const $ = cheerio.load(html);
+    const images: PageImage[] = [];
+
+    try {
+      // Extract <img> tags
+      $('img').each((_, element) => {
+        const $el = $(element);
+        const src = this.getImageSrc($el, baseUrl);
+        
+        if (src && this.isValidImage(src)) {
+          const image = this.createPageImage(
+            src,
+            $el.attr('alt') || '',
+            $el.attr('title') || '',
+            this.getContext($el),
+            this.getImageDimensions($el),
+            baseUrl
+          );
+          if (image) images.push(image);
+        }
+      });
+
+      // Extract images from <picture> elements
+      $('picture source').each((_, element) => {
+        const $el = $(element);
+        const srcset = $el.attr('srcset');
+        if (srcset) {
+          // Extract first URL from srcset
+          const firstUrl = srcset.split(',')[0].trim().split(' ')[0];
+          const src = this.resolveUrl(firstUrl, baseUrl);
+          
+          if (src && this.isValidImage(src)) {
+            const image = this.createPageImage(
+              src,
+              '',
+              '',
+              this.getContext($el),
+              undefined,
+              baseUrl
+            );
+            if (image) images.push(image);
+          }
+        }
+      });
+
+      // Extract background images from inline styles (limited)
+      $('[style*="background-image"]').each((_, element) => {
+        const $el = $(element);
+        const style = $el.attr('style') || '';
+        const match = style.match(/url\(['"]?([^'")]+)['"]?\)/);
+        
+        if (match && match[1]) {
+          const src = this.resolveUrl(match[1], baseUrl);
+          if (src && this.isValidImage(src)) {
+            const image = this.createPageImage(
+              src,
+              '',
+              '',
+              this.getContext($el),
+              undefined,
+              baseUrl
+            );
+            if (image) images.push(image);
+          }
+        }
+      });
+
+    } catch (error) {
+      logger.warn("Error extracting images from HTML", { error });
+    }
+
+    // Filter and deduplicate images
+    return this.filterAndDeduplicateImages(images);
+  }
+
+  /**
+   * Extract images from page using Puppeteer (for Browser scraper)
+   * This allows us to get actual image dimensions and handle lazy-loaded images
+   */
+  async extractFromPage(page: Page, baseUrl: string): Promise<PageImage[]> {
+    try {
+      const images = await page.evaluate((baseUrl) => {
+        const results: PageImage[] = [];
+
+        // Helper to resolve URLs
+        const resolveUrl = (url: string, base: string): string => {
+          try {
+            return new URL(url, base).href;
+          } catch {
+            return url;
+          }
+        };
+
+        // Helper to check if URL is valid image
+        const isValidImage = (url: string): boolean => {
+          const lower = url.toLowerCase();
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+          return imageExtensions.some(ext => lower.includes(ext)) || 
+                 lower.includes('image') ||
+                 lower.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i);
+        };
+
+        // Helper to get context
+        const getContext = (el: Element): string => {
+          const parent = el.closest('section, article, div[class*="content"], div[class*="card"], figure');
+          if (parent) {
+            const text = parent.textContent?.trim() || '';
+            return text.substring(0, 200);
+          }
+          return '';
+        };
+
+        // Helper to classify image type
+        const classifyImage = (src: string, alt: string, context: string): { type: string; confidence: number } => {
+          const lowerSrc = src.toLowerCase();
+          const lowerAlt = alt.toLowerCase();
+          const lowerContext = context.toLowerCase();
+
+          // Logo
+          if (lowerSrc.includes('logo') || lowerAlt.includes('logo') || 
+              lowerSrc.includes('brand') || lowerAlt.includes('brand')) {
+            return { type: 'logo', confidence: 0.9 };
+          }
+
+          // Hero/Banner
+          if (lowerSrc.includes('hero') || lowerAlt.includes('hero') ||
+              lowerSrc.includes('banner') || lowerAlt.includes('banner') ||
+              lowerSrc.includes('header') || lowerAlt.includes('header')) {
+            return { type: 'hero', confidence: 0.85 };
+          }
+
+          // Product
+          if (lowerSrc.includes('product') || lowerAlt.includes('product') ||
+              lowerContext.includes('product') || lowerContext.includes('buy') ||
+              lowerContext.includes('price')) {
+            return { type: 'product', confidence: 0.85 };
+          }
+
+          // Decorative — only flag obvious tracking/icon assets, not images with empty alt
+          if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') ||
+              lowerSrc.includes('tracking') || lowerSrc.includes('spacer') ||
+              lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
+            return { type: 'decorative', confidence: 0.7 };
+          }
+
+          // Content (default for meaningful images)
+          return { type: 'content', confidence: 0.8 };
+        };
+
+        // Extract <img> tags
+        document.querySelectorAll('img').forEach((el) => {
+          const img = el as HTMLImageElement;
+          let src = img.src || img.getAttribute('data-src') || 
+                   img.getAttribute('data-lazy-src') ||
+                   img.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0];
+
+          if (!src) return;
+
+          // Resolve relative URLs
+          src = resolveUrl(src, baseUrl);
+
+          if (!isValidImage(src)) return;
+
+          // Get dimensions
+          const width = img.naturalWidth || img.width || undefined;
+          const height = img.naturalHeight || img.height || undefined;
+
+          // Filter out very small images (likely icons/tracking pixels)
+          if (width && width < 50 && height && height < 50) return;
+
+          const alt = img.alt || '';
+          const title = img.title || '';
+          const context = getContext(el);
+          const classification = classifyImage(src, alt, context);
+
+          results.push({
+            src,
+            alt,
+            title,
+            type: classification.type as ImageType,
+            context,
+            dimensions: width && height ? { width, height } : undefined,
+            metadata: {
+              confidence: classification.confidence,
+            },
+          });
+        });
+
+        // Extract images from <picture> elements
+        document.querySelectorAll('picture source').forEach((el) => {
+          const source = el as HTMLSourceElement;
+          const srcset = source.srcset;
+          if (srcset) {
+            const firstUrl = srcset.split(',')[0].trim().split(' ')[0];
+            const src = resolveUrl(firstUrl, baseUrl);
+            
+            if (isValidImage(src)) {
+              const context = getContext(el);
+              const classification = classifyImage(src, '', context);
+              
+              results.push({
+                src,
+                alt: '',
+                type: classification.type as ImageType,
+                context,
+                metadata: {
+                  confidence: classification.confidence,
+                },
+              });
+            }
+          }
+        });
+
+        return results;
+      }, baseUrl);
+
+      // Filter and deduplicate
+      return this.filterAndDeduplicateImages(images);
+    } catch (error) {
+      logger.warn("Error extracting images from page", { error });
+      return [];
+    }
+  }
+
+  /**
+   * Create a PageImage object
+   */
+  private createPageImage(
+    src: string,
+    alt: string,
+    title: string,
+    context: string,
+    dimensions?: { width?: number; height?: number },
+    baseUrl?: string
+  ): PageImage | null {
+    if (!src || !this.isValidImage(src)) return null;
+
+    const resolvedSrc = this.resolveUrl(src, baseUrl || '');
+    const classification = this.classifyImage(resolvedSrc, alt, context);
+
+    // Filter out decorative images that are too small
+    if (classification.type === 'decorative') {
+      if (dimensions) {
+        const { width, height } = dimensions;
+        if (width && width < this.MIN_IMAGE_SIZE && height && height < this.MIN_IMAGE_SIZE) {
+          return null;
+        }
+      }
+    }
+
+    return {
+      src: resolvedSrc,
+      alt: alt || '',
+      title: title || '',
+      type: classification.type,
+      context,
+      dimensions,
+      metadata: {
+        confidence: classification.confidence,
+      },
+    };
+  }
+
+  /**
+   * Classify image type based on src, alt, and context
+   */
+  private classifyImage(src: string, alt: string, context: string): { type: ImageType; confidence: number } {
+    const lowerSrc = src.toLowerCase();
+    const lowerAlt = alt.toLowerCase();
+    const lowerContext = context.toLowerCase();
+
+    // Logo
+    if (lowerSrc.includes('logo') || lowerAlt.includes('logo') || 
+        lowerSrc.includes('brand') || lowerAlt.includes('brand')) {
+      return { type: 'logo', confidence: 0.9 };
+    }
+
+    // Hero/Banner
+    if (lowerSrc.includes('hero') || lowerAlt.includes('hero') ||
+        lowerSrc.includes('banner') || lowerAlt.includes('banner') ||
+        lowerSrc.includes('header') || lowerAlt.includes('header')) {
+      return { type: 'hero', confidence: 0.85 };
+    }
+
+    // Product
+    if (lowerSrc.includes('product') || lowerAlt.includes('product') ||
+        lowerContext.includes('product') || lowerContext.includes('buy') ||
+        lowerContext.includes('price')) {
+      return { type: 'product', confidence: 0.85 };
+    }
+
+    // Decorative (icons, tracking pixels, spacers) — do NOT mark as decorative
+    // just because alt text is empty. Many real photos lack alt text.
+    if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') ||
+        lowerSrc.includes('tracking') || lowerSrc.includes('spacer') ||
+        lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
+      return { type: 'decorative', confidence: 0.7 };
+    }
+
+    // Content (default for meaningful images)
+    return { type: 'content', confidence: 0.8 };
+  }
+
+  /**
+   * Get image source, handling lazy-loading attributes
+   */
+  private getImageSrc($el: cheerio.Cheerio<cheerio.Element>, baseUrl: string): string | null {
+    const src = $el.attr('src') || 
+                $el.attr('data-src') || 
+                $el.attr('data-lazy-src') ||
+                $el.attr('data-original');
+    
+    if (!src) return null;
+
+    // Handle srcset - take first URL
+    if (src.includes(',')) {
+      const firstUrl = src.split(',')[0].trim().split(' ')[0];
+      return this.resolveUrl(firstUrl, baseUrl);
+    }
+
+    return this.resolveUrl(src, baseUrl);
+  }
+
+  /**
+   * Get image dimensions from attributes
+   */
+  private getImageDimensions($el: cheerio.Cheerio<cheerio.Element>): { width?: number; height?: number } | undefined {
+    const width = $el.attr('width');
+    const height = $el.attr('height');
+    
+    if (width || height) {
+      return {
+        width: width ? parseInt(width, 10) : undefined,
+        height: height ? parseInt(height, 10) : undefined,
+      };
+    }
+    
+    return undefined;
+  }
+
+  /**
+   * Get surrounding context for an element
+   */
+  private getContext($el: cheerio.Cheerio<cheerio.Element>): string {
+    const parent = $el.closest('section, article, div[class*="content"], div[class*="card"], figure');
+    if (parent.length) {
+      const text = parent.text().trim();
+      return text.substring(0, 200);
+    }
+    return '';
+  }
+
+  /**
+   * Resolve relative URL to absolute
+   */
+  private resolveUrl(url: string, baseUrl: string): string {
+    try {
+      // Remove query params and fragments for cleaner URLs
+      const cleanUrl = url.split('?')[0].split('#')[0];
+      return new URL(cleanUrl, baseUrl).href;
+    } catch {
+      return url;
+    }
+  }
+
+  /**
+   * Check if URL is a valid image
+   */
+  private isValidImage(url: string): boolean {
+    const lower = url.toLowerCase();
+    
+    // Skip data URIs (too large, not useful)
+    if (url.startsWith('data:')) return false;
+    
+    // Skip tracking pixels and very small images
+    if (lower.includes('pixel') || lower.includes('tracking') || 
+        lower.includes('spacer') || lower.includes('1x1')) {
+      return false;
+    }
+
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+    return imageExtensions.some(ext => lower.includes(ext)) || 
+           lower.includes('image') ||
+           lower.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i);
+  }
+
+  /**
+   * Filter and deduplicate images
+   */
+  private filterAndDeduplicateImages(images: PageImage[]): PageImage[] {
+    const seen = new Map<string, PageImage>();
+    const filtered: PageImage[] = [];
+
+    for (const image of images) {
+      // Skip very small decorative images
+      if (image.type === 'decorative' && image.dimensions) {
+        const { width, height } = image.dimensions;
+        if (width && width < this.MIN_IMAGE_SIZE && height && height < this.MIN_IMAGE_SIZE) {
+          continue;
+        }
+      }
+
+      // Deduplicate by src
+      const key = image.src.split('?')[0].split('#')[0]; // Remove query params
+      if (!seen.has(key)) {
+        seen.set(key, image);
+        filtered.push(image);
+      } else {
+        // Keep the one with better metadata
+        const existing = seen.get(key)!;
+        const existingConfidence = existing.metadata?.confidence || 0;
+        const newConfidence = image.metadata?.confidence || 0;
+        
+        if (newConfidence > existingConfidence || 
+            (image.alt && !existing.alt) ||
+            (image.dimensions && !existing.dimensions)) {
+          seen.set(key, image);
+          // Replace in filtered array
+          const index = filtered.findIndex(img => img.src === existing.src);
+          if (index >= 0) {
+            filtered[index] = image;
+          }
+        }
+      }
+    }
+
+    return filtered;
+  }
+}

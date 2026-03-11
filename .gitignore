@@ -50,9 +50,10 @@ app/api/test-parser/route.ts
 
 .trigger
 
-
 # Build artifacts & debug logs
 build.log
 full_tsc_errors*.txt
 tsc_err*.txt
 tsc_errors*.txt
+
+.pnpm-store/
