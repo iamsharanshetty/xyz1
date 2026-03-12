@@ -44,7 +44,7 @@ export async function getAgentKnowledgeBase(agentId: string) {
             // Query with both variants (with and without trailing slash) to handle any stored mismatches
             const { data, error } = await supabase
                 .from('website_embeddings')
-                .select('page_url, created_at, metadata')
+                .select('page_url, created_at, metadata->title, metadata->sourceType, metadata->originalName, metadata->agentId')
                 .in('website_url', [urlWithSlash, urlWithoutSlash])
                 .order('created_at', { ascending: false });
 
@@ -57,9 +57,9 @@ export async function getAgentKnowledgeBase(agentId: string) {
 
         // 3. Fetch distinct files for this Agent (uploaded docs)
         // Files have metadata->>agentId = agentId and metadata->>sourceType = 'file'
-        const { data: fileEmbeddings, error: _fileError } = await supabase
+        const { data: fileEmbeddings } = await supabase
             .from('website_embeddings')
-            .select('page_url, created_at, metadata')
+            .select('page_url, created_at, metadata->title, metadata->sourceType, metadata->originalName, metadata->agentId')
             .eq('metadata->>agentId', agentId)
             .eq('metadata->>sourceType', 'file')
             .order('created_at', { ascending: false });
@@ -80,7 +80,7 @@ export async function getAgentKnowledgeBase(agentId: string) {
             const url = (item.page_url || "").toLowerCase();
 
             // Skip static assets (only for web, files might have these extensions but handled by sourceType)
-            const isFile = (item.metadata as any)?.sourceType === 'file';
+            const isFile = (item.sourceType) === 'file';
 
             if (!isFile && (
                 url.includes('/_next/static/') ||
@@ -93,10 +93,10 @@ export async function getAgentKnowledgeBase(agentId: string) {
             if (item.page_url && !uniquePages.has(item.page_url)) {
                 uniquePages.set(item.page_url, {
                     url: item.page_url,
-                    title: item.metadata?.title || 'Untitled',
+                    title: item.title || 'Untitled',
                     scrapedAt: item.created_at,
-                    sourceType: (item.metadata as any)?.sourceType || 'web',
-                    originalName: (item.metadata as any)?.originalName
+                    sourceType: item.sourceType || 'web',
+                    originalName: item.originalName
                 });
             }
         });
@@ -160,7 +160,7 @@ export async function getAgentMediaAssets(agentId: string): Promise<{
     const serviceClient = createServiceClient();
     const { data, error } = await serviceClient
         .from('website_embeddings')
-        .select('page_url, metadata')
+        .select('page_url, metadata->buttons, metadata->images')
         .in('website_url', [urlWithSlash, urlWithoutSlash]);
 
     if (error) {
@@ -173,10 +173,11 @@ export async function getAgentMediaAssets(agentId: string): Promise<{
     const images: ScrapedImage[] = [];
 
     for (const row of data || []) {
-        const meta = (row.metadata || {}) as any;
+        const buttonsAttr = row.buttons as any;
+        const imagesAttr = row.images as any;
 
-        if (Array.isArray(meta.buttons)) {
-            for (const b of meta.buttons) {
+        if (Array.isArray(buttonsAttr)) {
+            for (const b of buttonsAttr) {
                 const key = `${b.text}_${b.href || ''}`;
                 if (!seenButtons.has(key)) {
                     seenButtons.set(key, true);
@@ -185,8 +186,8 @@ export async function getAgentMediaAssets(agentId: string): Promise<{
             }
         }
 
-        if (Array.isArray(meta.images)) {
-            for (const img of meta.images) {
+        if (Array.isArray(imagesAttr)) {
+            for (const img of imagesAttr) {
                 if (!seenImages.has(img.src)) {
                     seenImages.add(img.src);
                     images.push({ src: img.src, alt: img.alt, type: img.type, pageUrl: row.page_url });

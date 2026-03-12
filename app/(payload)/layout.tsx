@@ -8,11 +8,10 @@ import React from 'react'
 import { importMap } from './admin/importMap'
 import { serverFunction } from './admin/serverFunction'
 
-export async function generateMetadata({ params, searchParams }: {
+export async function generateMetadata({ params }: {
     params: Promise<any>
-    searchParams: Promise<any>
 }): Promise<Metadata> {
-    return generatePageMetadata({ config: configPromise, params, searchParams })
+    return generatePageMetadata({ config: configPromise, params })
 }
 
 const Layout = ({ children }: { children: React.ReactNode }) => {

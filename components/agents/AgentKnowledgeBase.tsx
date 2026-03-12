@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/Card';
 import { Label } from '@/components/ui/Label';
 import { Loader2, RefreshCw, Globe, FileText, CheckCircle, ExternalLink, Upload, Trash2, File as FileIcon, Image as ImageIcon, MousePointer, ChevronDown, ChevronUp } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
 import { updateAgentSettings } from '@/lib/actions/agents';
 import { getAgentKnowledgeBase, getAgentMediaAssets, type ScrapedButton, type ScrapedImage } from '@/lib/actions/knowledge-base';
 import { uploadFile, deleteFile } from '@/lib/actions/files';
@@ -461,7 +462,7 @@ function ScrapedImagesCard({
                                     />
                                     <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                                         {img.type && (
-                                            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${typeColor[img.type] || typeColor.content}`}>
+                                            <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${typeColor[img.type as string] || typeColor.content}`}>
                                                 {img.type}
                                             </Badge>
                                         )}

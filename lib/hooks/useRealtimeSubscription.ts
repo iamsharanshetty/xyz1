@@ -17,13 +17,13 @@ export interface UseRealtimeSubscriptionOptions {
   enabled?: boolean;
 }
 
-export function useRealtimeSubscription(options: UseRealtimeSubscriptionOptions) {
+export function useRealtimeSubscription({ channelName, table, filter, event = 'UPDATE', onUpdate, enabled }: UseRealtimeSubscriptionOptions) {
   const [status, setStatus] = useState<RealtimeStatus>('PENDING');
   const [isActive, setIsActive] = useState(false);
   const channelRef = useRef<RealtimeChannel | null>(null);
 
   useEffect(() => {
-    if (options.enabled === false) {
+    if (enabled === false) {
       setStatus('CLOSED');
       setIsActive(false);
       return;
@@ -31,24 +31,24 @@ export function useRealtimeSubscription(options: UseRealtimeSubscriptionOptions)
 
     const supabase = createClient();
     const channel = supabase
-      .channel(options.channelName)
+      .channel(channelName)
       .on(
-        'postgres_changes',
+        'postgres_changes' as any,
         {
-          event: options.event || 'UPDATE',
+          event: event,
           schema: 'public',
-          table: options.table,
-          filter: options.filter,
+          table: table,
+          filter: filter,
         },
-        (payload) => {
-          if (options.onUpdate) {
-            options.onUpdate(payload);
+        (payload: any) => {
+          if (onUpdate) {
+            onUpdate(payload);
           }
         }
       )
       .subscribe((subscriptionStatus, err) => {
         if (err) {
-          console.error(`[Realtime ${options.channelName}] Error:`, err);
+          console.error(`[Realtime ${channelName}] Error:`, err);
           setStatus('CHANNEL_ERROR');
           setIsActive(false);
           return;
@@ -58,13 +58,13 @@ export function useRealtimeSubscription(options: UseRealtimeSubscriptionOptions)
         setIsActive(subscriptionStatus === 'SUBSCRIBED');
 
         if (subscriptionStatus === 'SUBSCRIBED') {
-          console.log(`✅ [Realtime ${options.channelName}] Successfully subscribed`);
+          console.log(`✅ [Realtime ${channelName}] Successfully subscribed`);
         } else if (subscriptionStatus === 'CHANNEL_ERROR') {
-          console.error(`❌ [Realtime ${options.channelName}] Channel error`);
+          console.error(`❌ [Realtime ${channelName}] Channel error`);
         } else if (subscriptionStatus === 'TIMED_OUT') {
-          console.error(`❌ [Realtime ${options.channelName}] Connection timed out`);
+          console.error(`❌ [Realtime ${channelName}] Connection timed out`);
         } else if (subscriptionStatus === 'CLOSED') {
-          console.warn(`⚠️ [Realtime ${options.channelName}] Channel closed`);
+          console.warn(`⚠️ [Realtime ${channelName}] Channel closed`);
         }
       });
 
@@ -79,11 +79,11 @@ export function useRealtimeSubscription(options: UseRealtimeSubscriptionOptions)
       setIsActive(false);
     };
   }, [
-    options.channelName,
-    options.table,
-    options.filter,
-    options.event,
-    options.enabled,
+    channelName,
+    table,
+    filter,
+    event,
+    enabled,
     // Note: onUpdate is intentionally not in deps to avoid re-subscribing
     // If you need to update the callback, use a ref
   ]);

@@ -4,106 +4,101 @@
  */
 
 import * as cheerio from "cheerio";
+import crypto from 'crypto';
 import { Page } from "puppeteer";
 import { ButtonAction, ActionType } from "../types/extractions";
 import { logger } from "@/lib/utils/logger";
+
+// Simple in-memory LRU cache to prevent re-extracting identical HTML chunks
+const extractionCache = new Map<string, ButtonAction[]>();
+const MAX_CACHE_SIZE = 100;
+
+function getCacheKey(html: string, baseUrl: string): string {
+  const hash = crypto.createHash('md5').update(html).digest('hex');
+  return `${baseUrl}_${hash}`;
+}
 
 export class ActionExtractor {
   /**
    * Extract buttons from HTML using Cheerio (for HTTP scraper)
    */
   extractFromHTML(html: string, baseUrl: string): ButtonAction[] {
+    const cacheKey = getCacheKey(html, baseUrl);
+    if (extractionCache.has(cacheKey)) {
+      return extractionCache.get(cacheKey)!;
+    }
+
     const $ = cheerio.load(html);
     const buttons: ButtonAction[] = [];
 
     try {
-      // Extract <button> elements
-      $('button').each((_, element) => {
+      // Single unified query to traverse the DOM tree once
+      $('button, a, input[type="submit"], input[type="button"], [data-action], [data-button], [data-cta]').each((_, element) => {
         const $el = $(element);
-        const text = $el.text().trim();
-        if (text) {
-          const button = this.createButtonAction(
-            text,
-            $el.attr('onclick') || undefined,
-            $el.attr('data-href') || undefined,
-            $el.attr('type') || undefined,
-            this.getContext($el),
-            this.getSelector($el)
-          );
-          if (button) buttons.push(button);
-        }
-      });
+        const tagName = (element as any).tagName?.toLowerCase() || '';
 
-      // Extract <a> elements styled as buttons or with button-like classes
-      $('a').each((_, element) => {
-        const $el = $(element);
-        const text = $el.text().trim();
-        const href = $el.attr('href');
-        const classes = $el.attr('class') || '';
-        const isButtonLike = 
-          classes.includes('button') ||
-          classes.includes('btn') ||
-          classes.includes('cta') ||
-          classes.includes('call-to-action') ||
-          $el.attr('role') === 'button';
+        let text = '';
+        let href: string | undefined = undefined;
+        let actionType: string | undefined = undefined;
 
-        if (isButtonLike && text && href) {
-          const absoluteUrl = this.resolveUrl(href, baseUrl);
-          const button = this.createButtonAction(
-            text,
-            absoluteUrl,
-            undefined,
-            undefined,
-            this.getContext($el),
-            this.getSelector($el)
-          );
-          if (button) buttons.push(button);
-        }
-      });
+        if (tagName === 'button' || tagName === 'a') {
+          text = $el.text().trim();
+          href = $el.attr('href') || $el.attr('data-href');
+          actionType = $el.attr('type') || undefined;
 
-      // Extract form submit buttons
-      $('input[type="submit"], input[type="button"], button[type="submit"]').each((_, element) => {
-        const $el = $(element);
-        const text = $el.attr('value') || $el.text().trim();
-        if (text) {
+          if (tagName === 'a') {
+            const classes = $el.attr('class') || '';
+            const isButtonLike = classes.includes('button') || classes.includes('btn') || classes.includes('cta') || classes.includes('call-to-action') || $el.attr('role') === 'button';
+            // If anchor tag isn't styled like a button or lacks href, skip
+            if (!isButtonLike || !href) return;
+            // Don't extract anchor fragments (#)
+            if (href && href.startsWith('#')) return;
+          }
+        } else if (tagName === 'input') {
+          text = $el.attr('value') || $el.text().trim();
+          actionType = $el.attr('type');
           const form = $el.closest('form');
-          const formAction = form.attr('action');
+          href = form.attr('action');
+        } else {
+          // Data attributes [data-action], etc
+          text = $el.text().trim();
+          href = $el.attr('href') || $el.attr('data-href');
+          // If neither href nor data-action, skip
+          if (!href && !$el.attr('data-action')) return;
+        }
+
+        if (text) {
+          const onclick = $el.attr('onclick') || undefined;
+          let finalHref = href;
+          if (finalHref && !finalHref.startsWith('http')) {
+            finalHref = this.resolveUrl(finalHref, baseUrl);
+          }
+
           const button = this.createButtonAction(
             text,
-            formAction ? this.resolveUrl(formAction, baseUrl) : undefined,
-            undefined,
-            $el.attr('type') || undefined,
+            finalHref || undefined,
+            onclick,
+            actionType,
             this.getContext($el),
             this.getSelector($el)
           );
           if (button) buttons.push(button);
         }
       });
-
-      // Extract elements with button-like data attributes
-      $('[data-action], [data-button], [data-cta]').each((_, element) => {
-        const $el = $(element);
-        const text = $el.text().trim();
-        const href = $el.attr('href') || $el.attr('data-href');
-        if (text && (href || $el.attr('data-action'))) {
-          const button = this.createButtonAction(
-            text,
-            href ? this.resolveUrl(href, baseUrl) : undefined,
-            undefined,
-            undefined,
-            this.getContext($el),
-            this.getSelector($el)
-          );
-          if (button) buttons.push(button);
-        }
-      });
-
     } catch (error) {
       logger.warn("Error extracting buttons from HTML", { error });
     }
 
-    // Deduplicate buttons with similar text/href
-    return this.deduplicateButtons(buttons);
+    const result = this.deduplicateButtons(buttons);
+
+    // Manage cache size
+    if (extractionCache.size >= MAX_CACHE_SIZE) {
+      const firstKey = extractionCache.keys().next().value;
+      if (firstKey) extractionCache.delete(firstKey);
+    }
+    extractionCache.set(cacheKey, result);
+
+    return result;
   }
 
   /**
@@ -150,93 +145,74 @@ export class ActionExtractor {
 
           // Booking/Appointment
           if (lowerText.match(/\b(book|schedule|appointment|reserve|booking|reservation)\b/) ||
-              lowerHref.includes('book') || lowerHref.includes('schedule')) {
+            lowerHref.includes('book') || lowerHref.includes('schedule')) {
             return { type: 'booking', confidence: 0.9 };
           }
 
           // Contact
           if (lowerText.match(/\b(contact|get in touch|call|email|reach out|connect)\b/) ||
-              lowerHref.includes('contact') || lowerHref.includes('call') || lowerHref.includes('mailto:')) {
+            lowerHref.includes('contact') || lowerHref.includes('call') || lowerHref.includes('mailto:')) {
             return { type: 'contact', confidence: 0.9 };
           }
 
           // Purchase
           if (lowerText.match(/\b(buy|purchase|add to cart|checkout|order|shop now)\b/) ||
-              lowerHref.includes('buy') || lowerHref.includes('cart') || lowerHref.includes('checkout')) {
+            lowerHref.includes('buy') || lowerHref.includes('cart') || lowerHref.includes('checkout')) {
             return { type: 'purchase', confidence: 0.9 };
           }
 
           // Signup/Subscribe
           if (lowerText.match(/\b(sign up|register|subscribe|join|signup|registration)\b/) ||
-              lowerHref.includes('signup') || lowerHref.includes('register') || lowerHref.includes('subscribe')) {
+            lowerHref.includes('signup') || lowerHref.includes('register') || lowerHref.includes('subscribe')) {
             return { type: 'signup', confidence: 0.85 };
           }
 
           // Download
           if (lowerText.match(/\b(download|get|grab|fetch)\b/) ||
-              lowerHref.match(/\.(pdf|zip|doc|docx|xls|xlsx)$/i)) {
+            lowerHref.match(/\.(pdf|zip|doc|docx|xls|xlsx)$/i)) {
             return { type: 'download', confidence: 0.8 };
           }
 
           return { type: 'other', confidence: 0.5 };
         };
 
-        // Extract <button> elements
-        document.querySelectorAll('button').forEach((el) => {
-          const text = el.textContent?.trim() || '';
-          if (text) {
-            const href = (el as HTMLElement).getAttribute('data-href') || 
-                        (el as HTMLElement).getAttribute('onclick')?.match(/['"](https?:\/\/[^'"]+)['"]/)?.[1];
-            const classification = classifyAction(text, href);
-            const resolvedHref = href ? resolveUrl(href, baseUrl) : undefined;
-            
-            results.push({
-              text,
-              href: resolvedHref,
-              actionType: classification.type as ActionType,
-              selector: getSelector(el),
-              context: getContext(el),
-              confidence: classification.confidence,
-            });
-          }
-        });
+        // Use a single unified query
+        document.querySelectorAll('button, a, input[type="submit"], input[type="button"], [data-action], [data-button], [data-cta]').forEach((el) => {
+          const tagName = el.tagName.toLowerCase();
+          let text = '';
+          let href: string | undefined = undefined;
 
-        // Extract <a> elements styled as buttons
-        document.querySelectorAll('a').forEach((el) => {
-          const text = el.textContent?.trim() || '';
-          const href = el.getAttribute('href');
-          const classes = el.className || '';
-          const isButtonLike = 
-            classes.includes('button') ||
-            classes.includes('btn') ||
-            classes.includes('cta') ||
-            classes.includes('call-to-action') ||
-            el.getAttribute('role') === 'button';
+          if (tagName === 'button' || tagName === 'a') {
+            text = el.textContent?.trim() || '';
+            href = el.getAttribute('href') || el.getAttribute('data-href') || undefined;
 
-          if (isButtonLike && text && href && !href.startsWith('#')) {
-            const classification = classifyAction(text, href);
-            const resolvedHref = resolveUrl(href, baseUrl);
-            
-            results.push({
-              text,
-              href: resolvedHref,
-              actionType: classification.type as ActionType,
-              selector: getSelector(el),
-              context: getContext(el),
-              confidence: classification.confidence,
-            });
-          }
-        });
+            if (tagName === 'a') {
+              const classes = el.className || '';
+              const isButtonLike =
+                classes.includes('button') ||
+                classes.includes('btn') ||
+                classes.includes('cta') ||
+                classes.includes('call-to-action') ||
+                el.getAttribute('role') === 'button';
 
-        // Extract form submit buttons
-        document.querySelectorAll('input[type="submit"], input[type="button"], button[type="submit"]').forEach((el) => {
-          const text = (el as HTMLInputElement).value || el.textContent?.trim() || '';
-          if (text) {
+              if (!isButtonLike || !href || href.startsWith('#')) return;
+            }
+          } else if (tagName === 'input') {
+            text = (el as HTMLInputElement).value || el.textContent?.trim() || '';
             const form = el.closest('form');
-            const formAction = form?.getAttribute('action');
-            const resolvedHref = formAction ? resolveUrl(formAction, baseUrl) : undefined;
-            const classification = classifyAction(text, resolvedHref);
-            
+            href = form?.getAttribute('action') || undefined;
+          } else {
+            text = el.textContent?.trim() || '';
+            href = el.getAttribute('href') || el.getAttribute('data-href') || undefined;
+            if (!href && !el.getAttribute('data-action')) return;
+          }
+
+          if (text) {
+            const onclickHref = el.getAttribute('onclick')?.match(/['"](https?:\/\/[^'"]+)['"]/)?.[1];
+            const finalHref = href || onclickHref;
+            const classification = classifyAction(text, finalHref);
+            const resolvedHref = finalHref ? resolveUrl(finalHref, baseUrl) : undefined;
+
             results.push({
               text,
               href: resolvedHref,
@@ -306,31 +282,31 @@ export class ActionExtractor {
 
     // Booking/Appointment
     if (lowerText.match(/\b(book|schedule|appointment|reserve|booking|reservation)\b/) ||
-        lowerHref.includes('book') || lowerHref.includes('schedule')) {
+      lowerHref.includes('book') || lowerHref.includes('schedule')) {
       return { type: 'booking', confidence: 0.9 };
     }
 
     // Contact
     if (lowerText.match(/\b(contact|get in touch|call|email|reach out|connect)\b/) ||
-        lowerHref.includes('contact') || lowerHref.includes('call') || lowerHref.includes('mailto:')) {
+      lowerHref.includes('contact') || lowerHref.includes('call') || lowerHref.includes('mailto:')) {
       return { type: 'contact', confidence: 0.9 };
     }
 
     // Purchase
     if (lowerText.match(/\b(buy|purchase|add to cart|checkout|order|shop now)\b/) ||
-        lowerHref.includes('buy') || lowerHref.includes('cart') || lowerHref.includes('checkout')) {
+      lowerHref.includes('buy') || lowerHref.includes('cart') || lowerHref.includes('checkout')) {
       return { type: 'purchase', confidence: 0.9 };
     }
 
     // Signup/Subscribe
     if (lowerText.match(/\b(sign up|register|subscribe|join|signup|registration)\b/) ||
-        lowerHref.includes('signup') || lowerHref.includes('register') || lowerHref.includes('subscribe')) {
+      lowerHref.includes('signup') || lowerHref.includes('register') || lowerHref.includes('subscribe')) {
       return { type: 'signup', confidence: 0.85 };
     }
 
     // Download
     if (lowerText.match(/\b(download|get|grab|fetch)\b/) ||
-        lowerHref.match(/\.(pdf|zip|doc|docx|xls|xlsx)$/i)) {
+      lowerHref.match(/\.(pdf|zip|doc|docx|xls|xlsx)$/i)) {
       return { type: 'download', confidence: 0.8 };
     }
 
@@ -340,7 +316,7 @@ export class ActionExtractor {
   /**
    * Get surrounding context for an element
    */
-  private getContext($el: cheerio.Cheerio<cheerio.Element>): string {
+  private getContext($el: any): string {
     const parent = $el.closest('section, article, div[class*="content"], div[class*="card"]');
     if (parent.length) {
       const text = parent.text().trim();
@@ -352,16 +328,16 @@ export class ActionExtractor {
   /**
    * Get CSS selector for an element
    */
-  private getSelector($el: cheerio.Cheerio<cheerio.Element>): string {
+  private getSelector($el: any): string {
     const id = $el.attr('id');
     if (id) return `#${id}`;
-    
+
     const classes = $el.attr('class');
     if (classes) {
-      const classList = classes.split(' ').filter(c => c).join('.');
+      const classList = classes.split(' ').filter((c: string) => c).join('.');
       return `${$el.prop('tagName')?.toLowerCase() || 'div'}.${classList}`;
     }
-    
+
     return $el.prop('tagName')?.toLowerCase() || 'div';
   }
 
