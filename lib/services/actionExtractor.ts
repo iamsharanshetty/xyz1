@@ -109,73 +109,6 @@ export class ActionExtractor {
       const buttons = await page.evaluate((baseUrl) => {
         const results: ButtonAction[] = [];
 
-        // Helper to resolve URLs
-        const resolveUrl = (url: string, base: string): string => {
-          try {
-            return new URL(url, base).href;
-          } catch {
-            return url;
-          }
-        };
-
-        // Helper to get context
-        const getContext = (el: Element): string => {
-          const parent = el.closest('section, article, div[class*="content"], div[class*="card"]');
-          if (parent) {
-            const text = parent.textContent?.trim() || '';
-            return text.substring(0, 200); // Limit context length
-          }
-          return '';
-        };
-
-        // Helper to get selector
-        const getSelector = (el: Element): string => {
-          if (el.id) return `#${el.id}`;
-          if (el.className) {
-            const classes = Array.from(el.classList).join('.');
-            return `${el.tagName.toLowerCase()}.${classes}`;
-          }
-          return el.tagName.toLowerCase();
-        };
-
-        // Helper to classify action type
-        const classifyAction = (text: string, href?: string): { type: string; confidence: number } => {
-          const lowerText = text.toLowerCase();
-          const lowerHref = (href || '').toLowerCase();
-
-          // Booking/Appointment
-          if (lowerText.match(/\b(book|schedule|appointment|reserve|booking|reservation)\b/) ||
-            lowerHref.includes('book') || lowerHref.includes('schedule')) {
-            return { type: 'booking', confidence: 0.9 };
-          }
-
-          // Contact
-          if (lowerText.match(/\b(contact|get in touch|call|email|reach out|connect)\b/) ||
-            lowerHref.includes('contact') || lowerHref.includes('call') || lowerHref.includes('mailto:')) {
-            return { type: 'contact', confidence: 0.9 };
-          }
-
-          // Purchase
-          if (lowerText.match(/\b(buy|purchase|add to cart|checkout|order|shop now)\b/) ||
-            lowerHref.includes('buy') || lowerHref.includes('cart') || lowerHref.includes('checkout')) {
-            return { type: 'purchase', confidence: 0.9 };
-          }
-
-          // Signup/Subscribe
-          if (lowerText.match(/\b(sign up|register|subscribe|join|signup|registration)\b/) ||
-            lowerHref.includes('signup') || lowerHref.includes('register') || lowerHref.includes('subscribe')) {
-            return { type: 'signup', confidence: 0.85 };
-          }
-
-          // Download
-          if (lowerText.match(/\b(download|get|grab|fetch)\b/) ||
-            lowerHref.match(/\.(pdf|zip|doc|docx|xls|xlsx)$/i)) {
-            return { type: 'download', confidence: 0.8 };
-          }
-
-          return { type: 'other', confidence: 0.5 };
-        };
-
         // Use a single unified query
         document.querySelectorAll('button, a, input[type="submit"], input[type="button"], [data-action], [data-button], [data-cta]').forEach((el) => {
           const tagName = el.tagName.toLowerCase();
@@ -195,7 +128,7 @@ export class ActionExtractor {
                 classes.includes('call-to-action') ||
                 el.getAttribute('role') === 'button';
 
-              if (!isButtonLike || !href || href.startsWith('#')) return;
+              if (!isButtonLike || !href || href.startsWith('#') || href.startsWith('javascript:')) return;
             }
           } else if (tagName === 'input') {
             text = (el as HTMLInputElement).value || el.textContent?.trim() || '';
@@ -210,16 +143,59 @@ export class ActionExtractor {
           if (text) {
             const onclickHref = el.getAttribute('onclick')?.match(/['"](https?:\/\/[^'"]+)['"]/)?.[1];
             const finalHref = href || onclickHref;
-            const classification = classifyAction(text, finalHref);
-            const resolvedHref = finalHref ? resolveUrl(finalHref, baseUrl) : undefined;
+
+            // Inline classifyAction
+            const lowerText = text.toLowerCase();
+            const lowerHref = (finalHref || '').toLowerCase();
+            let type = 'other';
+            let confidence = 0.5;
+
+            if (lowerText.match(/\b(book|schedule|appointment|reserve|booking|reservation)\b/) || lowerHref.includes('book') || lowerHref.includes('schedule')) {
+              type = 'booking'; confidence = 0.9;
+            } else if (lowerText.match(/\b(contact|get in touch|call|email|reach out|connect)\b/) || lowerHref.includes('contact') || lowerHref.includes('call') || lowerHref.includes('mailto:')) {
+              type = 'contact'; confidence = 0.9;
+            } else if (lowerText.match(/\b(buy|purchase|add to cart|checkout|order|shop now)\b/) || lowerHref.includes('buy') || lowerHref.includes('cart') || lowerHref.includes('checkout')) {
+              type = 'purchase'; confidence = 0.9;
+            } else if (lowerText.match(/\b(sign up|register|subscribe|join|signup|registration)\b/) || lowerHref.includes('signup') || lowerHref.includes('register') || lowerHref.includes('subscribe')) {
+              type = 'signup'; confidence = 0.85;
+            } else if (lowerText.match(/\b(download|get|grab|fetch)\b/) || lowerHref.match(/\.(pdf|zip|doc|docx|xls|xlsx)$/i)) {
+              type = 'download'; confidence = 0.8;
+            }
+
+            // Inline resolveUrl
+            let resolvedHref = finalHref;
+            if (finalHref) {
+              try {
+                resolvedHref = new URL(finalHref, baseUrl).href;
+              } catch {
+                resolvedHref = finalHref;
+              }
+            }
+
+            // Inline getSelector
+            let selector = tagName;
+            if (el.id) {
+              selector = `#${el.id}`;
+            } else if (el.className) {
+              const classes = Array.from(el.classList).join('.');
+              selector = `${tagName}.${classes}`;
+            }
+
+            // Inline getContext
+            let context = '';
+            const parent = el.closest('section, article, div[class*="content"], div[class*="card"]');
+            if (parent) {
+              const pcText = parent.textContent?.trim() || '';
+              context = pcText.substring(0, 200);
+            }
 
             results.push({
               text,
               href: resolvedHref,
-              actionType: classification.type as ActionType,
-              selector: getSelector(el),
-              context: getContext(el),
-              confidence: classification.confidence,
+              actionType: type as ActionType,
+              selector,
+              context,
+              confidence,
             });
           }
         });

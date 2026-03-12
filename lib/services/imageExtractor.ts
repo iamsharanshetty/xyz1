@@ -100,71 +100,6 @@ export class ImageExtractor {
       const images = await page.evaluate((baseUrl) => {
         const results: PageImage[] = [];
 
-        // Helper to resolve URLs
-        const resolveUrl = (url: string, base: string): string => {
-          try {
-            return new URL(url, base).href;
-          } catch {
-            return url;
-          }
-        };
-
-        // Helper to check if URL is valid image
-        const isValidImage = (url: string): boolean => {
-          const lower = url.toLowerCase();
-          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
-          return Boolean(imageExtensions.some(ext => lower.includes(ext)) ||
-            lower.includes('image') ||
-            lower.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i));
-        };
-
-        // Helper to get context
-        const getContext = (el: Element): string => {
-          const parent = el.closest('section, article, div[class*="content"], div[class*="card"], figure');
-          if (parent) {
-            const text = parent.textContent?.trim() || '';
-            return text.substring(0, 200);
-          }
-          return '';
-        };
-
-        // Helper to classify image type
-        const classifyImage = (src: string, alt: string, context: string): { type: string; confidence: number } => {
-          const lowerSrc = src.toLowerCase();
-          const lowerAlt = alt.toLowerCase();
-          const lowerContext = context.toLowerCase();
-
-          // Logo
-          if (lowerSrc.includes('logo') || lowerAlt.includes('logo') ||
-            lowerSrc.includes('brand') || lowerAlt.includes('brand')) {
-            return { type: 'logo', confidence: 0.9 };
-          }
-
-          // Hero/Banner
-          if (lowerSrc.includes('hero') || lowerAlt.includes('hero') ||
-            lowerSrc.includes('banner') || lowerAlt.includes('banner') ||
-            lowerSrc.includes('header') || lowerAlt.includes('header')) {
-            return { type: 'hero', confidence: 0.85 };
-          }
-
-          // Product
-          if (lowerSrc.includes('product') || lowerAlt.includes('product') ||
-            lowerContext.includes('product') || lowerContext.includes('buy') ||
-            lowerContext.includes('price')) {
-            return { type: 'product', confidence: 0.85 };
-          }
-
-          // Decorative — only flag obvious tracking/icon assets, not images with empty alt
-          if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') ||
-            lowerSrc.includes('tracking') || lowerSrc.includes('spacer') ||
-            lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
-            return { type: 'decorative', confidence: 0.7 };
-          }
-
-          // Content (default for meaningful images)
-          return { type: 'content', confidence: 0.8 };
-        };
-
         // Extract <img> tags
         document.querySelectorAll('img').forEach((el) => {
           const img = el as HTMLImageElement;
@@ -175,9 +110,20 @@ export class ImageExtractor {
           if (!src) return;
 
           // Resolve relative URLs
-          src = resolveUrl(src, baseUrl);
+          try {
+            src = new URL(src, baseUrl).href;
+          } catch {
+            // keep src as is
+          }
 
-          if (!isValidImage(src)) return;
+          // isValidImage logic inline
+          const lowerUrl = src.toLowerCase();
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+          const isValid = imageExtensions.some(ext => lowerUrl.includes(ext)) ||
+            lowerUrl.includes('image') ||
+            lowerUrl.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i);
+
+          if (!isValid) return;
 
           // Get dimensions
           const width = img.naturalWidth || img.width || undefined;
@@ -188,18 +134,41 @@ export class ImageExtractor {
 
           const alt = img.alt || '';
           const title = img.title || '';
-          const context = getContext(el);
-          const classification = classifyImage(src, alt, context);
+
+          // getContext inline
+          let context = '';
+          const parent = el.closest('section, article, div[class*="content"], div[class*="card"], figure');
+          if (parent) {
+            const text = parent.textContent?.trim() || '';
+            context = text.substring(0, 200);
+          }
+
+          // classifyImage inline
+          const lowerSrc = src.toLowerCase();
+          const lowerAlt = alt.toLowerCase();
+          const lowerContext = context.toLowerCase();
+          let type = 'content';
+          let confidence = 0.8;
+
+          if (lowerSrc.includes('logo') || lowerAlt.includes('logo') || lowerSrc.includes('brand') || lowerAlt.includes('brand')) {
+            type = 'logo'; confidence = 0.9;
+          } else if (lowerSrc.includes('hero') || lowerAlt.includes('hero') || lowerSrc.includes('banner') || lowerAlt.includes('banner') || lowerSrc.includes('header') || lowerAlt.includes('header')) {
+            type = 'hero'; confidence = 0.85;
+          } else if (lowerSrc.includes('product') || lowerAlt.includes('product') || lowerContext.includes('product') || lowerContext.includes('buy') || lowerContext.includes('price')) {
+            type = 'product'; confidence = 0.85;
+          } else if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') || lowerSrc.includes('tracking') || lowerSrc.includes('spacer') || lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
+            type = 'decorative'; confidence = 0.7;
+          }
 
           results.push({
             src,
             alt,
             title,
-            type: classification.type as ImageType,
+            type: type as ImageType,
             context,
             dimensions: width && height ? { width, height } : undefined,
             metadata: {
-              confidence: classification.confidence,
+              confidence,
             },
           });
         });
@@ -210,19 +179,54 @@ export class ImageExtractor {
           const srcset = source.srcset;
           if (srcset) {
             const firstUrl = srcset.split(',')[0].trim().split(' ')[0];
-            const src = resolveUrl(firstUrl, baseUrl);
+            let src = firstUrl;
 
-            if (isValidImage(src)) {
-              const context = getContext(el);
-              const classification = classifyImage(src, '', context);
+            // Resolve relative URLs
+            try {
+              src = new URL(src, baseUrl).href;
+            } catch {
+              // keep src as is
+            }
+
+            // isValidImage logic inline
+            const lowerUrl = src.toLowerCase();
+            const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+            const isValid = imageExtensions.some(ext => lowerUrl.includes(ext)) ||
+              lowerUrl.includes('image') ||
+              lowerUrl.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i);
+
+            if (isValid) {
+              // getContext inline
+              let context = '';
+              const parent = el.closest('section, article, div[class*="content"], div[class*="card"], figure');
+              if (parent) {
+                const text = parent.textContent?.trim() || '';
+                context = text.substring(0, 200);
+              }
+
+              // classifyImage inline
+              const lowerSrc = src.toLowerCase();
+              const lowerContext = context.toLowerCase();
+              let type = 'content';
+              let confidence = 0.8;
+
+              if (lowerSrc.includes('logo') || lowerSrc.includes('brand')) {
+                type = 'logo'; confidence = 0.9;
+              } else if (lowerSrc.includes('hero') || lowerSrc.includes('banner') || lowerSrc.includes('header')) {
+                type = 'hero'; confidence = 0.85;
+              } else if (lowerSrc.includes('product') || lowerContext.includes('product') || lowerContext.includes('buy') || lowerContext.includes('price')) {
+                type = 'product'; confidence = 0.85;
+              } else if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') || lowerSrc.includes('tracking') || lowerSrc.includes('spacer') || lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
+                type = 'decorative'; confidence = 0.7;
+              }
 
               results.push({
                 src,
                 alt: '',
-                type: classification.type as ImageType,
+                type: type as ImageType,
                 context,
                 metadata: {
-                  confidence: classification.confidence,
+                  confidence,
                 },
               });
             }
