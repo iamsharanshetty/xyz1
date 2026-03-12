@@ -77,7 +77,7 @@ export function ConfirmDialog({
                     <h3 className="text-lg font-semibold leading-none tracking-tight">
                         {title}
                     </h3>
-                    <p className="text-[13px] text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                    <p className="text-[13px] text-muted-foreground whitespace-pre-wrap leading-relaxed break-all">
                         {description}
                     </p>
                 </div>

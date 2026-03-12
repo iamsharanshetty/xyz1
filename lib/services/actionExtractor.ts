@@ -359,7 +359,14 @@ export class ActionExtractor {
     const seen = new Map<string, ButtonAction>();
 
     for (const button of buttons) {
-      const key = `${button.text.toLowerCase()}_${button.href || ''}`;
+      // Clean text by keeping letters/numbers only, fallback to original if completely empty after strip
+      const cleanText = button.text.toLowerCase().replace(/[^a-z0-9]/g, '') || button.text.toLowerCase();
+
+      // Clean href by ignoring query params and trailing slashes
+      const cleanHref = (button.href || '').split('?')[0].replace(/\/$/, '');
+
+      const key = `${cleanText}_${cleanHref}`;
+
       if (!seen.has(key)) {
         seen.set(key, button);
       } else {

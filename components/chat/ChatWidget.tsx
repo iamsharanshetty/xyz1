@@ -354,7 +354,7 @@ export function ChatWidget({
                 if (!hasButtons && !hasImages) return null;
 
                 return (
-                  <div className="mt-2 ml-10 space-y-3 animate-in fade-in slide-in-from-bottom-1 duration-300">
+                  <div className="mt-2 ml-10 space-y-3 animate-in fade-in slide-in-from-bottom-1 duration-300 max-w-[80%]">
                     {/* Action buttons */}
                     {hasButtons && (
                       <div className="flex flex-wrap gap-2">
