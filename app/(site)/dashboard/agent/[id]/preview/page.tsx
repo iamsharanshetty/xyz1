@@ -27,7 +27,7 @@ export default async function AgentPreviewPage({ params }: PageProps) {
     return (
         <div className="relative h-[calc(100vh)] md:h-[calc(100vh-64px)] w-full flex flex-col overflow-hidden">
             {isAnonymous && (
-                <div className="bg-primary/10 border-b border-primary/20 text-foreground px-4 py-3 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3 z-50">
+                <div className="bg-background border-b border-primary/20 text-foreground px-4 py-3 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3 z-50">
                     <div className="flex items-center gap-2">
                         <AlertCircle className="h-5 w-5 text-primary shrink-0" />
                         <p className="text-sm font-medium">
