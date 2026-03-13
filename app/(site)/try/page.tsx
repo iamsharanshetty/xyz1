@@ -896,7 +896,7 @@ function CreateAgentPageContent() {
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                     ) : null}
                     {!isLoading && !isRedirecting && (
-                      <>Configure Agent <ArrowRight className="w-4 h-4 ml-2" /></>
+                      <>Preview Your Agent <ArrowRight className="w-4 h-4 ml-2" /></>
                     )}
                   </Button>
                   <Button variant="outline" className="w-full h-11" onClick={() => {

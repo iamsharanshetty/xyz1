@@ -800,7 +800,6 @@ function CreateAgentPageContent() {
                   <p className="text-sm text-muted-foreground">Your agent is live in sandbox mode. You can now customize its behavior, add more knowledge, or integrate it into your site.</p>
                 </div>
                 <div className="flex flex-col gap-3">
-                  {/* error display removed */}
                   <Button
                     className="w-full h-11 bg-purple-600 text-white hover:bg-purple-700 shadow-lg shadow-purple-500/20"
                     disabled={isLoading || isRedirecting} // Disable during loading OR redirecting
@@ -847,53 +846,7 @@ function CreateAgentPageContent() {
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                     ) : null}
                     {!isLoading && !isRedirecting && (
-                      <>Configure Agent <ArrowRight className="w-4 h-4 ml-2" /></>
-                    )}
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    className="w-full h-11 border-border/60 hover:border-purple-500/50 hover:bg-purple-500/5 text-foreground font-medium transition-all duration-200"
-                    disabled={isLoading || isRedirecting}
-                    onClick={async () => {
-                      setIsLoading(true);
-                      try {
-                        const { createAgent } = await import("@/lib/actions/agents");
-                        const res = await createAgent({
-                          name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
-                          websiteUrl: url,
-                          role: selectedRole,
-                          settings: {
-                            tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
-                            ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
-                            ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
-                          },
-                        });
-
-                        if (res.success && res.agentId) {
-                          setIsRedirecting(true);
-                          const redirectUrl = `/agent-preview/${res.agentId}`;
-                          window.location.href = redirectUrl;
-                        } else {
-                          showError(res.error || "Failed to create agent");
-                          setIsLoading(false);
-                        }
-                      } catch (e) {
-                        console.error(e);
-                        showError("Failed to save agent");
-                        setIsLoading(false);
-                      }
-                    }}
-                  >
-                    {isRedirecting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Redirecting...
-                      </>
-                    ) : isLoading ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      "Preview Your Agent"
+                      <>Preview Your Agent <ArrowRight className="w-4 h-4 ml-2" /></>
                     )}
                   </Button>
 
