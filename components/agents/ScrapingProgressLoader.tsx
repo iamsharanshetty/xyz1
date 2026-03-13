@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Progress } from "@/components/ui/Progress";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import { getSharedPollingService, removeSharedPollingService } from "@/lib/services/pollingService";
 
 interface ScrapingProgressLoaderProps {
     jobId: string;
@@ -93,51 +94,79 @@ export function ScrapingProgressLoader({
     }, []);
 
     useEffect(() => {
-        const fetchProgress = async () => {
-            try {
-                const response = await fetch(`/api/v2/scraping/progress/${jobId}`);
-                const result = await response.json();
+        let lastStatus: string | null = null;
+        let lastPercentage: number = -1;
 
-                if (!response.ok) {
-                    throw new Error(result.error || "Failed to fetch progress");
-                }
+        const pollingService = getSharedPollingService(
+            `scraping-progress-${jobId}`,
+            {
+                interval: 2000, // Start with 2 seconds
+                maxInterval: 10000, // Max 10 seconds
+                backoffMultiplier: 1.5, // Exponential backoff
+                enabled: true,
+                onPoll: async () => {
+                    try {
+                        const response = await fetch(`/api/v2/scraping/progress/${jobId}`);
+                        const result = await response.json();
 
-                if (result.success && result.data) {
-                    setProgress((prev) => {
-                        // Ensure percentage never goes backwards visually (fixes jiggling)
-                        if (prev && result.data.percentage < prev.percentage && result.data.status !== "failed" && result.data.status !== "completed") {
-                            return { ...result.data, percentage: prev.percentage };
+                        if (!response.ok) {
+                            throw new Error(result.error || "Failed to fetch progress");
                         }
-                        return result.data;
-                    });
 
-                    // Check if completed
-                    if (result.data.status === 'completed') {
-                        setIsComplete(true);
+                        if (result.success && result.data) {
+                            const data = result.data;
 
-                        // Wait a bit to show completion animation
-                        setTimeout(() => {
-                            onComplete?.();
-                        }, 2000);
-                    } else if (result.data.status === 'failed') {
-                        onError?.(result.data.error || "Scraping failed");
+                            // Check if data changed
+                            const statusChanged = data.status !== lastStatus;
+                            const percentageChanged = data.percentage !== lastPercentage;
+
+                            if (statusChanged || percentageChanged) {
+                                pollingService.markChange(); // Reset backoff on change
+                                lastStatus = data.status;
+                                lastPercentage = data.percentage;
+                            }
+
+                            setProgress((prev) => {
+                                // Ensure percentage never goes backwards visually (fixes jiggling)
+                                if (prev && data.percentage < prev.percentage && data.status !== "failed" && data.status !== "completed") {
+                                    return { ...data, percentage: prev.percentage };
+                                }
+                                return data;
+                            });
+
+                            // Check if completed
+                            if (data.status === 'completed') {
+                                setIsComplete(true);
+                                pollingService.stop();
+
+                                // Wait a bit to show completion animation
+                                setTimeout(() => {
+                                    onComplete?.();
+                                }, 2000);
+                            } else if (data.status === 'failed') {
+                                pollingService.stop();
+                                onError?.(data.error || "Scraping failed");
+                            }
+                        }
+                    } catch (error) {
+                        console.error("Error fetching progress:", error);
+                        const errorMessage = error instanceof Error ? error.message : "Unknown error";
+                        onError?.(errorMessage);
+                        pollingService.stop();
                     }
-                }
-            } catch (error) {
-                console.error("Error fetching progress:", error);
-                const errorMessage = error instanceof Error ? error.message : "Unknown error";
-                onError?.(errorMessage);
+                },
+                onError: (error) => {
+                    console.error("Polling error:", error);
+                },
             }
-        };
+        );
 
         // Initial fetch
-        fetchProgress();
-
-        // Poll every 500ms for real-time updates
-        const intervalId = setInterval(fetchProgress, 500);
+        pollingService.start();
 
         return () => {
-            clearInterval(intervalId);
+            pollingService.destroy();
+            removeSharedPollingService(`scraping-progress-${jobId}`);
         };
     }, [jobId, onComplete, onError]);
 

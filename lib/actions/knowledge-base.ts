@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export async function getAgentKnowledgeBase(agentId: string) {
     if (!agentId || typeof agentId !== 'string') {
@@ -43,7 +44,7 @@ export async function getAgentKnowledgeBase(agentId: string) {
             // Query with both variants (with and without trailing slash) to handle any stored mismatches
             const { data, error } = await supabase
                 .from('website_embeddings')
-                .select('page_url, created_at, metadata')
+                .select('page_url, created_at, metadata->title, metadata->sourceType, metadata->originalName, metadata->agentId')
                 .in('website_url', [urlWithSlash, urlWithoutSlash])
                 .order('created_at', { ascending: false });
 
@@ -56,9 +57,9 @@ export async function getAgentKnowledgeBase(agentId: string) {
 
         // 3. Fetch distinct files for this Agent (uploaded docs)
         // Files have metadata->>agentId = agentId and metadata->>sourceType = 'file'
-        const { data: fileEmbeddings, error: _fileError } = await supabase
+        const { data: fileEmbeddings } = await supabase
             .from('website_embeddings')
-            .select('page_url, created_at, metadata')
+            .select('page_url, created_at, metadata->title, metadata->sourceType, metadata->originalName, metadata->agentId')
             .eq('metadata->>agentId', agentId)
             .eq('metadata->>sourceType', 'file')
             .order('created_at', { ascending: false });
@@ -79,7 +80,7 @@ export async function getAgentKnowledgeBase(agentId: string) {
             const url = (item.page_url || "").toLowerCase();
 
             // Skip static assets (only for web, files might have these extensions but handled by sourceType)
-            const isFile = (item.metadata as any)?.sourceType === 'file';
+            const isFile = (item.sourceType) === 'file';
 
             if (!isFile && (
                 url.includes('/_next/static/') ||
@@ -92,10 +93,10 @@ export async function getAgentKnowledgeBase(agentId: string) {
             if (item.page_url && !uniquePages.has(item.page_url)) {
                 uniquePages.set(item.page_url, {
                     url: item.page_url,
-                    title: item.metadata?.title || 'Untitled',
+                    title: item.title || 'Untitled',
                     scrapedAt: item.created_at,
-                    sourceType: (item.metadata as any)?.sourceType || 'web',
-                    originalName: (item.metadata as any)?.originalName
+                    sourceType: item.sourceType || 'web',
+                    originalName: item.originalName
                 });
             }
         });
@@ -105,4 +106,95 @@ export async function getAgentKnowledgeBase(agentId: string) {
         console.error("Unexpected error fetching agent knowledge base:", error);
         return { success: false, error: "An unexpected error occurred while fetching the knowledge base." };
     }
+}
+
+export interface ScrapedButton {
+    text: string;
+    href?: string;
+    actionType?: string;
+    pageUrl?: string;
+}
+
+export interface ScrapedImage {
+    src: string;
+    alt?: string;
+    type?: string;
+    pageUrl?: string;
+}
+
+/**
+ * Returns all unique buttons and images scraped for the given agent's website.
+ */
+export async function getAgentMediaAssets(agentId: string): Promise<{
+    success: boolean;
+    buttons: ScrapedButton[];
+    images: ScrapedImage[];
+    error?: string;
+}> {
+    // Need the agent URL first
+    const supabase = await createClient();
+    const { data: agent, error: agentError } = await supabase
+        .from('agents')
+        .select('settings')
+        .eq('id', agentId)
+        .single();
+
+    if (agentError || !agent) {
+        return { success: false, buttons: [], images: [], error: 'Agent not found' };
+    }
+
+    const sourceUrl = (agent.settings as any)?.url;
+    if (!sourceUrl) {
+        return { success: true, buttons: [], images: [] };
+    }
+
+    let urlWithSlash = sourceUrl;
+    let urlWithoutSlash = sourceUrl;
+    try {
+        const normalized = new URL(sourceUrl).href;
+        urlWithSlash = normalized;
+        urlWithoutSlash = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+    } catch { /* use as-is */ }
+
+    // Use service client so we can read all embeddings regardless of RLS
+    const serviceClient = createServiceClient();
+    const { data, error } = await serviceClient
+        .from('website_embeddings')
+        .select('page_url, metadata->buttons, metadata->images')
+        .in('website_url', [urlWithSlash, urlWithoutSlash]);
+
+    if (error) {
+        return { success: false, buttons: [], images: [], error: error.message };
+    }
+
+    const seenButtons = new Map<string, boolean>();
+    const seenImages = new Set<string>();
+    const buttons: ScrapedButton[] = [];
+    const images: ScrapedImage[] = [];
+
+    for (const row of data || []) {
+        const buttonsAttr = row.buttons as any;
+        const imagesAttr = row.images as any;
+
+        if (Array.isArray(buttonsAttr)) {
+            for (const b of buttonsAttr) {
+                const key = `${b.text}_${b.href || ''}`;
+                if (!seenButtons.has(key)) {
+                    seenButtons.set(key, true);
+                    buttons.push({ text: b.text, href: b.href, actionType: b.actionType, pageUrl: row.page_url });
+                }
+            }
+        }
+
+        if (Array.isArray(imagesAttr)) {
+            for (const img of imagesAttr) {
+                if (!seenImages.has(img.src)) {
+                    seenImages.add(img.src);
+                    images.push({ src: img.src, alt: img.alt, type: img.type, pageUrl: row.page_url });
+                }
+            }
+        }
+    }
+
+    return { success: true, buttons, images };
 }

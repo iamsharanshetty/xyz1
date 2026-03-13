@@ -4,6 +4,9 @@ import { useEffect, useState, useRef } from "react"
 import { useChat } from "@ai-sdk/react"
 
 import ReactMarkdown from "react-markdown"
+import { ActionButton } from "@/components/chat/ActionButton"
+import { MessageImage } from "@/components/chat/MessageImage"
+import { ButtonAction, PageImage } from "@/lib/types/extractions"
 import {
     PromptInput,
     PromptInputTextarea,
@@ -13,7 +16,7 @@ import {
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
 import { Badge } from "@/components/ui/Badge"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal } from "lucide-react"
+import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal, X } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -285,9 +288,94 @@ function AgentChatContent({
         return null
     })()
 
+    // Store buttons/images per message ID
+    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[] }>>(new Map());
+
+    // Lightbox state for full-screen image preview
+    const [lightboxImage, setLightboxImage] = useState<PageImage | null>(null);
+
+    // Store the last user message for use in onFinish
+    const lastUserQueryRef = useRef<string>('');
+
     const { messages, input, setInput, append, isLoading } = useChat({
         api: "/api/v2/chat",
-        body: { agentId },
+        body: { agentId, websiteUrl: agentUrl },
+        onFinish: async (message) => {
+            // When message finishes, fetch buttons/images if it's an assistant message
+            if (message.role === 'assistant' && agentUrl) {
+                try {
+                    // Use the stored last user message or get from messages array
+                    const query = lastUserQueryRef.current || messages.filter(m => m.role === 'user').slice(-1)[0]?.content || '';
+
+                    logger.debug('Fetching buttons/images for message', {
+                        messageId: message.id.substring(0, 8),
+                        query: query.substring(0, 50),
+                        websiteUrl: agentUrl
+                    });
+
+                    // Get the last assistant message before this one for context
+                    const previousAssistantMessage = messages
+                        .filter(m => m.role === 'assistant' && m.id !== message.id)
+                        .slice(-1)[0]?.content || '';
+
+                    // Collect all image src URLs already shown across all previous messages
+                    const shownImageUrls: string[] = [];
+                    messageActions.forEach((actions) => {
+                        actions.images?.forEach((img) => {
+                            if (img.src && !shownImageUrls.includes(img.src)) {
+                                shownImageUrls.push(img.src);
+                            }
+                        });
+                    });
+
+                    const response = await fetch('/api/v2/chat/actions', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            agentId,
+                            websiteUrl: agentUrl,
+                            query,
+                            previousAssistantMessage,
+                            shownImageUrls,
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch actions: ${response.statusText}`);
+                    }
+
+                    const data = await response.json();
+
+                    logger.debug('Received buttons/images data', {
+                        messageId: message.id.substring(0, 8),
+                        buttonsCount: data.buttons?.length || 0,
+                        imagesCount: data.images?.length || 0
+                    });
+
+                    if ((data.buttons && data.buttons.length > 0) || (data.images && data.images.length > 0)) {
+                        setMessageActions(prev => {
+                            const newMap = new Map(prev);
+                            newMap.set(message.id, {
+                                buttons: data.buttons || [],
+                                images: data.images || [],
+                            });
+                            logger.debug('Updated messageActions', {
+                                messageId: message.id.substring(0, 8),
+                                totalActions: newMap.size
+                            });
+                            return newMap;
+                        });
+                    } else {
+                        logger.debug('No buttons/images found for query', { query: query.substring(0, 50) });
+                    }
+                } catch (err) {
+                    logger.error('Failed to fetch actions:', {
+                        error: err instanceof Error ? err.message : String(err),
+                        messageId: message.id.substring(0, 8)
+                    });
+                }
+            }
+        },
     })
 
     const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -300,6 +388,9 @@ function AgentChatContent({
     const handleSubmit = async (text?: string) => {
         const content = (text ?? input).trim()
         if (!content || isLoading) return
+
+        // Store the user's query for use in onFinish callback
+        lastUserQueryRef.current = content;
 
         if (isAnonymousUser) {
             if (anonymousMessageCount >= 5) {
@@ -936,18 +1027,62 @@ function AgentChatContent({
                                                 }}
                                             >
                                                 {m.role === 'assistant' ? (
-                                                    <div
-                                                        className={cn(
-                                                            "prose max-w-none prose-p:my-2 font-medium text-base",
-                                                            !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
-                                                        )}
-                                                        style={{
-                                                            fontFamily: bodyFontFamily,
-                                                            fontSize: '16px'
-                                                        }}
-                                                    >
-                                                        <ReactMarkdown>{m.content}</ReactMarkdown>
-                                                    </div>
+                                                    <>
+                                                        <div
+                                                            className={cn(
+                                                                "prose max-w-none prose-p:my-2 font-medium text-base",
+                                                                !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
+                                                            )}
+                                                            style={{
+                                                                fontFamily: bodyFontFamily,
+                                                                fontSize: '16px'
+                                                            }}
+                                                        >
+                                                            <ReactMarkdown>{m.content}</ReactMarkdown>
+                                                        </div>
+                                                        {/* Render buttons and images from messageActions */}
+                                                        {(() => {
+                                                            const actions = messageActions.get(m.id);
+                                                            return (
+                                                                <>
+                                                                    {actions?.buttons && actions.buttons.length > 0 && (
+                                                                        <div className="mt-4 flex flex-wrap gap-2">
+                                                                            {actions.buttons.map((button: ButtonAction, idx: number) => (
+                                                                                <ActionButton key={idx} button={button} />
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
+                                                                    {actions?.images && actions.images.length > 0 && (
+                                                                        <div className="mt-4">
+                                                                            <p className="text-[11px] font-semibold uppercase tracking-wider mb-2 opacity-50">
+                                                                                📷 Photos ({actions.images.length}) · scroll to see all
+                                                                            </p>
+                                                                            {/* Fixed-height scroll box — scroll is contained HERE, not in the whole chat */}
+                                                                            <div
+                                                                                className="overflow-y-auto flex flex-col gap-3 rounded-xl pr-1"
+                                                                                style={{
+                                                                                    height: '340px',
+                                                                                    scrollbarWidth: 'thin',
+                                                                                    scrollbarColor: 'rgba(255,255,255,0.25) transparent',
+                                                                                } as React.CSSProperties}
+                                                                            >
+                                                                                {actions.images.map((image: PageImage, idx: number) => (
+                                                                                    <button
+                                                                                        key={idx}
+                                                                                        className="w-full max-w-[440px] mx-auto flex-shrink-0 rounded-xl overflow-hidden cursor-zoom-in hover:opacity-90 hover:scale-[1.02] hover:shadow-2xl transition-all duration-200 active:scale-[0.98] focus:outline-none"
+                                                                                        onClick={() => setLightboxImage(image)}
+                                                                                        aria-label={image.alt || image.title || `Photo ${idx + 1}`}
+                                                                                    >
+                                                                                        <MessageImage image={image} className="h-64" />
+                                                                                    </button>
+                                                                                ))}
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </>
+                                                            );
+                                                        })()}
+                                                    </>
                                                 ) : (
                                                     <div className="whitespace-pre-wrap font-medium">{m.content}</div>
                                                 )}
@@ -1085,6 +1220,41 @@ function AgentChatContent({
                     </footer>
                 )
             }
+
+            {/* Lightbox */}
+            {lightboxImage && (
+                <div
+                    className="fixed inset-0 z-[500] flex items-center justify-center animate-in fade-in duration-200"
+                    onClick={() => setLightboxImage(null)}
+                    role="dialog"
+                    aria-modal="true"
+                >
+                    <div className="absolute inset-0 bg-black/85 backdrop-blur-md" />
+                    <div
+                        className="relative z-10 max-w-[92vw] max-h-[88vh] flex flex-col items-center animate-in zoom-in-95 duration-200"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            className="absolute -top-12 right-0 text-white/70 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10"
+                            onClick={() => setLightboxImage(null)}
+                            aria-label="Close"
+                        >
+                            <X className="w-6 h-6" />
+                        </button>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={lightboxImage.src}
+                            alt={lightboxImage.alt || lightboxImage.title || ""}
+                            className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl"
+                        />
+                        {(lightboxImage.alt || lightboxImage.title) && (
+                            <p className="mt-4 text-white/75 text-sm text-center max-w-sm">
+                                {lightboxImage.alt || lightboxImage.title}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

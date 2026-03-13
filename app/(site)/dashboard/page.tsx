@@ -52,7 +52,9 @@ export default async function DashboardPage() {
                 <div className="space-y-6">
                     <Card className="rounded-3xl border-none shadow-xl overflow-hidden relative group">
                         <div className="absolute inset-0 bg-gradient-to-br from-primary via-purple-600 to-violet-600 opacity-90 transition-opacity group-hover:opacity-100" />
-                        <div className="absolute inset-0 bg-[url('/noise.png')] opacity-20 mix-blend-overlay" />
+                        <div className="absolute inset-0 opacity-20 mix-blend-overlay pointer-events-none" style={{
+                            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='5' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+                        }} />
                         <div className="absolute top-0 right-0 w-48 h-48 bg-white/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
                         <div className="absolute bottom-0 left-0 w-32 h-32 bg-purple-500/30 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" />
 

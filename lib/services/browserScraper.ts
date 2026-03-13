@@ -4,6 +4,9 @@ import { ContentParser, ParsedContent } from "./contentParser";
 import { config } from "../config";
 import { logger } from "@/lib/utils/logger";
 import { getRandomUserAgent, STANDARD_HEADERS } from "@/lib/utils/userAgents";
+import { ButtonAction, PageImage } from "../types/extractions";
+import { ActionExtractor } from "./actionExtractor";
+import { ImageExtractor } from "./imageExtractor";
 
 export interface BrowserScrapedPage {
   url: string;
@@ -12,6 +15,8 @@ export interface BrowserScrapedPage {
   parsedContent: ParsedContent;
   links: string[];
   qualityScore: number;
+  buttons?: ButtonAction[];
+  images?: PageImage[];
 }
 
 export interface ScrapingProgress {
@@ -100,6 +105,8 @@ export class BrowserScraper {
   private baseUrl: string;
   private baseHostname: string;
   private contentParser: ContentParser;
+  private actionExtractor: ActionExtractor;
+  private imageExtractor: ImageExtractor;
   private minQualityScore: number = config.ingestion.minQualityScore;
   private browser: Browser | null = null;
   private onProgress?: ProgressCallback;
@@ -121,6 +128,8 @@ export class BrowserScraper {
     this.maxPages = maxPages;
     this.baseHostname = new URL(this.baseUrl).hostname.toLowerCase().replace("www.", "");
     this.contentParser = new ContentParser();
+    this.actionExtractor = new ActionExtractor();
+    this.imageExtractor = new ImageExtractor();
     this.onProgress = onProgress;
     this.onPageScraped = onPageScraped;
   }
@@ -308,6 +317,7 @@ export class BrowserScraper {
     });
 
     // Block resources that are irrelevant for text scraping — major speed win
+    // Images are blocked initially but will be loaded in a second pass if needed
     await page.setRequestInterception(true);
     page.on('request', (req) => {
       const resourceType = req.resourceType();
@@ -317,6 +327,56 @@ export class BrowserScraper {
         req.continue();
       }
     });
+  }
+
+  /**
+   * Load images on page by reloading with images enabled
+   */
+  private async loadImagesOnPage(page: Page, url: string): Promise<void> {
+    try {
+      // Create a new page configuration that allows images
+      // We'll reload the page with a new request interception setup
+      await page.setRequestInterception(true);
+      page.removeAllListeners('request');
+
+      // Allow images this time
+      page.on('request', (req) => {
+        const resourceType = req.resourceType();
+        if (['stylesheet', 'font', 'media'].includes(resourceType)) {
+          req.abort();
+        } else {
+          req.continue();
+        }
+      });
+
+      // Reload the page to trigger image loading
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 10000 });
+
+      // Wait a bit for images to load
+      await new Promise(resolve => setTimeout(resolve, 2000));
+
+      // Wait for images to load (with timeout)
+      try {
+        await page.evaluate(() => {
+          return Promise.all(
+            Array.from(document.images).map((img) => {
+              if (img.complete) return Promise.resolve();
+              return new Promise((resolve) => {
+                img.onload = resolve;
+                img.onerror = resolve; // Resolve even on error to not block
+                setTimeout(resolve, 2000); // Timeout after 2s
+              });
+            })
+          );
+        });
+      } catch (error) {
+        logger.debug("Error waiting for images to load", { error });
+        // Continue anyway
+      }
+    } catch (error) {
+      logger.warn("Failed to load images on page", { url, error });
+      // Continue without images
+    }
   }
 
   /**
@@ -482,10 +542,6 @@ export class BrowserScraper {
         links = [];
       }
 
-      // Close page immediately after extracting links and html
-      await page.close();
-      page = null;
-
       logger.info(`Discovered ${links.length} potential links on page`, { url });
 
       const parsedContent = this.contentParser.parse(html, url);
@@ -514,11 +570,45 @@ export class BrowserScraper {
 
       const qualityScore = this.contentParser.calculateQualityScore(parsedContent);
 
+      // Extract buttons and images
+      let buttons: ButtonAction[] = [];
+      let images: PageImage[] = [];
+
+      try {
+        // Extract buttons from the page (works without images)
+        buttons = await this.actionExtractor.extractFromPage(page, url);
+
+        // For images, we need to reload the page with images enabled
+        // This is a second pass to load images
+        try {
+          await this.loadImagesOnPage(page, url);
+          images = await this.imageExtractor.extractFromPage(page, url);
+        } catch (imageError) {
+          logger.warn("Failed to extract images (second pass)", { url, error: imageError });
+          // Continue without images
+        }
+
+        logger.debug("Extracted buttons and images", {
+          url,
+          buttonCount: buttons.length,
+          imageCount: images.length
+        });
+      } catch (error) {
+        logger.warn("Failed to extract buttons/images", { url, error });
+        // Continue without buttons/images if extraction fails
+      }
+
+      // Close page after all extractions
+      await page.close();
+      page = null;
+
       logger.info("Parsed page", {
         url,
         quality: qualityScore,
         words: parsedContent.metadata.wordCount,
-        fallbackUsed
+        fallbackUsed,
+        buttons: buttons.length,
+        images: images.length,
       });
 
       return {
@@ -528,6 +618,8 @@ export class BrowserScraper {
         parsedContent,
         links: links.filter((link) => !this.visited.has(link)),
         qualityScore,
+        buttons,
+        images,
       };
     } catch (error) {
       logger.error("Error scraping page", { url, error });

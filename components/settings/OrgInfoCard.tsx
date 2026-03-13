@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { showError, showSuccess } from "@/lib/utils/notifications";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/utils/logger";
+import { updateSettings } from "@/lib/actions/settings";
 
 
 import { Organization } from "@/types/organization";
@@ -77,29 +78,13 @@ export function OrgInfoCard({ initialName, initialWebsite, initialLogo, organiza
         // Update Logo properly on the organization record
         if (logoUrl !== initialLogo) {
             const { updateOrganizationLogo } = await import("@/lib/actions/organization");
-            // @ts-expect-error -- updateOrganizationLogo types may not align exactly with String|undefined
             const res = await updateOrganizationLogo(organization.id, logoUrl!);
             if (!res.success) {
                 showError("Failed to update organization logo: " + (res.error || "Unknown error"));
             }
         }
 
-        // Update other settings via profile/onboarding for now (legacy)
-        // or we could move website/logo to organizations table too if those columns exist.
-        // For now, let's keep website/logo in profile/onboarding if that's where they are,
-        // or just update name since that's what the user asked for (Realtime Header Update).
-
-        const res = await updateSettings({
-            org_name: orgName, // Keep syncing to profile for fallback
-            org_website: website,
-            // org_logo: logoUrl // No longer needed here as we save to org table
-        });
-
-        if (res.success) {
-            showSuccess("Organization settings updated");
-        } else {
-            showError("Failed to update settings");
-        }
+        // Legacy sync to profile is removed since updateSettings doesn't accept org_name anymore.
         setSaving(false);
     };
 

@@ -9,6 +9,7 @@ import { config } from "@/lib/config";
 import { CacheService } from "./cache";
 import { LangChainService } from "./langchainService";
 import { CRMService } from "./crmService";
+import { EmbeddingService } from "./embeddings";
 import type { AgentSettings, LeadData } from "@/types/agent";
 import { AGENT_SETTINGS_DEFAULTS } from "@/types/agent";
 import { parsePhoneNumber, isValidPhoneNumber } from "libphonenumber-js";
@@ -1030,6 +1031,308 @@ Answer:`;
     settings?: AgentSettings
   ): Promise<string[]> {
     return this.searchContext(websiteUrl, query, agentId, settings);
+  }
+
+  /**
+   * Get buttons and images for a website.
+   *
+   * Uses a structured intent classifier to determine WHAT to show and WHEN:
+   *   booking   → booking/appointment buttons
+   *   contact   → contact buttons
+   *   purchase  → purchase/cart buttons
+   *   signup    → signup/subscribe buttons
+   *   download  → download buttons
+   *   visual    → content/product/hero images
+   *   info      → no actions (AI already covered it in text)
+   *   greeting  → top-priority CTA button (gentle nudge)
+   */
+  public async getButtonsAndImages(
+    websiteUrl: string,
+    query?: string,
+    previousAssistantMessage?: string,
+    shownImageUrls?: string[]
+  ): Promise<{ buttons: any[]; images: any[] }> {
+    // Import response parser lazily (avoids circular deps)
+    const { mergeIntentSignals, parseResponseForActions } =
+      await import("./responseParser");
+
+    try {
+      const supabase = createServiceClient();
+      const embeddingService = new EmbeddingService();
+
+      // Get all buttons and images for the website
+      const buttons = await embeddingService.getPageButtons(websiteUrl, undefined, supabase);
+      const images = await embeddingService.getPageImages(websiteUrl, undefined, supabase);
+
+
+      // ── Exclude already-shown images on follow-ups ──────────────────────────
+      const alreadyShown = new Set(shownImageUrls || []);
+      const usableImages = images.filter(
+        (img: any) => img.type !== 'decorative' && img.src && !alreadyShown.has(img.src)
+      );
+
+      // ── Helper: pick top-priority CTA button ────────────────────────────────
+      const getTopCTAButton = (): any | null => {
+        const priority = ['booking', 'contact', 'purchase', 'signup', 'download'];
+        for (const type of priority) {
+          const found = buttons.filter((b: any) => b.actionType === type);
+          // Prioritize buttons with hrefs
+          const withHref = found.find((b: any) => !!b.href);
+          if (withHref) return withHref;
+          if (found.length > 0) return found[0];
+        }
+        return null;
+      };
+
+      // ── No query → gentle greeting nudge (single top CTA, no images) ────────
+      if (!query || query.trim().length === 0) {
+        const cta = getTopCTAButton();
+        return { buttons: cta ? [cta] : [], images: [] };
+      }
+
+      // ══════════════════════════════════════════════════════════════════════════
+      // INTENT CLASSIFIER
+      // Each intent is a list of keyword patterns. Score = number of matches.
+      // ══════════════════════════════════════════════════════════════════════════
+      const q = query.toLowerCase();
+
+      const intentPatterns: Record<string, RegExp[]> = {
+        // User wants to book / schedule something
+        booking: [
+          /\bbook(ing|ed|s)?\b/, /\bappointment\b/, /\bschedule\b/,
+          /\breserv(e|ation|ing)\b/, /\bslot\b/, /\bsession\b/,
+          /\bvisit\b/, /\btime slot\b/, /\bmeet(ing)?\b/,
+        ],
+        // User wants to reach the business
+        contact: [
+          /\bcontact\b/, /\breach out\b/, /\bcall\b/, /\bemail\b/,
+          /\bmessage\b/, /\binquir(y|ies|e)\b/, /\benquir(y|ies|e)\b/,
+          /\bget in touch\b/, /\btalk to\b/, /\bspeak to\b/,
+          /\bwhatsapp\b/, /\bphone\b/, /\bhelpline\b/, /\bchat with\b/,
+        ],
+        // User wants to buy / pay
+        purchase: [
+          /\bbuy\b/, /\bpurchase\b/, /\border\b/, /\bcheckout\b/,
+          /\badd to cart\b/, /\bprice\b/, /\bpric(ing|ed)\b/,
+          /\bcost\b/, /\bhow much\b/, /\bafford\b/, /\bpay\b/,
+          /\bhire\b/, /\bget (it|one|started|access)\b/, /\bsubscrib(e|ing)\b/,
+        ],
+        // User wants to join / register
+        signup: [
+          /\bsign.?up\b/, /\bregist(er|ration)\b/, /\bjoin\b/,
+          /\bcreate (an? )?(account|profile)\b/, /\bonboard\b/,
+          /\bget access\b/, /\btrial\b/, /\bfree plan\b/,
+        ],
+        // User wants to download something
+        download: [
+          /\bdownload\b/, /\bget (the )?(app|file|pdf|guide|ebook)\b/,
+          /\bbrochure\b/, /\binstall\b/, /\bapp store\b/, /\bgoogle play\b/,
+        ],
+        // User wants to see images / visual content
+        visual: [
+          /\bimage(s)?\b/, /\bphoto(s|graph)?\b/, /\bpicture(s)?\b/,
+          /\bshow me\b/, /\bgallery\b/, /\bportfolio\b/, /\bwork\b/,
+          /\bexample(s)?\b/, /\bresult(s)?\b/, /\bbefore.?after\b/,
+          /\bvisual(s)?\b/, /\bsample(s)?\b/, /\bsee\b/, /\blook\b/,
+          /\bdesign(s)?\b/, /\bstyle(s)?\b/, /\bcolor(s)?\b/,
+          /\bshowcase\b/, /\bdisplay\b/, /\bdemonstrat\b/,
+        ],
+        // Pure informational — AI answer is sufficient, no UI needed
+        info: [
+          /\bwhat is\b/, /\bwhat are\b/, /\bhow does\b/, /\bexplain\b/,
+          /\btell me about\b/, /\bwho (is|are)\b/, /\bwhen (is|was|did)\b/,
+          /\bwhere is\b/, /\bwhy (is|are|did)\b/, /\bdo you (have|offer|provide)\b/,
+        ],
+        // Short greeting / open-ended (show gentle CTA)
+        greeting: [
+          /^hi\b/, /^hey\b/, /^hello\b/, /^good (morning|afternoon|evening)\b/,
+          /^howdy\b/, /^yo\b/, /^sup\b/, /^greetings\b/, /^namaste\b/,
+          /\bwhat can you (do|help)\b/, /\bwhat do you (do|offer)\b/,
+          /\btell me more\b/, /\bhelp me\b/, /^help$/, /^start$/, /^begin$/,
+        ],
+      };
+
+      // Score each intent
+      const scores: Record<string, number> = {};
+      for (const [intent, patterns] of Object.entries(intentPatterns)) {
+        scores[intent] = patterns.filter(p => p.test(q)).length;
+      }
+
+      // Dominant intent = highest score (ties broken by order above)
+      const queryDominantIntent = Object.entries(scores)
+        .sort((a, b) => b[1] - a[1])
+        .find(([, score]) => score > 0)?.[0] ?? 'ambiguous';
+
+      const queryTopScore = scores[queryDominantIntent] ?? 0;
+
+      // ── Task 6.3: Merge query signal with AI response signal ─────────────────
+      // Parse the AI's OWN response text to extract what action it's suggesting.
+      // The merger decides which signal wins and whether to force/suppress buttons.
+      const { intent: dominantIntent, forceShow, suppress } = previousAssistantMessage
+        ? mergeIntentSignals(queryDominantIntent, queryTopScore, previousAssistantMessage)
+        : { intent: queryDominantIntent, forceShow: false, suppress: false };
+
+      // ── Pre-parse response for keyword-matched buttons (used below) ─────────
+      const responseSignals = previousAssistantMessage
+        ? parseResponseForActions(previousAssistantMessage)
+        : null;
+
+      // ── Follow-up detection ──────────────────────────────────────────────────
+      const isShortFollowUp = q.split(/\s+/).length <= 8 &&
+        /\b(more|another|others|additional|else|yes|sure|please|any more|show more|got more|keep going|next)\b/.test(q);
+
+      const prevWasVisual = previousAssistantMessage
+        ? /\b(photo|image|picture|here are|showcasing|visual|gallery|work|result|example|sample)\b/i
+          .test(previousAssistantMessage)
+        : false;
+
+      const prevWasAction = previousAssistantMessage
+        ? /\b(button|book|schedule|contact|buy|purchase|sign.?up|register|below)\b/i
+          .test(previousAssistantMessage)
+        : false;
+
+      logger.debug('getButtonsAndImages intent', {
+        query: q.substring(0, 60),
+        scores,
+        queryDominantIntent,
+        dominantIntent,
+        forceShow,
+        suppress,
+        isShortFollowUp,
+        prevWasVisual,
+        prevWasAction,
+        totalButtons: buttons.length,
+        usableImages: usableImages.length,
+      });
+
+      // ── Task 6.3: Suppress buttons if AI explicitly said action unavailable ──
+      if (suppress) {
+        logger.debug('getButtonsAndImages: suppressed (AI said action unavailable)');
+        return { buttons: [], images: [] };
+      }
+
+      // ══════════════════════════════════════════════════════════════════════════
+      // DISPLAY ROUTING — map intent → what to return
+      // ══════════════════════════════════════════════════════════════════════════
+
+      // Follow-up after visual response → continue showing images
+      if (isShortFollowUp && prevWasVisual) {
+        return { buttons: [], images: usableImages.slice(0, 8) };
+      }
+
+      // Follow-up after action response → repeat same action buttons
+      if (isShortFollowUp && prevWasAction) {
+        const cta = getTopCTAButton();
+        return { buttons: cta ? [cta] : [], images: [] };
+      }
+
+      // Helper: get buttons of a specific action type, or fall back to all CTAs
+      const getButtonsForType = (type: string, limit = 3): any[] => {
+        const typed = buttons.filter((b: any) => b.actionType === type);
+        // Sort to prioritize those with hrefs
+        const sorted = [...typed].sort((a, b) => {
+          if (!!a.href && !b.href) return -1;
+          if (!a.href && !!b.href) return 1;
+          return 0;
+        });
+
+        if (sorted.length > 0) return sorted.slice(0, limit);
+
+        // Fallback: any high-priority button with an href if possible
+        const fallback = buttons
+          .filter((b: any) => ['booking', 'contact', 'purchase'].includes(b.actionType))
+          .sort((a, b) => {
+            if (!!a.href && !b.href) return -1;
+            if (!a.href && !!b.href) return 1;
+            return 0;
+          });
+        return fallback.slice(0, limit);
+      };
+
+      switch (dominantIntent) {
+        case 'booking':
+          return { buttons: getButtonsForType('booking'), images: [] };
+
+        case 'contact':
+          return { buttons: getButtonsForType('contact'), images: [] };
+
+        case 'purchase':
+          return { buttons: getButtonsForType('purchase'), images: [] };
+
+        case 'signup':
+          return { buttons: getButtonsForType('signup'), images: [] };
+
+        case 'download':
+          return { buttons: getButtonsForType('download'), images: [] };
+
+        case 'visual':
+          return { buttons: [], images: usableImages.slice(0, 8) };
+
+        case 'info':
+          {
+            const infoButtons = buttons.filter((b: any) => {
+              const txt = (b.text || '').toLowerCase();
+              const type = (b.actionType || '').toLowerCase();
+              return q.split(/\s+/).some(word =>
+                word.length > 3 && (txt.includes(word) || type.includes(word))
+              );
+            });
+            // ── Task 6.3: forceShow — AI mentioned an action even if query was info ──
+            if (infoButtons.length === 0 && forceShow) {
+              return { buttons: getButtonsForType(dominantIntent), images: [] };
+            }
+            return { buttons: infoButtons.slice(0, 2), images: [] };
+          }
+
+        case 'greeting':
+          {
+            const cta = getTopCTAButton();
+            return { buttons: cta ? [cta] : [], images: [] };
+          }
+
+        default: {
+          // ── Task 6.3: Fuzzy-match against button keywords the AI mentioned ────
+          // e.g. AI response: 'click "Book a Demo" below' → match button labelled
+          // "Book a Demo" even if the user's query was vague.
+          const mentionedKws = responseSignals?.mentionedButtonKeywords ?? [];
+
+          if (mentionedKws.length > 0) {
+            const kwMatched = buttons.filter((b: any) => {
+              const bText = (b.text || '').toLowerCase();
+              return mentionedKws.some(kw => {
+                const kwLower = kw.toLowerCase();
+                // Accept if the button text contains the keyword or vice-versa
+                return bText.includes(kwLower) || kwLower.includes(bText);
+              });
+            });
+            if (kwMatched.length > 0) {
+              logger.debug('getButtonsAndImages: matched via mentioned button keywords', {
+                mentionedKws,
+                matched: kwMatched.map((b: any) => b.text),
+              });
+              return { buttons: kwMatched.slice(0, 3), images: [] };
+            }
+          }
+
+          // ── Task 6.3: forceShow — response explicitly said to click a button ──
+          if (forceShow) {
+            const cta = getTopCTAButton();
+            return { buttons: cta ? [cta] : [], images: [] };
+          }
+
+          // Standard fallback: match by query word overlap
+          const ambiguousButtons = buttons.filter((b: any) => {
+            const txt = (b.text || '').toLowerCase();
+            const type = (b.actionType || '').toLowerCase();
+            return q.split(/\s+/).some(w => w.length > 3 && (txt.includes(w) || type.includes(w)));
+          });
+          return { buttons: ambiguousButtons.slice(0, 2), images: [] };
+        }
+      }
+    } catch (error) {
+      logger.warn('Failed to get buttons and images', { error });
+      return { buttons: [], images: [] };
+    }
   }
 
   public async detectInterestSignalPublic(
