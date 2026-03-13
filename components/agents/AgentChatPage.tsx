@@ -1008,91 +1008,94 @@ function AgentChatContent({
                                                 </div>
                                             )}
 
-                                            <div
-                                                className={cn(
-                                                    "px-6 py-5 text-base leading-[1.7] relative transition-all duration-300",
-                                                    bubbleRadius,
-                                                    m.role === 'user' ? "rounded-tr-sm shadow-2xl" : "rounded-tl-sm border shadow-2xl"
-                                                )}
-                                                style={m.role === 'user' ? {
-                                                    background: theme.accentGradient,
-                                                    color: theme.userBubbleText,
-                                                    fontFamily: bodyFontFamily,
-                                                } : {
-                                                    background: hexWithAlpha(theme.surfaceColor, 0.85),
-                                                    backdropFilter: 'blur(25px) saturate(160%)',
-                                                    border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
-                                                    color: theme.textColor,
-                                                    fontFamily: bodyFontFamily,
-                                                }}
-                                            >
-                                                {m.role === 'assistant' ? (
-                                                    <>
-                                                        <div
-                                                            className={cn(
-                                                                "prose max-w-none prose-p:my-2 font-medium text-base",
-                                                                !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
-                                                            )}
-                                                            style={{
-                                                                fontFamily: bodyFontFamily,
-                                                                fontSize: '16px'
-                                                            }}
-                                                        >
-                                                            <ReactMarkdown>{m.content}</ReactMarkdown>
-                                                        </div>
-                                                        {/* Render buttons and images from messageActions */}
-                                                        {(() => {
-                                                            const actions = messageActions.get(m.id);
-                                                            return (
-                                                                <>
-                                                                    {actions?.buttons && actions.buttons.length > 0 && (
-                                                                        <div className="mt-4 flex flex-wrap gap-2">
-                                                                            {actions.buttons.map((button: ButtonAction, idx: number) => (
-                                                                                <ActionButton key={idx} button={button} />
-                                                                            ))}
-                                                                        </div>
-                                                                    )}
-                                                                    {actions?.images && actions.images.length > 0 && (
-                                                                        <div className="mt-4">
-                                                                            <p className="text-[11px] font-semibold uppercase tracking-wider mb-2 opacity-50">
-                                                                                📷 Photos ({actions.images.length}) · scroll to see all
-                                                                            </p>
-                                                                            {/* Fixed-height scroll box — scroll is contained HERE, not in the whole chat */}
-                                                                            <div
-                                                                                className="overflow-y-auto flex flex-col gap-3 rounded-xl pr-1"
-                                                                                style={{
-                                                                                    height: '340px',
-                                                                                    scrollbarWidth: 'thin',
-                                                                                    scrollbarColor: 'rgba(255,255,255,0.25) transparent',
-                                                                                } as React.CSSProperties}
-                                                                            >
-                                                                                {actions.images.map((image: PageImage, idx: number) => (
-                                                                                    <button
-                                                                                        key={idx}
-                                                                                        className="w-full max-w-[440px] mx-auto flex-shrink-0 rounded-xl overflow-hidden cursor-zoom-in hover:opacity-90 hover:scale-[1.02] hover:shadow-2xl transition-all duration-200 active:scale-[0.98] focus:outline-none"
-                                                                                        onClick={() => setLightboxImage(image)}
-                                                                                        aria-label={image.alt || image.title || `Photo ${idx + 1}`}
-                                                                                    >
-                                                                                        <MessageImage image={image} className="h-64" />
-                                                                                    </button>
+                                            <div className="flex flex-col gap-2 min-w-0 flex-1">
+                                                <div
+                                                    className={cn(
+                                                        "px-6 py-5 text-base leading-[1.7] relative transition-all duration-300 w-fit",
+                                                        bubbleRadius,
+                                                        m.role === 'user' ? "rounded-tr-sm shadow-2xl ml-auto" : "rounded-tl-sm border shadow-2xl"
+                                                    )}
+                                                    style={m.role === 'user' ? {
+                                                        background: theme.accentGradient,
+                                                        color: theme.userBubbleText,
+                                                        fontFamily: bodyFontFamily,
+                                                    } : {
+                                                        background: hexWithAlpha(theme.surfaceColor, 0.85),
+                                                        backdropFilter: 'blur(25px) saturate(160%)',
+                                                        border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
+                                                        color: theme.textColor,
+                                                        fontFamily: bodyFontFamily,
+                                                    }}
+                                                >
+                                                    {m.role === 'assistant' ? (
+                                                        <>
+                                                            <div
+                                                                className={cn(
+                                                                    "prose max-w-none prose-p:my-2 font-medium text-base",
+                                                                    !isEffectivelyLight ? "prose-invert prose-headings:text-white prose-strong:text-white prose-a:text-indigo-400" : "prose-slate prose-headings:text-slate-900 prose-strong:text-slate-900 prose-a:text-indigo-600"
+                                                                )}
+                                                                style={{
+                                                                    fontFamily: bodyFontFamily,
+                                                                    fontSize: '16px'
+                                                                }}
+                                                            >
+                                                                <ReactMarkdown>{m.content}</ReactMarkdown>
+                                                            </div>
+                                                            {/* Render buttons from messageActions */}
+                                                            {(() => {
+                                                                const actions = messageActions.get(m.id);
+                                                                return (
+                                                                    <>
+                                                                        {actions?.buttons && actions.buttons.length > 0 && (
+                                                                            <div className="mt-4 flex flex-wrap gap-2">
+                                                                                {actions.buttons.map((button: ButtonAction, idx: number) => (
+                                                                                    <ActionButton key={idx} button={button} />
                                                                                 ))}
                                                                             </div>
-                                                                        </div>
-                                                                    )}
-                                                                </>
-                                                            );
-                                                        })()}
-                                                    </>
-                                                ) : (
-                                                    <div className="whitespace-pre-wrap font-medium">{m.content}</div>
-                                                )}
+                                                                        )}
+                                                                    </>
+                                                                );
+                                                            })()}
+                                                        </>
+                                                    ) : (
+                                                        <div className="whitespace-pre-wrap font-medium">{m.content}</div>
+                                                    )}
 
-                                                <div className={cn(
-                                                    "absolute bottom-[-22px] opacity-0 group-hover/msg:opacity-60 transition-opacity text-[9px] font-black uppercase tracking-[0.2em] text-white/50",
-                                                    m.role === 'user' ? "right-2" : "left-2"
-                                                )}>
-                                                    {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    <div className={cn(
+                                                        "absolute bottom-[-22px] opacity-0 group-hover/msg:opacity-60 transition-opacity text-[9px] font-black uppercase tracking-[0.2em] text-white/50",
+                                                        m.role === 'user' ? "right-2" : "left-2"
+                                                    )}>
+                                                        {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    </div>
                                                 </div>
+
+                                                {/* Images Strip */}
+                                                {m.role === 'assistant' && (() => {
+                                                    const actions = messageActions.get(m.id);
+                                                    if (!actions?.images || actions.images.length === 0) return null;
+
+                                                    return (
+                                                        <div className="mt-1 w-full max-w-full relative animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                                            <div className="flex gap-3 overflow-x-auto pb-3 pt-1 custom-scrollbar px-1" style={{ scrollbarWidth: 'thin' }}>
+                                                                {actions.images.map((image: PageImage, idx: number) => (
+                                                                    <button
+                                                                        key={idx}
+                                                                        className="shrink-0 w-60 rounded-xl overflow-hidden shadow-sm hover:shadow-md cursor-zoom-in hover:scale-[1.02] transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary/50 bg-white/5 border border-white/10 flex flex-col items-center justify-center p-1"
+                                                                        onClick={() => setLightboxImage(image)}
+                                                                        aria-label={image.alt || image.title || `Photo ${idx + 1}`}
+                                                                    >
+                                                                        <MessageImage image={image} className="h-40 object-cover w-full rounded-lg bg-black/10" />
+                                                                        {(image.title || image.alt) && (
+                                                                            <span className="text-[11px] mt-2 mb-1 px-2 w-full truncate text-center text-slate-500 dark:text-slate-400">
+                                                                                {image.title || image.alt}
+                                                                            </span>
+                                                                        )}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                         </div>
                                     </motion.div>
