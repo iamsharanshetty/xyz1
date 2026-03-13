@@ -754,7 +754,7 @@ function CreateAgentPageContent() {
 
                       if (res.success && res.agentId) {
                         // 2. Redirect to preview page to show progress (prevents dashboard access)
-                        window.location.href = `/dashboard/agent/${res.agentId}/preview?jobId=${currentJobId}`;
+                        window.location.href = `/agent-preview/${res.agentId}?jobId=${currentJobId}`;
                       } else {
                         showError(res.error || "Failed to create agent");
                         setIsSkipping(false); // Stop loading on error
@@ -871,8 +871,8 @@ function CreateAgentPageContent() {
                           setIsRedirecting(true);
                           // Include jobId if it exists
                           const redirectUrl = currentJobId
-                            ? `/dashboard/agent/${res.agentId}/preview?jobId=${currentJobId}`
-                            : `/dashboard/agent/${res.agentId}/preview`;
+                            ? `/agent-preview/${res.agentId}?jobId=${currentJobId}`
+                            : `/agent-preview/${res.agentId}`;
                           setTimeout(() => {
                             router.push(redirectUrl);
                           }, 1500);

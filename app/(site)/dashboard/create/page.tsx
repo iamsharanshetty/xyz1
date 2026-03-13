@@ -824,8 +824,8 @@ function CreateAgentPageContent() {
                           setIsRedirecting(true);
                           // Include jobId if it exists
                           const redirectUrl = currentJobId
-                            ? `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`
-                            : `/dashboard/agent/${res.agentId}`;
+                            ? `/agent-preview/${res.agentId}?jobId=${currentJobId}`
+                            : `/agent-preview/${res.agentId}`;
                           window.location.href = redirectUrl;
                         } else {
                           showError(res.error || "Failed to create agent");
