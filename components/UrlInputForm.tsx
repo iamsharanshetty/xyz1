@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 
 import { validateUrl as importValidateUrl } from "@/lib/validation";
+import { createClient } from "@/lib/supabase/client";
 
 export function UrlInputForm() {
   const [url, setUrl] = React.useState("");
@@ -59,17 +60,30 @@ export function UrlInputForm() {
     }
     setIsChecking(false);
 
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
     if (alreadyAnalyzed) {
       setIsAnalyzed(true);
       setIsLoading(true); // prevent double-submit during navigation
-      setTimeout(() => {
-        router.push(`/dashboard/create?url=${encodeURIComponent(url)}`);
+      setTimeout(async () => {
+        if (!user) {
+          await supabase.auth.signInAnonymously();
+          router.push(`/try?url=${encodeURIComponent(url)}`);
+        } else {
+          router.push(`/dashboard/create?url=${encodeURIComponent(url)}`);
+        }
       }, 2000);
       return;
     }
 
     setIsLoading(true); // prevent double-submit during navigation
-    router.push(`/dashboard/create?url=${encodeURIComponent(url)}`);
+    if (!user) {
+      await supabase.auth.signInAnonymously();
+      router.push(`/try?url=${encodeURIComponent(url)}`);
+    } else {
+      router.push(`/dashboard/create?url=${encodeURIComponent(url)}`);
+    }
   };
 
   if (isAnalyzed) {

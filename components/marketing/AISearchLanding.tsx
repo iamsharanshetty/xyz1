@@ -242,13 +242,18 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
 
         if (!websiteUrl.trim()) return
 
+        setIsSubmittingUrl(true)
+
         // Require login before proceeding
         if (!user) {
-            router.push(`/login?next=/dashboard/create&url=${encodeURIComponent(websiteUrl)}`)
+            setRedirectingMessage(`Analyzing ${websiteUrl}... Redirecting...`)
+            setTimeout(async () => {
+                const supabase = createClient()
+                await supabase.auth.signInAnonymously()
+                router.push(`/try?url=${encodeURIComponent(websiteUrl)}`)
+            }, 50)
             return
         }
-
-        setIsSubmittingUrl(true)
 
         // Set redirecting message instead of adding a message bubble
         setRedirectingMessage(`Perfect! I'll help you set up an AI agent for ${websiteUrl}. Redirecting...`)
@@ -311,7 +316,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                             >
                                 {/* Subtle glow effect */}
                                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-primary/10 blur-[100px] rounded-full -z-10 pointer-events-none" />
-                                
+
                                 <motion.div
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
