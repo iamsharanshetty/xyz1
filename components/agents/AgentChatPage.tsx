@@ -16,7 +16,7 @@ import {
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
 import { Badge } from "@/components/ui/Badge"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal } from "lucide-react"
+import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal, X } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -290,6 +290,9 @@ function AgentChatContent({
 
     // Store buttons/images per message ID
     const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[] }>>(new Map());
+
+    // Lightbox state for full-screen image preview
+    const [lightboxImage, setLightboxImage] = useState<PageImage | null>(null);
 
     // Store the last user message for use in onFinish
     const lastUserQueryRef = useRef<string>('');
@@ -1050,10 +1053,30 @@ function AgentChatContent({
                                                                         </div>
                                                                     )}
                                                                     {actions?.images && actions.images.length > 0 && (
-                                                                        <div className="mt-4 space-y-3">
-                                                                            {actions.images.map((image: PageImage, idx: number) => (
-                                                                                <MessageImage key={idx} image={image} />
-                                                                            ))}
+                                                                        <div className="mt-4">
+                                                                            <p className="text-[11px] font-semibold uppercase tracking-wider mb-2 opacity-50">
+                                                                                📷 Photos ({actions.images.length}) · scroll to see all
+                                                                            </p>
+                                                                            {/* Fixed-height scroll box — scroll is contained HERE, not in the whole chat */}
+                                                                            <div
+                                                                                className="overflow-y-auto flex flex-col gap-3 rounded-xl pr-1"
+                                                                                style={{
+                                                                                    height: '340px',
+                                                                                    scrollbarWidth: 'thin',
+                                                                                    scrollbarColor: 'rgba(255,255,255,0.25) transparent',
+                                                                                } as React.CSSProperties}
+                                                                            >
+                                                                                {actions.images.map((image: PageImage, idx: number) => (
+                                                                                    <button
+                                                                                        key={idx}
+                                                                                        className="w-full max-w-[440px] mx-auto flex-shrink-0 rounded-xl overflow-hidden cursor-zoom-in hover:opacity-90 hover:scale-[1.02] hover:shadow-2xl transition-all duration-200 active:scale-[0.98] focus:outline-none"
+                                                                                        onClick={() => setLightboxImage(image)}
+                                                                                        aria-label={image.alt || image.title || `Photo ${idx + 1}`}
+                                                                                    >
+                                                                                        <MessageImage image={image} className="h-64" />
+                                                                                    </button>
+                                                                                ))}
+                                                                            </div>
                                                                         </div>
                                                                     )}
                                                                 </>
@@ -1197,6 +1220,41 @@ function AgentChatContent({
                     </footer>
                 )
             }
+
+            {/* Lightbox */}
+            {lightboxImage && (
+                <div
+                    className="fixed inset-0 z-[500] flex items-center justify-center animate-in fade-in duration-200"
+                    onClick={() => setLightboxImage(null)}
+                    role="dialog"
+                    aria-modal="true"
+                >
+                    <div className="absolute inset-0 bg-black/85 backdrop-blur-md" />
+                    <div
+                        className="relative z-10 max-w-[92vw] max-h-[88vh] flex flex-col items-center animate-in zoom-in-95 duration-200"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            className="absolute -top-12 right-0 text-white/70 hover:text-white transition-colors p-2 rounded-full hover:bg-white/10"
+                            onClick={() => setLightboxImage(null)}
+                            aria-label="Close"
+                        >
+                            <X className="w-6 h-6" />
+                        </button>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={lightboxImage.src}
+                            alt={lightboxImage.alt || lightboxImage.title || ""}
+                            className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl"
+                        />
+                        {(lightboxImage.alt || lightboxImage.title) && (
+                            <p className="mt-4 text-white/75 text-sm text-center max-w-sm">
+                                {lightboxImage.alt || lightboxImage.title}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     )
 }

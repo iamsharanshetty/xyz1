@@ -49,8 +49,9 @@ export class ActionExtractor {
           if (tagName === 'a') {
             const classes = $el.attr('class') || '';
             const isButtonLike = classes.includes('button') || classes.includes('btn') || classes.includes('cta') || classes.includes('call-to-action') || $el.attr('role') === 'button';
-            // If anchor tag isn't styled like a button or lacks href, skip
-            if (!isButtonLike || !href) return;
+            const hasActionText = text.match(/\b(book|appointment|schedule|reserve|checkout|buy|purchase|contact|call|email|sign up|register|subscribe|download)\b/i);
+            // If anchor tag isn't styled like a button or lacks href or doesn't have action text, skip
+            if ((!isButtonLike && !hasActionText) || !href) return;
             // Don't extract anchor fragments (#)
             if (href && href.startsWith('#')) return;
           }
@@ -128,7 +129,9 @@ export class ActionExtractor {
                 classes.includes('call-to-action') ||
                 el.getAttribute('role') === 'button';
 
-              if (!isButtonLike || !href || href.startsWith('#') || href.startsWith('javascript:')) return;
+              const hasActionText = text.match(/\b(book|appointment|schedule|reserve|checkout|buy|purchase|contact|call|email|sign up|register|subscribe|download)\b/i);
+
+              if ((!isButtonLike && !hasActionText) || !href || href.startsWith('#') || href.startsWith('javascript:')) return;
             }
           } else if (tagName === 'input') {
             text = (el as HTMLInputElement).value || el.textContent?.trim() || '';

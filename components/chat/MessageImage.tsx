@@ -3,7 +3,7 @@
 import { PageImage } from "@/lib/types/extractions";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { ImageIcon } from "lucide-react";
+import { ImageOff } from "lucide-react";
 
 interface MessageImageProps {
   image: PageImage;
@@ -17,50 +17,50 @@ export function MessageImage({ image, className, onError }: MessageImageProps) {
 
   const handleError = () => {
     setImageError(true);
+    setIsLoading(false);
     onError?.();
   };
 
-  if (imageError) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center bg-slate-100 dark:bg-slate-800 rounded-lg",
-          "min-h-[80px]",
-          className
-        )}
-        role="img"
-        aria-label={image.alt || "Image failed to load"}
-      >
-        <div className="flex flex-col items-center gap-1.5 text-slate-400 dark:text-slate-500">
-          <ImageIcon className="w-6 h-6" />
-          <span className="text-[10px]">{image.alt || "Image unavailable"}</span>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className={cn("relative w-full overflow-hidden rounded-lg", className)}>
-      {/* Loading skeleton shown while image is fetching */}
-      {isLoading && (
-        <div className="absolute inset-0 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-lg" />
+    <div
+      className={cn(
+        "relative w-full h-28 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800",
+        className
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={image.src}
-        alt={image.alt || image.title || ""}
-        loading="lazy"
-        className={cn(
-          "w-full max-h-[200px] object-cover rounded-lg transition-opacity duration-300",
-          isLoading ? "opacity-0" : "opacity-100"
-        )}
-        onLoad={() => setIsLoading(false)}
-        onError={handleError}
-      />
-      {/* Caption — shown after load, only if meaningful */}
-      {!isLoading && (image.alt || image.title) && (
-        <div className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 truncate px-0.5">
-          {image.alt || image.title}
+    >
+      {/* Shimmer skeleton — always rendered, hidden once image loads */}
+      {isLoading && !imageError && (
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 rounded-xl" />
+      )}
+
+      {/* Error fallback */}
+      {imageError ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-slate-400 dark:text-slate-500">
+          <ImageOff className="w-6 h-6" />
+          <span className="text-[10px] text-center px-2 leading-tight">
+            {image.alt || "Image unavailable"}
+          </span>
+        </div>
+      ) : (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={image.src}
+          alt={image.alt || image.title || ""}
+          className={cn(
+            "w-full h-full object-cover transition-opacity duration-300",
+            isLoading ? "opacity-0" : "opacity-100"
+          )}
+          onLoad={() => setIsLoading(false)}
+          onError={handleError}
+        />
+      )}
+
+      {/* Caption overlay at bottom — shown after load */}
+      {!isLoading && !imageError && (image.alt || image.title) && (
+        <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent px-2 pt-4 pb-1.5 rounded-b-xl">
+          <p className="text-[10px] text-white truncate">
+            {image.alt || image.title}
+          </p>
         </div>
       )}
     </div>

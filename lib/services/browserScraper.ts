@@ -338,7 +338,7 @@ export class BrowserScraper {
       // We'll reload the page with a new request interception setup
       await page.setRequestInterception(true);
       page.removeAllListeners('request');
-      
+
       // Allow images this time
       page.on('request', (req) => {
         const resourceType = req.resourceType();
@@ -351,10 +351,10 @@ export class BrowserScraper {
 
       // Reload the page to trigger image loading
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 10000 });
-      
+
       // Wait a bit for images to load
       await new Promise(resolve => setTimeout(resolve, 2000));
-      
+
       // Wait for images to load (with timeout)
       try {
         await page.evaluate(() => {
@@ -573,11 +573,11 @@ export class BrowserScraper {
       // Extract buttons and images
       let buttons: ButtonAction[] = [];
       let images: PageImage[] = [];
-      
+
       try {
         // Extract buttons from the page (works without images)
         buttons = await this.actionExtractor.extractFromPage(page, url);
-        
+
         // For images, we need to reload the page with images enabled
         // This is a second pass to load images
         try {
@@ -587,11 +587,11 @@ export class BrowserScraper {
           logger.warn("Failed to extract images (second pass)", { url, error: imageError });
           // Continue without images
         }
-        
-        logger.debug("Extracted buttons and images", { 
-          url, 
-          buttonCount: buttons.length, 
-          imageCount: images.length 
+
+        logger.debug("Extracted buttons and images", {
+          url,
+          buttonCount: buttons.length,
+          imageCount: images.length
         });
       } catch (error) {
         logger.warn("Failed to extract buttons/images", { url, error });

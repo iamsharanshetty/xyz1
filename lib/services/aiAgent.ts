@@ -1076,6 +1076,9 @@ Answer:`;
         const priority = ['booking', 'contact', 'purchase', 'signup', 'download'];
         for (const type of priority) {
           const found = buttons.filter((b: any) => b.actionType === type);
+          // Prioritize buttons with hrefs
+          const withHref = found.find((b: any) => !!b.href);
+          if (withHref) return withHref;
           if (found.length > 0) return found[0];
         }
         return null;
@@ -1214,7 +1217,7 @@ Answer:`;
 
       // Follow-up after visual response → continue showing images
       if (isShortFollowUp && prevWasVisual) {
-        return { buttons: [], images: usableImages.slice(0, 4) };
+        return { buttons: [], images: usableImages.slice(0, 8) };
       }
 
       // Follow-up after action response → repeat same action buttons
@@ -1226,11 +1229,23 @@ Answer:`;
       // Helper: get buttons of a specific action type, or fall back to all CTAs
       const getButtonsForType = (type: string, limit = 3): any[] => {
         const typed = buttons.filter((b: any) => b.actionType === type);
-        if (typed.length > 0) return typed.slice(0, limit);
-        // Fallback: any high-priority button
-        const fallback = buttons.filter((b: any) =>
-          ['booking', 'contact', 'purchase'].includes(b.actionType)
-        );
+        // Sort to prioritize those with hrefs
+        const sorted = [...typed].sort((a, b) => {
+          if (!!a.href && !b.href) return -1;
+          if (!a.href && !!b.href) return 1;
+          return 0;
+        });
+
+        if (sorted.length > 0) return sorted.slice(0, limit);
+
+        // Fallback: any high-priority button with an href if possible
+        const fallback = buttons
+          .filter((b: any) => ['booking', 'contact', 'purchase'].includes(b.actionType))
+          .sort((a, b) => {
+            if (!!a.href && !b.href) return -1;
+            if (!a.href && !!b.href) return 1;
+            return 0;
+          });
         return fallback.slice(0, limit);
       };
 
@@ -1251,7 +1266,7 @@ Answer:`;
           return { buttons: getButtonsForType('download'), images: [] };
 
         case 'visual':
-          return { buttons: [], images: usableImages.slice(0, 4) };
+          return { buttons: [], images: usableImages.slice(0, 8) };
 
         case 'info':
           {

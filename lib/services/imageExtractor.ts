@@ -4,6 +4,7 @@
  */
 
 import * as cheerio from "cheerio";
+import { createHash } from "crypto";
 import { Page } from "puppeteer";
 import { PageImage, ImageType } from "../types/extractions";
 import { logger } from "@/lib/utils/logger";
@@ -11,11 +12,48 @@ import { logger } from "@/lib/utils/logger";
 export class ImageExtractor {
   private readonly MIN_IMAGE_SIZE = 50; // Minimum width/height in pixels
   private readonly MAX_IMAGE_SIZE = 10000; // Maximum width/height in pixels
+  private readonly MAX_IMAGES = 30; // Max images returned per page (Task 8.1)
+  private readonly CACHE_SIZE = 50; // Max LRU cache entries (Task 8.1)
+
+  // ── LRU Cache (Task 8.1) ──────────────────────────────────────────────────
+  // Keyed by MD5(html + baseUrl) → avoids re-extracting the same page HTML
+  private cache: Map<string, PageImage[]> = new Map();
+
+  private getCacheKey(html: string, baseUrl: string): string {
+    return createHash("md5").update(baseUrl).update(html.slice(0, 4096)).digest("hex");
+  }
+
+  private getFromCache(key: string): PageImage[] | null {
+    if (!this.cache.has(key)) return null;
+    // Move to end (most recently used)
+    const value = this.cache.get(key)!;
+    this.cache.delete(key);
+    this.cache.set(key, value);
+    return value;
+  }
+
+  private setCache(key: string, images: PageImage[]): void {
+    if (this.cache.has(key)) this.cache.delete(key);
+    else if (this.cache.size >= this.CACHE_SIZE) {
+      // Evict least recently used (first inserted key)
+      const firstKey = this.cache.keys().next().value;
+      if (firstKey) this.cache.delete(firstKey);
+    }
+    this.cache.set(key, images);
+  }
 
   /**
    * Extract images from HTML using Cheerio (for HTTP scraper)
    */
   extractFromHTML(html: string, baseUrl: string): PageImage[] {
+    // ── Cache lookup (Task 8.1) ───────────────────────────────────────────
+    const cacheKey = this.getCacheKey(html, baseUrl);
+    const cached = this.getFromCache(cacheKey);
+    if (cached) {
+      logger.debug("ImageExtractor: cache hit", { baseUrl });
+      return cached;
+    }
+
     const $ = cheerio.load(html);
     const images: PageImage[] = [];
 
@@ -87,8 +125,12 @@ export class ImageExtractor {
       logger.warn("Error extracting images from HTML", { error });
     }
 
-    // Filter and deduplicate images
-    return this.filterAndDeduplicateImages(images);
+    // Filter, deduplicate, and cap images
+    const result = this.filterAndDeduplicateImages(images);
+
+    // ── Cache store (Task 8.1) ────────────────────────────────────────────
+    this.setCache(cacheKey, result);
+    return result;
   }
 
   /**
@@ -407,7 +449,7 @@ export class ImageExtractor {
   }
 
   /**
-   * Filter and deduplicate images
+   * Filter, deduplicate, and cap images per page (Task 8.1 — max 30)
    */
   private filterAndDeduplicateImages(images: PageImage[]): PageImage[] {
     const seen = new Map<string, PageImage>();
@@ -446,6 +488,15 @@ export class ImageExtractor {
       }
     }
 
-    return filtered;
+    // ── Pagination cap (Task 8.1) ─────────────────────────────────────────
+    // Prioritise: logos first, then hero, then product, then content
+    const priority: ImageType[] = ["logo", "hero", "product", "content", "other", "decorative"];
+    filtered.sort((a, b) => {
+      const ai = priority.indexOf(a.type as ImageType);
+      const bi = priority.indexOf(b.type as ImageType);
+      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+    });
+
+    return filtered.slice(0, this.MAX_IMAGES);
   }
 }
