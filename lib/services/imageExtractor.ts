@@ -10,9 +10,9 @@ import { PageImage, ImageType } from "../types/extractions";
 import { logger } from "@/lib/utils/logger";
 
 export class ImageExtractor {
-  private readonly MIN_IMAGE_SIZE = 50; // Minimum width/height in pixels
+  private readonly MIN_IMAGE_SIZE = 100; // Increased to 100px to filter out smaller icons better
   private readonly MAX_IMAGE_SIZE = 10000; // Maximum width/height in pixels
-  private readonly MAX_IMAGES = 30; // Max images returned per page (Task 8.1)
+  private readonly MAX_IMAGES = 40; // Increased slightly (Task 8.1)
   private readonly CACHE_SIZE = 50; // Max LRU cache entries (Task 8.1)
 
   // ── LRU Cache (Task 8.1) ──────────────────────────────────────────────────
@@ -145,11 +145,13 @@ export class ImageExtractor {
         // Extract <img> tags
         document.querySelectorAll('img').forEach((el) => {
           const img = el as HTMLImageElement;
-          let src = img.src || img.getAttribute('data-src') ||
+          let src = img.getAttribute('data-src') ||
             img.getAttribute('data-lazy-src') ||
-            img.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0];
+            img.getAttribute('data-original') ||
+            img.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0] ||
+            img.src;
 
-          if (!src) return;
+          if (!src || src.startsWith('data:')) return;
 
           // Resolve relative URLs
           try {
@@ -302,15 +304,35 @@ export class ImageExtractor {
     const resolvedSrc = this.resolveUrl(src, baseUrl || '');
     const classification = this.classifyImage(resolvedSrc, alt, context);
 
-    // Filter out decorative images that are too small
-    if (classification.type === 'decorative') {
+    // Calculate quality score
+    const quality = this.calculateImageQuality(resolvedSrc, alt, context, dimensions);
+
+    // Filter out images with very low quality or small dimensions for their type
+    if (quality < 0.2) return null;
+
+    if (classification.type === 'decorative' || classification.type === 'other') {
       if (dimensions) {
         const { width, height } = dimensions;
-        if (width && width < this.MIN_IMAGE_SIZE && height && height < this.MIN_IMAGE_SIZE) {
+        if (width && width < 50 && height && height < 50) {
+          return null; // Keep smaller threshold for decorative/other
+        }
+      }
+    } else {
+      // For core content/product/hero images, enforce the higher MIN_IMAGE_SIZE
+      if (dimensions) {
+        const { width, height } = dimensions;
+        if ((width && width < this.MIN_IMAGE_SIZE) || (height && height < this.MIN_IMAGE_SIZE)) {
           return null;
         }
       }
     }
+
+    logger.debug("Image processed", {
+      src: resolvedSrc.substring(0, 100),
+      type: classification.type,
+      quality: quality.toFixed(2),
+      dimensions: dimensions ? `${dimensions.width}x${dimensions.height}` : 'unknown'
+    });
 
     return {
       src: resolvedSrc,
@@ -321,8 +343,57 @@ export class ImageExtractor {
       dimensions,
       metadata: {
         confidence: classification.confidence,
+        quality,
       },
     };
+  }
+
+  /**
+   * Calculate a quality score (0-1) for an image
+   */
+  private calculateImageQuality(
+    src: string,
+    alt: string,
+    context: string,
+    dimensions?: { width?: number; height?: number }
+  ): number {
+    let score = 0.5; // Base score
+
+    // 1. Dimensions factor (0-0.3)
+    if (dimensions && dimensions.width && dimensions.height) {
+      const area = dimensions.width * dimensions.height;
+      if (area > 800 * 600) score += 0.3;
+      else if (area > 400 * 300) score += 0.2;
+      else if (area > 200 * 150) score += 0.1;
+
+      // Aspect ratio check (penalize extreme aspect ratios)
+      const ratio = dimensions.width / dimensions.height;
+      if (ratio > 3 || ratio < 0.3) score -= 0.2;
+    }
+
+    // 2. Relevance factor (0-0.2)
+    const lowerAlt = alt.toLowerCase();
+    const lowerContext = context.toLowerCase();
+    const lowerSrc = src.toLowerCase();
+
+    // Meaningful alt text is a strong signal
+    if (alt && alt.length > 10 && !lowerAlt.includes('image') && !lowerAlt.includes('photo')) {
+      score += 0.15;
+    }
+
+    // High fidelity sources
+    if (lowerSrc.includes('cdn') || lowerSrc.includes('upload') || lowerSrc.includes('media')) {
+      score += 0.05;
+    }
+
+    // 3. Junk filtering (penalty)
+    if (lowerSrc.includes('placeholder') || lowerSrc.includes('spinner') ||
+        lowerSrc.includes('loading') || lowerSrc.includes('avatar') ||
+        lowerSrc.includes('icon') || lowerSrc.includes('btn')) {
+      score -= 0.3;
+    }
+
+    return Math.min(Math.max(score, 0), 1);
   }
 
   /**
@@ -349,7 +420,9 @@ export class ImageExtractor {
     // Product
     if (lowerSrc.includes('product') || lowerAlt.includes('product') ||
       lowerContext.includes('product') || lowerContext.includes('buy') ||
-      lowerContext.includes('price')) {
+      lowerContext.includes('price') || lowerSrc.includes('gallery') ||
+      lowerSrc.includes('item') || lowerSrc.includes('sku') ||
+      lowerSrc.includes('shop') || lowerAlt.includes('shop')) {
       return { type: 'product', confidence: 0.85 };
     }
 
@@ -419,9 +492,7 @@ export class ImageExtractor {
    */
   private resolveUrl(url: string, baseUrl: string): string {
     try {
-      // Remove query params and fragments for cleaner URLs
-      const cleanUrl = url.split('?')[0].split('#')[0];
-      return new URL(cleanUrl, baseUrl).href;
+      return new URL(url, baseUrl).href;
     } catch {
       return url;
     }
@@ -470,14 +541,14 @@ export class ImageExtractor {
         seen.set(key, image);
         filtered.push(image);
       } else {
-        // Keep the one with better metadata
+        // Keep the one with better metadata (prioritise quality score)
         const existing = seen.get(key)!;
-        const existingConfidence = existing.metadata?.confidence || 0;
-        const newConfidence = image.metadata?.confidence || 0;
+        const existingQuality = existing.metadata?.quality || 0;
+        const newQuality = image.metadata?.quality || 0;
 
-        if (newConfidence > existingConfidence ||
-          (image.alt && !existing.alt) ||
-          (image.dimensions && !existing.dimensions)) {
+        if (newQuality > existingQuality ||
+          (newQuality === existingQuality && image.alt && !existing.alt) ||
+          (newQuality === existingQuality && image.dimensions && !existing.dimensions)) {
           seen.set(key, image);
           // Replace in filtered array
           const index = filtered.findIndex(img => img.src === existing.src);
@@ -489,12 +560,21 @@ export class ImageExtractor {
     }
 
     // ── Pagination cap (Task 8.1) ─────────────────────────────────────────
-    // Prioritise: logos first, then hero, then product, then content
-    const priority: ImageType[] = ["logo", "hero", "product", "content", "other", "decorative"];
+    // Prioritise showcaseable visuals first; logos are useful for branding,
+    // but poor default candidates when the user asks to "show images".
+    const priority: ImageType[] = ["product", "content", "hero", "logo", "other", "decorative"];
     filtered.sort((a, b) => {
-      const ai = priority.indexOf(a.type as ImageType);
-      const bi = priority.indexOf(b.type as ImageType);
-      return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      const typeA = a.type as ImageType;
+      const typeB = b.type as ImageType;
+      const ai = priority.indexOf(typeA);
+      const bi = priority.indexOf(typeB);
+
+      if (ai !== bi) {
+        return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+      }
+
+      // Within the same type, sort by quality score
+      return (b.metadata?.quality || 0) - (a.metadata?.quality || 0);
     });
 
     return filtered.slice(0, this.MAX_IMAGES);

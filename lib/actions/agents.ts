@@ -294,6 +294,56 @@ export const getAgent = cache(async (agentId: string): Promise<Agent | null> => 
 });
 
 /**
+ * Get a single agent for preview/embed flows.
+ *
+ * Uses the authenticated client first so normal dashboard access still respects
+ * RLS, but falls back to the service client for anonymous preview sessions.
+ */
+export async function getAgentForPreview(agentId: string): Promise<Agent | null> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const query = (client: any) =>
+      client
+        .from("agents")
+        .select("id, user_id, name, role, status, settings, created_at, updated_at, website_url, organization_id, metadata")
+        .eq("id", agentId)
+        .maybeSingle();
+
+    if (user) {
+      const { data, error } = await query(supabase);
+      if (!error && data) {
+        return rowToAgent(data as AgentRow);
+      }
+    }
+
+    const { createServiceClient } = await import("@/lib/supabase/service");
+    const serviceClient = createServiceClient();
+    const { data, error } = await query(serviceClient);
+
+    if (error || !data) {
+      if (error) {
+        logger.warn("Preview agent lookup failed", {
+          agentId,
+          error: error.message,
+          code: error.code,
+        });
+      }
+      return null;
+    }
+
+    return rowToAgent(data as AgentRow);
+  } catch (error) {
+    logger.error("Exception in getAgentForPreview", { agentId, error });
+    return null;
+  }
+}
+
+/**
  * Get agent statistics for the dashboard
  */
 export async function getAgentStats(userId?: string, orgId?: string) {
