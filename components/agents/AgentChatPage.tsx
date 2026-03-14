@@ -33,6 +33,7 @@ import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
 import { Modal } from "@/components/ui/Modal"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
+import { getDisplayImageSrc } from "@/lib/utils/imageProxy"
 
 type BubbleShape = 'rounded' | 'pill' | 'sharp'
 type HeaderStyle = 'glassmorphism' | 'gradient' | 'flat'
@@ -1246,7 +1247,7 @@ function AgentChatContent({
                         </button>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                            src={lightboxImage.src}
+                            src={getDisplayImageSrc(lightboxImage.src)}
                             alt={lightboxImage.alt || lightboxImage.title || ""}
                             className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl"
                         />

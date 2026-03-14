@@ -1067,9 +1067,111 @@ Answer:`;
 
       // ── Exclude already-shown images on follow-ups ──────────────────────────
       const alreadyShown = new Set(shownImageUrls || []);
-      const usableImages = images.filter(
-        (img: any) => img.type !== 'decorative' && img.src && !alreadyShown.has(img.src)
-      );
+
+      const getImageLabel = (img: any): string =>
+        [img.alt, img.title, img.context].filter(Boolean).join(" ").toLowerCase();
+
+      const getImageSrc = (img: any): string => String(img?.src || "");
+
+      const isLowValueVisual = (img: any): boolean => {
+        const label = getImageLabel(img);
+        const src = getImageSrc(img).toLowerCase();
+
+        if (!src) return true;
+        if (img.type === "decorative") return true;
+
+        const lowValuePatterns = [
+          /\blogo\b/,
+          /\bicon\b/,
+          /\bfavicon\b/,
+          /\bavatar\b/,
+          /\bplaceholder\b/,
+          /\bhome\s?page\b/,
+          /\bhomepage\b/,
+          /\bpage\s*\d+\b/,
+          /\bheader\b/,
+          /\bbanner\b/,
+          /\bbrand\b/,
+        ];
+
+        return lowValuePatterns.some((pattern) => pattern.test(label) || pattern.test(src));
+      };
+
+      const scoreVisualImage = (img: any): number => {
+        const label = getImageLabel(img);
+        const src = getImageSrc(img).toLowerCase();
+        const quality = Number(img?.metadata?.quality || 0);
+        const confidence = Number(img?.metadata?.confidence || 0);
+        const width = Number(img?.dimensions?.width || 0);
+        const height = Number(img?.dimensions?.height || 0);
+
+        let score = quality * 10 + confidence * 4;
+
+        if (img.type === "product") score += 8;
+        else if (img.type === "content") score += 6;
+        else if (img.type === "hero") score += 3;
+        else if (img.type === "logo") score -= 8;
+
+        if (width >= 300) score += 1.5;
+        if (height >= 300) score += 1.5;
+        if (width >= 600) score += 1;
+        if (height >= 600) score += 1;
+
+        if (label.length >= 12) score += 1.5;
+        if (/\b(gallery|portfolio|service|nail|spa|pedicure|manicure|reception|interior|salon|design|result|before|after|work)\b/.test(label)) {
+          score += 4;
+        }
+
+        if (/\b(stock|template|placeholder|sample-logo)\b/.test(src)) score -= 6;
+        if (/\blogo\b|\bfavicon\b|\bicon\b/.test(src)) score -= 8;
+
+        return score;
+      };
+
+      const canRenderImage = async (img: any): Promise<boolean> => {
+        const src = getImageSrc(img);
+        if (!src) return false;
+
+        try {
+          const response = await fetch(src, {
+            method: "HEAD",
+            headers: {
+              Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+              "User-Agent":
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            },
+          });
+
+          if (!response.ok) return false;
+
+          const contentType = response.headers.get("content-type");
+          return !contentType || contentType.startsWith("image/");
+        } catch {
+          return false;
+        }
+      };
+
+      const preferredImages = images
+        .filter((img: any) => img.src && !alreadyShown.has(img.src))
+        .filter((img: any) => !isLowValueVisual(img))
+        .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
+
+      const fallbackImages = images
+        .filter((img: any) => img.src && !alreadyShown.has(img.src))
+        .filter((img: any) => !preferredImages.includes(img))
+        .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
+
+      const validatedImages: any[] = [];
+      const candidates = [...preferredImages, ...fallbackImages].slice(0, 16);
+
+      for (const image of candidates) {
+        if (validatedImages.length >= 8) break;
+        if (await canRenderImage(image)) {
+          validatedImages.push(image);
+        }
+      }
+
+      const usableImages = validatedImages;
 
       // ── Helper: pick top-priority CTA button ────────────────────────────────
       const getTopCTAButton = (): any | null => {

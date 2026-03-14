@@ -9,6 +9,7 @@ import { ShiningText } from "@/components/ui/ShiningText";
 import { ActionButton } from "./ActionButton";
 import { MessageImage } from "./MessageImage";
 import { ButtonAction, PageImage } from "@/lib/types/extractions";
+import { getDisplayImageSrc } from "@/lib/utils/imageProxy";
 
 interface ChatWidgetProps {
   agentId?: string;
@@ -474,7 +475,7 @@ export function ChatWidget({
             {/* Full image */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={lightboxImage.src}
+              src={getDisplayImageSrc(lightboxImage.src)}
               alt={lightboxImage.alt || lightboxImage.title || ""}
               className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl"
             />

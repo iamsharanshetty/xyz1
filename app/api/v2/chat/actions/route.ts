@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
       responseTextLength: responseText?.length,
       buttons: buttons.length,
       images: images.length,
+      imageUrls: images.slice(0, 3).map((img: any) => img.src)
     });
 
     return NextResponse.json({ buttons, images });

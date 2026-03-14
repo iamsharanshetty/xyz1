@@ -350,10 +350,23 @@ export class BrowserScraper {
       });
 
       // Reload the page to trigger image loading
-      await page.reload({ waitUntil: 'domcontentloaded', timeout: 10000 });
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
+
+      // Trigger lazy loading by scrolling a few times
+      await page.evaluate(async () => {
+        const distance = 400;
+        const delay = 150;
+        const steps = 4;
+        for (let i = 0; i < steps; i++) {
+          window.scrollBy(0, distance);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+        // Scroll back to top
+        window.scrollTo(0, 0);
+      });
 
       // Wait a bit for images to load
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise(resolve => setTimeout(resolve, 3000));
 
       // Wait for images to load (with timeout)
       try {
@@ -364,7 +377,7 @@ export class BrowserScraper {
               return new Promise((resolve) => {
                 img.onload = resolve;
                 img.onerror = resolve; // Resolve even on error to not block
-                setTimeout(resolve, 2000); // Timeout after 2s
+                setTimeout(resolve, 3000); // Timeout after 3s
               });
             })
           );

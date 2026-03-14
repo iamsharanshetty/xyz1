@@ -4,6 +4,7 @@ import { PageImage } from "@/lib/types/extractions";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ImageOff } from "lucide-react";
+import { getDisplayImageSrc } from "@/lib/utils/imageProxy";
 
 interface MessageImageProps {
   image: PageImage;
@@ -14,6 +15,7 @@ interface MessageImageProps {
 export function MessageImage({ image, className, onError }: MessageImageProps) {
   const [imageError, setImageError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const displaySrc = getDisplayImageSrc(image.src);
 
   const handleError = () => {
     setImageError(true);
@@ -44,7 +46,7 @@ export function MessageImage({ image, className, onError }: MessageImageProps) {
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
-          src={image.src}
+          src={displaySrc}
           alt={image.alt || image.title || ""}
           className={cn(
             "w-full h-full object-cover transition-opacity duration-300",

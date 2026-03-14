@@ -1,4 +1,4 @@
-import { getAgent as getAgentById } from "@/lib/actions/agents";
+import { getAgentForPreview } from "@/lib/actions/agents";
 import { notFound } from "next/navigation";
 import { AgentChatPage } from "@/components/agents/AgentChatPage";
 import { fetchWebsiteBrandingWithFallback } from "@/lib/services/branding";
@@ -15,7 +15,7 @@ interface PageProps {
 
 export default async function AgentPreviewPage({ params }: PageProps) {
     const { id } = await params;
-    const agent = await getAgentById(id) as any;
+    const agent = await getAgentForPreview(id) as any;
 
     if (!agent) {
         return notFound();
