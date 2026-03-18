@@ -436,12 +436,30 @@ export class EmbeddingService {
 
   /**
    * OPTIMIZATION 3: Filter out low-value chunks
+   * ✅ FIXED: Preserve contact information chunks (addresses, phones, emails,
+   * hours) even when they are short or lack sentence terminators.
    */
   private filterLowValueChunks(chunks: string[]): string[] {
+    // Patterns that identify high-value contact / location data
+    const CONTACT_INFO_PATTERNS = [
+      /\b\d{1,5}\s+[A-Za-z]+/,                       // street address digit
+      /\(\d{3}\)\s*\d{3}[-.]\d{4}/,                  // US phone (xxx) xxx-xxxx
+      /\+?\d[\d\s.()-]{6,}/,                           // generic phone number
+      /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/, // email address
+      /\b(hours?|open|closed|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i, // hours
+      /\b(address|location|directions|find us|visit us|come visit|stop by)\b/i, // location cues
+      /\b[A-Z]{2}\s+\d{5}\b/,                         // US ZIP code
+    ];
+
     return chunks.filter((chunk) => {
       const wordCount = chunk.split(/\s+/).length;
 
-      // Skip very short chunks (less than 5 words)
+      // Always keep chunks that contain contact / location information
+      if (CONTACT_INFO_PATTERNS.some((p) => p.test(chunk))) {
+        return wordCount >= 3; // only discard single-word noise
+      }
+
+      // Skip very short non-contact chunks (less than 5 words)
       if (wordCount < 5) {
         return false;
       }
@@ -734,16 +752,42 @@ export class EmbeddingService {
 
   private splitIntoChunks(text: string, chunkSize: number): string[] {
     const chunks: string[] = [];
-    const sentences = text.match(/[^.!?]+[.!?]+/g) || [text];
 
+    // Split on sentence terminators but also on newlines (important for
+    // structured contact info blocks that often have no trailing punctuation)
+    const lines = text.split(/\n+/);
     let currentChunk = "";
 
-    for (const sentence of sentences) {
-      if ((currentChunk + sentence).length > chunkSize && currentChunk) {
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      // Split line into sentences
+      const sentences = trimmed.match(/[^.!?]+[.!?]*/g) || [trimmed];
+
+      for (const sentence of sentences) {
+        if ((currentChunk + " " + sentence).length > chunkSize && currentChunk) {
+          chunks.push(currentChunk.trim());
+          currentChunk = sentence;
+        } else {
+          currentChunk = currentChunk ? currentChunk + " " + sentence : sentence;
+        }
+      }
+
+      // Flush at line boundary to keep contact-info lines intact as their own chunk
+      // when they are standalone info (address, phone, etc.)
+      const CONTACT_LINE_PATTERNS = [
+        /\b\d{1,5}\s+[A-Za-z]/,
+        /\(\d{3}\)\s*\d{3}[-.]\d{4}/,
+        /\+?\d[\d\s.()-]{6,}/,
+        /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+        /\b[A-Z]{2}\s+\d{5}\b/,
+      ];
+      const isContactLine = CONTACT_LINE_PATTERNS.some((p) => p.test(trimmed));
+      if (isContactLine && currentChunk.length > 0) {
+        // Flush and start fresh so contact info stays in its own chunk
         chunks.push(currentChunk.trim());
-        currentChunk = sentence;
-      } else {
-        currentChunk += sentence;
+        currentChunk = "";
       }
     }
 
@@ -751,7 +795,8 @@ export class EmbeddingService {
       chunks.push(currentChunk.trim());
     }
 
-    return chunks.filter((chunk) => chunk.length > 20);
+    // Keep chunks with any real content (lowered from 20 to 10 chars)
+    return chunks.filter((chunk) => chunk.length > 10);
   }
 
   async getEmbeddingStats(

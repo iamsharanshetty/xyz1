@@ -1296,28 +1296,30 @@ export async function getAgentConversations(agentId: string) {
 
   if (!user) return [];
 
-  // ✅ FIXED: Fetch from correct 'conversations' table (backend logic)
   const { data, error } = await supabase
     .from("conversations")
-    .select("id, user_message, ai_response, created_at")
+    .select("id, user_message, assistant_response, created_at")
     .eq("agent_id", agentId)
     .order("created_at", { ascending: false })
-    .limit(20);
+    .limit(50);
 
-  if (error) return [];
+  if (error) {
+    logger.error("Error fetching conversations", { error: error.message, agentId });
+    return [];
+  }
 
-  // Flat-map to separate messages for the UI
+  // Flat-map each conversation row into a user message + assistant message pair
   return data.flatMap((conv: any) => [
     {
       id: `${conv.id}_user`,
       role: "user",
-      content: conv.user_message,
+      content: conv.user_message || "",
       timestamp: conv.created_at,
     },
     {
       id: `${conv.id}_assistant`,
       role: "assistant",
-      content: conv.assistant_response,
+      content: conv.assistant_response || "",
       timestamp: conv.created_at,
     }
   ]);

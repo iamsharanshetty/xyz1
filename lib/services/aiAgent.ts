@@ -95,6 +95,19 @@ export class AIAgentService {
   }
 
   /**
+   * Detect if a query is a factual/contact-info query that needs a lower
+   * similarity threshold to reliably retrieve address, phone, hours, etc.
+   */
+  private isFactualContactQuery(query: string): boolean {
+    const lower = query.toLowerCase();
+    return [
+      "address", "location", "where", "directions", "find you", "find us",
+      "phone", "call", "contact", "email", "hours", "open", "closed", "timing",
+      "zip", "city", "state", "street", "avenue", "road", "suite",
+    ].some((kw) => lower.includes(kw));
+  }
+
+  /**
    * Search for relevant context using vector embeddings
    */
   private async searchContext(
@@ -112,12 +125,23 @@ export class AIAgentService {
         ? rawCount
         : AGENT_SETTINGS_DEFAULTS.contextRetrievalCount;
 
-      const matchThreshold = typeof rawThreshold === 'number' && !isNaN(rawThreshold)
+      // ✅ FIX: Cap threshold at 0.35 to prevent over-filtering.
+      // Agent settings can set thresholds like 0.5 which block factual queries.
+      const rawMatchThreshold = typeof rawThreshold === 'number' && !isNaN(rawThreshold)
         ? rawThreshold
-        : 0.15; // Lowered from 0.3 for better file recall
+        : 0.15;
+      // Never allow threshold above 0.35 — anything higher routinely misses factual content
+      const effectiveThresholdCap = 0.35;
+      const matchThreshold = Math.min(rawMatchThreshold, effectiveThresholdCap);
+
+      // ✅ FIX: Use an even lower threshold for factual / contact-info queries
+      // (address, phone, hours, etc.) because these chunks may have lower cosine
+      // similarity scores than policy/service content.
+      const isFactual = this.isFactualContactQuery(query);
+      const finalThreshold = isFactual ? Math.min(matchThreshold, 0.1) : matchThreshold;
 
       const validatedCount = Math.min(Math.max(contextRetrievalCount, 1), 10);
-      const validatedThreshold = Math.min(Math.max(matchThreshold, 0.01), 0.99);
+      const validatedThreshold = Math.min(Math.max(finalThreshold, 0.01), 0.99);
 
       // ✅ QUERY EXPANSION: Enhance query to improve matching
       const expandedQuery = this.expandQuery(query, websiteUrl);

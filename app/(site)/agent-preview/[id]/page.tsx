@@ -111,6 +111,7 @@ export default async function AgentPreviewPage({ params }: PageProps) {
                     headerStyle={settings.headerStyle}
                     suggestedQuestions={settings.suggestedQuestions}
                     isPreview={true}
+                    agentSettings={settings}
                 />
             </div>
         </div>

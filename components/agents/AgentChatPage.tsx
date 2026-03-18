@@ -33,6 +33,7 @@ import { AnimatedGridPattern } from "@/components/ui/animated-grid-pattern"
 import { SCRIPT_FONTS } from "@/lib/services/branding"
 import { Modal } from "@/components/ui/Modal"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
+import { AgentInterfacePanel } from "@/components/agents/AgentInterfacePanel"
 import { getDisplayImageSrc } from "@/lib/utils/imageProxy"
 
 type BubbleShape = 'rounded' | 'pill' | 'sharp'
@@ -55,6 +56,8 @@ interface AgentChatPageProps {
     suggestedQuestions?: string[]
     isPreview?: boolean
     status?: string
+    /** Full agent settings object from DB — used by UI Controls panel */
+    agentSettings?: Record<string, any>
 }
 
 const BUBBLE_RADIUS: Record<BubbleShape, string> = {
@@ -117,6 +120,7 @@ function AgentChatContent({
     suggestedQuestions: propQuestions = [],
     isPreview: propPreview = false,
     status,
+    agentSettings,
 }: AgentChatPageProps) {
     const searchParams = useSearchParams()
     const router = useRouter()
@@ -156,6 +160,7 @@ function AgentChatContent({
     const [isPublishModalOpen, setIsPublishModalOpen] = useState(false)
     const [isCopied, setIsCopied] = useState(false)
     const [publishStatus, setPublishStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+    const [isUiControlsOpen, setIsUiControlsOpen] = useState(false)
 
     // Anonymous User Limitation State
     const [isAnonymousUser, setIsAnonymousUser] = useState(false)
@@ -583,20 +588,19 @@ function AgentChatContent({
                     <div className="flex-1" />
 
                     <div className="relative z-10 flex items-center gap-2 md:gap-3">
-                        <Link href={`/dashboard/agent/${agentId}?tab=interface`}>
-                            <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg"
-                                style={{
-                                    background: 'rgba(255,255,255,0.05)',
-                                    borderColor: 'rgba(255,255,255,0.1)',
-                                    color: theme.textColor,
-                                }}
-                            >
-                                <span>UI Controls</span>
-                            </motion.button>
-                        </Link>
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => setIsUiControlsOpen(true)}
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer"
+                            style={{
+                                background: isUiControlsOpen ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)',
+                                borderColor: isUiControlsOpen ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.1)',
+                                color: theme.textColor,
+                            }}
+                        >
+                            <span>UI Controls</span>
+                        </motion.button>
 
                         <motion.button
                             whileHover={{ scale: 1.02 }}
@@ -836,6 +840,84 @@ function AgentChatContent({
                     </div>
                 </div>
             </Modal>
+
+            {/* ── UI Controls Slide-Over Drawer ── */}
+            {isUiControlsOpen && (
+                <motion.div
+                    key="ui-controls-overlay"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-[200]"
+                    onClick={() => setIsUiControlsOpen(false)}
+                    style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
+                />
+            )}
+            <motion.div
+                initial={false}
+                animate={isUiControlsOpen ? { x: 0, opacity: 1 } : { x: '100%', opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                className="fixed top-0 right-0 bottom-0 z-[201] w-full max-w-[420px] flex flex-col"
+                style={{
+                    background: 'rgba(10, 11, 18, 0.97)',
+                    backdropFilter: 'blur(40px) saturate(160%)',
+                    borderLeft: `1px solid rgba(255,255,255,0.08)`,
+                    boxShadow: '-20px 0 60px rgba(0,0,0,0.6)',
+                }}
+            >
+                {/* Drawer Header */}
+                <div
+                    className="shrink-0 flex items-center justify-between px-5 py-4 border-b"
+                    style={{ borderColor: 'rgba(255,255,255,0.08)' }}
+                >
+                    <div className="flex items-center gap-3">
+                        <div
+                            className="w-8 h-8 rounded-xl flex items-center justify-center"
+                            style={{ background: `linear-gradient(135deg, ${theme.primaryColor}33 0%, ${theme.secondaryColor}22 100%)`, border: `1px solid ${theme.primaryColor}40` }}
+                        >
+                            <svg className="w-4 h-4" style={{ color: theme.primaryColor }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 className="text-[14px] font-black tracking-tight" style={{ color: theme.textColor }}>UI Controls</h3>
+                            <p className="text-[10px] font-medium" style={{ color: theme.mutedTextColor }}>Customize the agent appearance</p>
+                        </div>
+                    </div>
+                    <motion.button
+                        whileHover={{ scale: 1.1, backgroundColor: 'rgba(255,255,255,0.1)' }}
+                        whileTap={{ scale: 0.9 }}
+                        onClick={() => setIsUiControlsOpen(false)}
+                        className="w-8 h-8 rounded-xl flex items-center justify-center transition-all"
+                        style={{ color: theme.mutedTextColor, border: '1px solid rgba(255,255,255,0.08)' }}
+                    >
+                        <X className="w-4 h-4" />
+                    </motion.button>
+                </div>
+
+                {/* Drawer Body — scrollable */}
+                <div className="flex-1 overflow-hidden px-4 py-4">
+                    <AgentInterfacePanel
+                        agent={{
+                            id: agentId,
+                            name: agentName,
+                            website_url: agentUrl,
+                            // Merge DB settings (full) with current live branding state as fallback
+                            settings: {
+                                ...(agentSettings || {}),
+                                displayName: agentSettings?.displayName || agentName,
+                                primaryColor: agentSettings?.primaryColor || primaryColor,
+                                secondaryColor: agentSettings?.secondaryColor || secondaryColor,
+                                backgroundColor: agentSettings?.backgroundColor || bgColor,
+                                fontFamily: agentSettings?.fontFamily || fontFamily,
+                            }
+                        }}
+                        onSaved={() => {
+                            router.refresh();
+                        }}
+                    />
+                </div>
+            </motion.div>
 
 
             <main className={cn(
