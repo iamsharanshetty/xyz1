@@ -794,7 +794,7 @@ function AgentChatContent({
                     {/* Publish error state */}
                     {publishStatus === 'error' && (
                         <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-[12px] font-semibold">
-                            Something went wrong publishing. Please try again.
+                            Something went wrong. Please try again.
                         </div>
                     )}
 
@@ -806,7 +806,7 @@ function AgentChatContent({
                             style={{ color: 'rgba(255,255,255,0.8)' }}
                         >
                             {isCopied
-                                ? <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /><span className="text-emerald-400">Copied!</span></>
+                                ? <><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /><span className="text-emerald-400">Copied! </span></>
                                 : <><Copy className="w-3.5 h-3.5" /><span>Copy snippet</span></>
                             }
                         </button>
@@ -918,8 +918,6 @@ function AgentChatContent({
                     />
                 </div>
             </motion.div>
-
-
             <main className={cn(
                 "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28 pb-20 md:pb-32",
                 messages.length === 0 ? "justify-center" : "justify-start"
