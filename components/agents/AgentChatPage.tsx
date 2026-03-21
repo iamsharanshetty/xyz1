@@ -35,6 +35,7 @@ import { Modal } from "@/components/ui/Modal"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
 import { AgentInterfacePanel } from "@/components/agents/AgentInterfacePanel"
 import { getDisplayImageSrc } from "@/lib/utils/imageProxy"
+import { AppointmentFormCard } from "@/components/chat/AppointmentFormCard"
 
 type BubbleShape = 'rounded' | 'pill' | 'sharp'
 type HeaderStyle = 'glassmorphism' | 'gradient' | 'flat'
@@ -294,8 +295,11 @@ function AgentChatContent({
         return null
     })()
 
-    // Store buttons/images per message ID
-    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[] }>>(new Map());
+    // Store buttons/images (and appointment form flag) per message ID
+    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[]; showAppointmentForm?: boolean }>>(new Map());
+
+    // Track dismissed appointment forms so user can close them without refilling
+    const [dismissedForms, setDismissedForms] = useState<Set<string>>(new Set());
 
     // Lightbox state for full-screen image preview
     const [lightboxImage, setLightboxImage] = useState<PageImage | null>(null);
@@ -303,10 +307,99 @@ function AgentChatContent({
     // Store the last user message for use in onFinish
     const lastUserQueryRef = useRef<string>('');
 
-    const { messages, input, setInput, append, isLoading } = useChat({
+    // Ref to track conversation ID from SSE stream data
+    const conversationIdRef = useRef<string>('');
+    // ✅ FIX: Track appointment flags from the SSE stream (always up-to-date)
+    // This avoids relying on the stale agentSettings prop which may not have
+    // the new appointmentEnabled field for agents that were configured post-deploy.
+    const appointmentEnabledRef = useRef<boolean>(false);
+    const appointmentServiceNameRef = useRef<string>('');
+    // Pre-fetched booking buttons — loaded on mount so appointment form/button shows instantly.
+    // null  = pre-fetch not started or still in progress
+    // []    = pre-fetch done, no external booking buttons found
+    // [...]  = pre-fetch done, external booking buttons exist
+    const preloadedBookingButtons = useRef<import('@/lib/types/extractions').ButtonAction[] | null>(null);
+    const bookingButtonsPromise   = useRef<Promise<import('@/lib/types/extractions').ButtonAction[]> | null>(null);
+    // Reactive flag so useChat body always sends the latest known value to the API
+    const [hasExternalBookingPage, setHasExternalBookingPage] = useState<boolean>(false);
+
+    const { messages, input, setInput, append, isLoading, data: chatStreamData } = useChat({
         api: "/api/v2/chat",
-        body: { agentId, websiteUrl: agentUrl },
+        // hasExternalBookingPage is set by the preload useEffect and tells the
+        // backend to give the AI the correct instruction (redirect vs inline form)
+        body: { agentId, websiteUrl: agentUrl, hasExternalBookingPage },
         onFinish: async (message) => {
+            // ── Appointment / booking intent detection ──────────────────────────────────
+            if (message.role === 'assistant') {
+                const msgContent = message.content.toLowerCase();
+                const TRIGGER_PHRASES = [
+                    'book an appointment', 'book a appointment', 'book appointment',
+                    'schedule a meeting', 'schedule an appointment', 'schedule appointment',
+                    'fill out the booking form', 'fill in your details below',
+                    'booking form below', 'appointment form',
+                    'i can help you book', 'help you book',
+                    'book a consultation', 'schedule a consultation',
+                    'book a call', 'schedule a call',
+                    'book a demo', 'schedule a demo',
+                    'please fill in', 'please fill out',
+                    'book a slot', 'reserve a slot',
+                    // Broader patterns for agents not using exact trigger phrases
+                    'to book an', 'to schedule an', 'to make an appointment',
+                    'contact information', 'preferred date and time',
+                    'provide your', 'your contact',
+                ];
+                const triggered = TRIGGER_PHRASES.some(p => msgContent.includes(p));
+
+                if (triggered) {
+                    // ── Show external booking button (works regardless of appointmentEnabled) ──
+                    // Booking buttons come from the website itself, not from our form feature.
+                    const applyExternalButtons = (bookingBtns: ButtonAction[]) => {
+                        if (bookingBtns.length === 0) return false; // not handled here
+                        // Deduplicate by href, keep only 1 booking button
+                        const uniqueByHref = bookingBtns.filter(
+                            (b, i, arr) => arr.findIndex(x => x.href === b.href) === i
+                        );
+                        setMessageActions(prev => {
+                            const next = new Map(prev);
+                            const existing = next.get(message.id) || {};
+                            next.set(message.id, {
+                                ...existing,
+                                buttons: [uniqueByHref[0]], // always exactly ONE redirect button
+                                showAppointmentForm: false,
+                            });
+                            return next;
+                        });
+                        return true;
+                    };
+
+                    // ── Show inline form (only when appointmentEnabled is true) ──
+                    const applyInlineForm = () => {
+                        if (!appointmentEnabledRef.current) return; // opt-in feature only
+                        setMessageActions(prev => {
+                            const next = new Map(prev);
+                            const existing = next.get(message.id) || {};
+                            next.set(message.id, { ...existing, showAppointmentForm: true });
+                            return next;
+                        });
+                    };
+
+                    if (preloadedBookingButtons.current !== null) {
+                        // Pre-fetch done — instant decision
+                        const handled = applyExternalButtons(preloadedBookingButtons.current);
+                        if (!handled) applyInlineForm();
+                    } else if (bookingButtonsPromise.current) {
+                        // Pre-fetch in-progress — await it
+                        bookingButtonsPromise.current.then(btns => {
+                            const handled = applyExternalButtons(btns);
+                            if (!handled) applyInlineForm();
+                        });
+                    } else {
+                        // No website URL — show inline form immediately
+                        applyInlineForm();
+                    }
+                }
+            }
+
             // When message finishes, fetch buttons/images if it's an assistant message
             if (message.role === 'assistant' && agentUrl) {
                 try {
@@ -361,13 +454,36 @@ function AgentChatContent({
                     if ((data.buttons && data.buttons.length > 0) || (data.images && data.images.length > 0)) {
                         setMessageActions(prev => {
                             const newMap = new Map(prev);
+                            const existing = newMap.get(message.id) || {};
+
+                            // If the preload already found external booking buttons,
+                            // STRIP all booking buttons from this per-message fetch result.
+                            // The preload's single deduplicated button is the only one we want.
+                            const preloadHasBooking =
+                                preloadedBookingButtons.current !== null &&
+                                preloadedBookingButtons.current.length > 0;
+
+                            const incomingBtns: ButtonAction[] = (data.buttons || []).filter(
+                                (b: ButtonAction) => preloadHasBooking
+                                    ? b.actionType !== 'booking'   // strip booking btns if preload handled them
+                                    : true
+                            );
+
+                            // Merge with existing, dedup by href only
+                            const merged = [...(existing.buttons || []), ...incomingBtns];
+                            const finalBtns = merged.filter(
+                                (b, i, arr) => !b.href || arr.findIndex(x => x.href === b.href) === i
+                            );
+
                             newMap.set(message.id, {
-                                buttons: data.buttons || [],
+                                buttons: finalBtns,
                                 images: data.images || [],
+                                showAppointmentForm: existing.showAppointmentForm ?? false,
                             });
                             logger.debug('Updated messageActions', {
                                 messageId: message.id.substring(0, 8),
-                                totalActions: newMap.size
+                                totalActions: newMap.size,
+                                strippedBookingBtns: preloadHasBooking,
                             });
                             return newMap;
                         });
@@ -381,8 +497,73 @@ function AgentChatContent({
                     });
                 }
             }
+
         },
     })
+
+    // Extract conversationId + appointment flags from SSE stream data parts
+    useEffect(() => {
+        if (!chatStreamData || !Array.isArray(chatStreamData)) return;
+        for (const item of chatStreamData) {
+            if (item && typeof item === 'object' && (item as any).type === 'metadata') {
+                const meta = item as any;
+                if (meta.conversationId) conversationIdRef.current = meta.conversationId;
+                // ✅ FIX: Read appointmentEnabled from the stream — always the live DB value
+                if (typeof meta.appointmentEnabled === 'boolean') {
+                    appointmentEnabledRef.current = meta.appointmentEnabled;
+                }
+                if (meta.appointmentServiceName) {
+                    appointmentServiceNameRef.current = meta.appointmentServiceName;
+                }
+                break;
+            }
+        }
+    }, [chatStreamData]);
+
+    // ── Pre-fetch booking buttons on page load ──────────────────────────────────
+    // This runs once when the component mounts so that when the user asks to
+    // book an appointment the answer (external button vs inline form) is already
+    // cached and can be rendered with ZERO additional waiting time.
+    useEffect(() => {
+        if (!agentUrl || !agentId) {
+            // No website URL — definitely no external booking page
+            preloadedBookingButtons.current = [];
+            return;
+        }
+
+        let cancelled = false;
+
+        const promise = fetch('/api/v2/chat/actions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                agentId,
+                websiteUrl: agentUrl,
+                query: 'book an appointment',
+                previousAssistantMessage: '',
+                shownImageUrls: [],
+            }),
+        })
+            .then(r => r.json())
+            .then((data): ButtonAction[] => {
+                if (cancelled) return [];
+                const bookingBtns: ButtonAction[] = (data.buttons || []).filter(
+                    (b: ButtonAction) => b.actionType === 'booking' && !!b.href
+                );
+                preloadedBookingButtons.current = bookingBtns;
+                if (bookingBtns.length > 0) setHasExternalBookingPage(true);
+                return bookingBtns;
+            })
+            .catch((): ButtonAction[] => {
+                if (!cancelled) preloadedBookingButtons.current = [];
+                return [];
+            });
+
+        bookingButtonsPromise.current = promise;
+
+        return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [agentId, agentUrl]);
 
     const messagesEndRef = useRef<HTMLDivElement>(null)
     useEffect(() => {
@@ -921,8 +1102,8 @@ function AgentChatContent({
 
 
             <main className={cn(
-                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28 pb-20 md:pb-32",
-                messages.length === 0 ? "justify-center" : "justify-start"
+                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28",
+                messages.length === 0 ? "justify-center pb-0" : "justify-start pb-20"
             )}>
                 <AnimatePresence mode="wait">
                     {messages.length === 0 ? (
@@ -996,7 +1177,7 @@ function AgentChatContent({
                                     >
                                         <div className="relative flex-1 flex items-center min-h-[44px] px-4">
                                             <PromptInputTextarea
-                                                className="text-lg py-2 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium text-left"
+                                                className="text-lg py-2 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium text-left resize-none [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:w-0"
                                                 style={{ color: theme.textColor, fontFamily: bodyFontFamily }}
                                                 placeholder=""
                                             />
@@ -1124,9 +1305,10 @@ function AgentChatContent({
                                                             >
                                                                 <ReactMarkdown>{m.content}</ReactMarkdown>
                                                             </div>
-                                                            {/* Render buttons from messageActions */}
+                                                            {/* Render buttons + appointment form from messageActions */}
                                                             {(() => {
                                                                 const actions = messageActions.get(m.id);
+                                                                const isFormDismissed = dismissedForms.has(m.id);
                                                                 return (
                                                                     <>
                                                                         {actions?.buttons && actions.buttons.length > 0 && (
@@ -1151,6 +1333,39 @@ function AgentChatContent({
                                                         {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </div>
                                                 </div>
+
+                                                {/* ── Appointment form — outside the bubble, full-width ── */}
+                                                {m.role === 'assistant' && (() => {
+                                                    const actions = messageActions.get(m.id);
+                                                    const isFormDismissed = dismissedForms.has(m.id);
+                                                    const hasExternalBookingBtn = actions?.buttons?.some(
+                                                        (b: ButtonAction) => b.actionType === 'booking' && !!b.href
+                                                    );
+                                                    if (!actions?.showAppointmentForm || isFormDismissed || hasExternalBookingBtn) return null;
+                                                    return (
+                                                        <div className="w-full max-w-[360px]">
+                                                            <AppointmentFormCard
+                                                                agentId={agentId}
+                                                                conversationId={conversationIdRef.current}
+                                                                agentName={agentName}
+                                                                theme={{
+                                                                    primaryColor: theme.primaryColor,
+                                                                    secondaryColor: theme.secondaryColor || theme.primaryColor,
+                                                                    surfaceColor: 'rgba(255,255,255,0.06)',
+                                                                    textColor: isEffectivelyLight ? '#1a1a2e' : '#ffffff',
+                                                                    mutedTextColor: isEffectivelyLight ? 'rgba(30,30,60,0.55)' : 'rgba(255,255,255,0.45)',
+                                                                    accentGradient: theme.accentGradient || `linear-gradient(135deg, ${theme.primaryColor}, ${theme.primaryColor}cc)`,
+                                                                    glassColor: isEffectivelyLight
+                                                                        ? 'rgba(255,255,255,0.92)'
+                                                                        : 'rgba(15,15,30,0.85)',
+                                                                }}
+                                                                serviceName={appointmentServiceNameRef.current || 'Appointment'}
+                                                                fieldConfig={agentSettings?.appointmentFields}
+                                                                onDismiss={() => setDismissedForms(prev => new Set([...prev, m.id]))}
+                                                            />
+                                                        </div>
+                                                    );
+                                                })()}
 
                                                 {/* Images Strip */}
                                                 {m.role === 'assistant' && (() => {
@@ -1206,7 +1421,7 @@ function AgentChatContent({
                                         </motion.div>
                                     </div>
                                 )}
-                                <div ref={messagesEndRef} className="h-8" />
+                                <div ref={messagesEndRef} className="h-2" />
                             </div>
                         </motion.div>
                     )}
@@ -1215,18 +1430,30 @@ function AgentChatContent({
 
             {
                 messages.length > 0 && (
-                    <footer className={cn(
-                        "z-[60] p-6 pb-8 pointer-events-none transition-all duration-300",
-                        isPreview ? "absolute bottom-0 left-0 right-0" : "fixed bottom-0 left-0 right-0"
-                    )}>
-                        <div className="max-w-4xl w-full mx-auto pointer-events-auto relative">
+                    <footer
+                        className={cn(
+                            "z-[60] px-4 pb-4 pt-0 pointer-events-none transition-all duration-500",
+                            isPreview ? "absolute bottom-0 left-0 right-0" : "fixed bottom-0 left-0 right-0"
+                        )}
+                        style={{
+                            background: `linear-gradient(to bottom, transparent 0%, ${hexWithAlpha(isLightBg ? '#ffffff' : '#0a0b12', isLightBg ? 0.9 : 0.92)} 40%)`,
+                        }}
+                    >
+                        <div className="max-w-4xl w-full mx-auto pointer-events-auto">
+                            {/* ── identical markup to the empty-state input card ── */}
                             <div
-                                className="rounded-[32px] overflow-hidden transition-all duration-700 shadow-[0_30px_80px_rgba(0,0,0,0.6)] border"
+                                className={cn(
+                                    "rounded-[28px] overflow-hidden transition-all duration-700 border",
+                                    currentTheme === 'light' ? "shadow-[0_15px_40px_rgba(0,0,0,0.06)]" : "shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
+                                )}
                                 style={{
-                                    background: hexWithAlpha(theme.surfaceColor, isLightBg ? 0.95 : 0.8),
+                                    background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' || isLightBg ? 0.95 : 0.7),
                                     backdropFilter: 'blur(40px) saturate(200%)',
-                                    borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.3),
-                                    boxShadow: isLightBg ? `0 20px 60px ${hexWithAlpha('#000000', 0.1)}` : `0 20px 60px ${hexWithAlpha('#000000', 0.6)}`,
+                                    borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.25),
+                                    boxShadow: currentTheme === 'light' || isLightBg
+                                        ? '0 20px 50px rgba(0,0,0,0.08)'
+                                        : `0 20px 60px ${hexWithAlpha(theme.primaryColor, 0.2)}`,
+                                    fontFamily: baseFontFamily,
                                 }}
                             >
                                 {limitReached ? (
@@ -1250,25 +1477,16 @@ function AgentChatContent({
                                         isLoading={isLoading}
                                         onSubmit={() => handleSubmit()}
                                         className="p-1.5 gap-0 border-none bg-transparent"
-                                        disabled={isLoading}
                                     >
-                                        <div className="relative flex-1 flex items-center min-h-[36px] px-4">
+                                        <div className="relative flex-1 flex items-center min-h-[44px] px-4">
                                             <PromptInputTextarea
-                                                className="text-base py-1.5 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium"
+                                                className="text-lg py-2 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium text-left resize-none [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:w-0"
                                                 style={{ color: theme.textColor, fontFamily: bodyFontFamily }}
                                                 placeholder=""
                                             />
                                             {!input && (
-                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-base font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4 }}>
-                                                    <TextLoop interval={4}>
-                                                        {[
-                                                            `Direct Request to ${agentName}...`,
-                                                            "Check available slots",
-                                                            "Corporate service inquiries",
-                                                        ].map((text) => (
-                                                            <span key={text} className="block truncate">{text}</span>
-                                                        ))}
-                                                    </TextLoop>
+                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4, fontFamily: baseFontFamily }}>
+                                                    <ClientTextLoop agentName={agentName} />
                                                 </div>
                                             )}
                                         </div>
@@ -1291,9 +1509,9 @@ function AgentChatContent({
                                                         }}
                                                     >
                                                         {isLoading ? (
-                                                            <div className="w-1.5 h-1.5 rounded-full animate-ping" style={{ backgroundColor: getContrastColor(theme.primaryColor) }} />
+                                                            <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
                                                         ) : (
-                                                            <Send className="w-5 h-5 transition-all duration-300" style={{ color: getContrastColor(theme.primaryColor) }} />
+                                                            <Send className="w-5 h-5 text-white transition-all duration-300" />
                                                         )}
                                                     </NeonButton>
                                                 </motion.div>

@@ -81,7 +81,36 @@ export interface AgentSettings {
   // Email (deprecated - use webhooks instead)
   notificationEmail?: string; // Email for notifications (validated if provided)
   sendLeads?: boolean; // Automatically forward leads to webhook (default: false)
+
+  // ===== APPOINTMENT BOOKING =====
+  appointmentEnabled?: boolean;     // Show inline booking form in chat (default: false)
+  appointmentServiceName?: string;  // Label shown in form header, e.g. "Product Demo"
+  appointmentFields?: AppointmentFieldConfig[]; // Per-field customization
 }
+
+// ============================================
+// APPOINTMENT FORM FIELD CONFIG
+// ============================================
+
+export type AppointmentFieldId = 'name' | 'email' | 'phone' | 'date' | 'time' | 'notes';
+
+export interface AppointmentFieldConfig {
+  id: AppointmentFieldId;
+  enabled: boolean;       // Show this field in the form
+  required: boolean;      // Mark field as required
+  label: string;          // Displayed label above the field
+  placeholder: string;    // Placeholder text inside the input
+}
+
+/** Default field configuration — used when agent hasn't customised anything */
+export const DEFAULT_APPOINTMENT_FIELDS: AppointmentFieldConfig[] = [
+  { id: 'name',  enabled: true,  required: true,  label: 'Full Name',           placeholder: 'Your full name' },
+  { id: 'email', enabled: true,  required: false, label: 'Email Address',        placeholder: 'your@email.com' },
+  { id: 'phone', enabled: true,  required: false, label: 'Phone Number',         placeholder: '+1 (555) 000-0000' },
+  { id: 'date',  enabled: true,  required: true,  label: 'Preferred Date',       placeholder: 'Select a date' },
+  { id: 'time',  enabled: true,  required: true,  label: 'Preferred Time',       placeholder: 'Select a time' },
+  { id: 'notes', enabled: true,  required: false, label: 'Additional Notes',     placeholder: 'Anything else we should know?' },
+];
 
 // ============================================
 // DATABASE SCHEMA CONSTANTS

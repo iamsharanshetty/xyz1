@@ -5,10 +5,14 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Loader2, Save, Bot, Sparkles, Trash2 } from "lucide-react";
+import { Loader2, Save, Bot, Sparkles, Trash2, CalendarCheck } from "lucide-react";
+import { Switch } from "@/components/ui/Switch";
 import { updateAgent } from "@/lib/actions/agents";
 import { AGENT_ROLES } from "@/types/agent";
 import { DeleteAgentButton } from "@/components/agents/DeleteAgentButton";
+import { AppointmentFormCustomizer } from "@/components/agents/AppointmentFormCustomizer";
+import type { AppointmentFieldConfig } from "@/types/agent";
+import { DEFAULT_APPOINTMENT_FIELDS } from "@/types/agent";
 
 interface AgentSettingsTabProps {
     agent: {
@@ -22,6 +26,9 @@ interface AgentSettingsTabProps {
             customInstructions?: string;
             tone?: string;
             url?: string;
+            appointmentEnabled?: boolean;
+            appointmentServiceName?: string;
+            appointmentFields?: AppointmentFieldConfig[];
         };
     };
 }
@@ -41,6 +48,11 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
     const [summary, setSummary] = useState(agent.settings?.summary || "");
     const [customInstructions, setCustomInstructions] = useState(agent.settings?.customInstructions || "");
     const [tone, setTone] = useState(agent.settings?.tone || "professional");
+    const [appointmentEnabled, setAppointmentEnabled] = useState(agent.settings?.appointmentEnabled ?? false);
+    const [appointmentServiceName, setAppointmentServiceName] = useState(agent.settings?.appointmentServiceName || "");
+    const [appointmentFields, setAppointmentFields] = useState<AppointmentFieldConfig[]>(
+        agent.settings?.appointmentFields ?? DEFAULT_APPOINTMENT_FIELDS
+    );
 
     const [isSaving, setIsSaving] = useState(false);
     const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">("idle");
@@ -51,6 +63,15 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
         setSaveStatus("idle");
         setErrorMsg("");
 
+        // Client-side guard: custom instructions must be empty OR ≥ 20 chars
+        const trimmedInstructions = customInstructions.trim();
+        if (trimmedInstructions.length > 0 && trimmedInstructions.length < 20) {
+            setSaveStatus("error");
+            setErrorMsg("Custom Instructions must be at least 20 characters (or leave it completely empty).");
+            setIsSaving(false);
+            return;
+        }
+
         try {
             const result = await updateAgent(agent.id, {
                 name,
@@ -58,8 +79,11 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
                 settings: {
                     persona,
                     summary,
-                    customInstructions,
+                    customInstructions: trimmedInstructions || undefined,
                     tone,
+                    appointmentEnabled,
+                    appointmentServiceName: appointmentServiceName.trim() || undefined,
+                    appointmentFields,
                 },
             });
 
@@ -71,7 +95,6 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
                 setErrorMsg(result.error || "Failed to save settings");
             }
         } catch (err: any) {
-            // Catches network failures, uncaught server exceptions, etc.
             console.error("[AgentSettingsTab] Unexpected error saving agent:", err);
             setSaveStatus("error");
             setErrorMsg(err?.message || "An unexpected error occurred. Please try again.");
@@ -207,7 +230,70 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
                 </CardContent>
             </Card>
 
-            {/* Save Button */}
+            {/* Appointment Booking */}
+            <Card className="glass-card rounded-2xl border-none shadow-lg overflow-hidden">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <CalendarCheck className="w-5 h-5 text-emerald-500" />
+                        Appointment Booking
+                    </CardTitle>
+                    <CardDescription>
+                        Let visitors book appointments directly inside the chat interface. Customise which fields to show and what they say.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    {/* Enable toggle */}
+                    <div className="flex items-center justify-between gap-4">
+                        <div>
+                            <Label>Enable Inline Booking Form</Label>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                                Shows a booking form below the AI response when appointment intent is detected.
+                            </p>
+                        </div>
+                        <Switch
+                            checked={appointmentEnabled}
+                            onCheckedChange={setAppointmentEnabled}
+                        />
+                    </div>
+
+                    {appointmentEnabled && (
+                        <>
+                            {/* Service / meeting name */}
+                            <div className="space-y-2">
+                                <Label htmlFor="appt-service-name">Service / Meeting Name</Label>
+                                <Input
+                                    id="appt-service-name"
+                                    value={appointmentServiceName}
+                                    onChange={(e) => setAppointmentServiceName(e.target.value)}
+                                    placeholder="e.g. Product Demo, Free Consultation"
+                                    className="max-w-md"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Shown inside the booking form as the appointment label.
+                                </p>
+                            </div>
+
+                            {/* Divider */}
+                            <div className="border-t border-border/30" />
+
+                            {/* Field customizer */}
+                            <div className="space-y-3">
+                                <div>
+                                    <Label className="text-sm font-semibold">Form Fields</Label>
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                        Choose which fields appear in the booking form. Drag to reorder, toggle required/optional, and customise labels.
+                                    </p>
+                                </div>
+                                <AppointmentFormCustomizer
+                                    value={appointmentFields}
+                                    onChange={setAppointmentFields}
+                                />
+                            </div>
+                        </>
+                    )}
+                </CardContent>
+            </Card>
+
             <div className="flex items-center gap-3">
                 <Button
                     onClick={handleSave}
@@ -253,4 +339,4 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
 
         </div>
     );
-}
+}
