@@ -43,6 +43,7 @@ interface ChatRequest {
   stream?: boolean;
   messages?: any[]; // ✅ ADDED: Vercel AI SDK format support
   websiteUrl?: string; // ✅ ADDED: Allow frontend to specify context base URL
+  hasExternalBookingPage?: boolean; // ✅ ADDED: Pre-fetched result from client
 }
 
 /**
@@ -252,6 +253,13 @@ async function chatHandler(request: NextRequest) {
       tone: settings?.tone,
       customInstructions: settings?.customInstructions,
       conversationHistory, // using the variable defined at function scope
+      // Appointment booking feature flags
+      appointmentEnabled: rawSettings?.appointmentEnabled === true,
+      appointmentServiceName: typeof rawSettings?.appointmentServiceName === 'string'
+        ? rawSettings.appointmentServiceName
+        : undefined,
+      // Client pre-fetched whether agent has its own external booking page
+      hasExternalBookingPage: body.hasExternalBookingPage === true,
     };
 
     let conversationId = body.conversationId;
@@ -363,6 +371,11 @@ async function handleStreamingChat(
           // Only include fields that have content to keep the payload small
           ...(buttons.length > 0 && { buttons }),
           ...(images.length > 0 && { images }),
+          // ✅ FIX: Send appointment flags via the stream so the client doesn't
+          // have to rely on the stale agentSettings prop (fixes form not showing
+          // for some agents even when appointmentEnabled = true in the DB).
+          appointmentEnabled: context.appointmentEnabled === true,
+          ...(context.appointmentServiceName && { appointmentServiceName: context.appointmentServiceName }),
         };
 
         try {

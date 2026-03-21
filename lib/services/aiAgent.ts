@@ -64,6 +64,11 @@ export interface AgentContext {
   tone?: string;
   customInstructions?: string;
   conversationHistory: AgentMessage[];
+  /** When true, the AI is instructed to guide users toward the inline booking form */
+  appointmentEnabled?: boolean;
+  appointmentServiceName?: string;
+  /** When true, agent has its own booking page — AI should redirect, not show inline form */
+  hasExternalBookingPage?: boolean;
 }
 
 export class AIAgentService {

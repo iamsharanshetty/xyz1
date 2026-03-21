@@ -58,7 +58,7 @@ export default async function AgentPreviewPage({ params }: PageProps) {
     const resolvedFontFamily = settings.fontFamily || serverBranding.fontFamily || undefined;
 
     return (
-        <div className="relative h-[calc(100vh)] md:h-[calc(100vh-64px)] w-full flex flex-col overflow-hidden">
+        <div className="relative h-screen w-full flex flex-col overflow-hidden">
             {isAnonymous && (
                 <div className="bg-background border-b border-primary/20 text-foreground px-4 py-3 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3 z-50">
                     <div className="flex items-center gap-2">

@@ -107,6 +107,18 @@ The UI renders these elements automatically — your job is only to acknowledge 
     // Lead capture...
     templateString += `\n\nLEAD CAPTURE: If the user expresses interest (e.g., wants a demo, quote, more information, or to purchase), politely ask for their contact information.`;
 
+    // ✅ Appointment booking prompt injection
+    if (context.appointmentEnabled) {
+      const service = context.appointmentServiceName || 'appointment';
+      if (context.hasExternalBookingPage) {
+        // Agent has its own booking page — redirect the user to the button, don't mention any form
+        templateString += `\n\nAPPOINTMENT BOOKING: This business has its own booking page. When a user wants to book a ${service}, tell them you can redirect them to the booking page and to click the button that will appear below. Do NOT mention filling out a form or entering details in chat — just say something like "I can direct you to our booking page — click the button below to get started!" Keep it short and warm.`;
+      } else {
+        // No external booking page — inline form will appear
+        templateString += `\n\nAPPOINTMENT BOOKING ENABLED: You can help users book a ${service} directly in this chat. When a user expresses interest in booking, scheduling, or arranging a meeting, consultation, or call, respond naturally but include one of these exact trigger phrases so the booking form appears automatically: "book an appointment", "schedule a meeting", "fill out the booking form below", "book a ${service}", "I can help you book", or "please fill in your details below". Keep your message short and warm. Do NOT list fields or ask for details yourself — the form will collect them.`;
+      }
+    }
+
     // ✅ FIXED: Less defensive fallback
     templateString += `\n\nFALLBACK RESPONSE: ONLY use this if context is completely empty: "I don't have that specific information in my knowledge base right now, but I'd be happy to connect you with someone who can help."`;
 
