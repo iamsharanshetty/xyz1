@@ -1038,52 +1038,46 @@ function AgentChatContent({
                 initial={false}
                 animate={isUiControlsOpen ? { x: 0, opacity: 1 } : { x: '100%', opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-                className="fixed top-0 right-0 bottom-0 z-[201] w-full max-w-[420px] flex flex-col"
+                className="fixed top-0 right-0 bottom-0 z-[201] w-full max-w-[360px] flex flex-col"
                 style={{
-                    background: 'rgba(10, 11, 18, 0.97)',
-                    backdropFilter: 'blur(40px) saturate(160%)',
-                    borderLeft: `1px solid rgba(255,255,255,0.08)`,
-                    boxShadow: '-20px 0 60px rgba(0,0,0,0.6)',
+                    background: '#0d0e17',
+                    borderLeft: `1px solid rgba(255,255,255,0.07)`,
+                    boxShadow: '-24px 0 80px rgba(0,0,0,0.7)',
                 }}
             >
                 {/* Drawer Header */}
-                <div
-                    className="shrink-0 flex items-center justify-between px-5 py-4 border-b"
-                    style={{ borderColor: 'rgba(255,255,255,0.08)' }}
-                >
-                    <div className="flex items-center gap-3">
+                <div className="shrink-0 flex items-center justify-between px-5 py-3.5 border-b border-white/6">
+                    <div className="flex items-center gap-2.5">
                         <div
-                            className="w-8 h-8 rounded-xl flex items-center justify-center"
-                            style={{ background: `linear-gradient(135deg, ${theme.primaryColor}33 0%, ${theme.secondaryColor}22 100%)`, border: `1px solid ${theme.primaryColor}40` }}
+                            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ background: `linear-gradient(135deg, ${theme.primaryColor}30 0%, ${theme.secondaryColor}20 100%)`, border: `1px solid ${theme.primaryColor}35` }}
                         >
-                            <svg className="w-4 h-4" style={{ color: theme.primaryColor }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <svg className="w-3.5 h-3.5" style={{ color: theme.primaryColor }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                             </svg>
                         </div>
                         <div>
-                            <h3 className="text-[14px] font-black tracking-tight" style={{ color: theme.textColor }}>UI Controls</h3>
-                            <p className="text-[10px] font-medium" style={{ color: theme.mutedTextColor }}>Customize the agent appearance</p>
+                            <h3 className="text-[13px] font-bold text-white tracking-tight leading-none">Appearance</h3>
+                            <p className="text-[10px] text-white/35 mt-0.5">Customise how your chat looks</p>
                         </div>
                     </div>
                     <motion.button
-                        whileHover={{ scale: 1.1, backgroundColor: 'rgba(255,255,255,0.1)' }}
-                        whileTap={{ scale: 0.9 }}
+                        whileHover={{ scale: 1.08 }}
+                        whileTap={{ scale: 0.92 }}
                         onClick={() => setIsUiControlsOpen(false)}
-                        className="w-8 h-8 rounded-xl flex items-center justify-center transition-all"
-                        style={{ color: theme.mutedTextColor, border: '1px solid rgba(255,255,255,0.08)' }}
+                        className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-white/60 hover:bg-white/8 transition-all"
                     >
-                        <X className="w-4 h-4" />
+                        <X className="w-3.5 h-3.5" />
                     </motion.button>
                 </div>
 
-                {/* Drawer Body — scrollable */}
-                <div className="flex-1 overflow-hidden px-4 py-4">
+                {/* Drawer Body */}
+                <div className="flex-1 overflow-hidden px-3 py-3">
                     <AgentInterfacePanel
                         agent={{
                             id: agentId,
                             name: agentName,
                             website_url: agentUrl,
-                            // Merge DB settings (full) with current live branding state as fallback
                             settings: {
                                 ...(agentSettings || {}),
                                 displayName: agentSettings?.displayName || agentName,
