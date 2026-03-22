@@ -95,7 +95,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       logger.info("Progress tracking initialized", { progressId: progressRecord.id });
     }
 
-    await logger.info("🔍 Step 1/4: Starting website scraping...");
+    await logger.info("🔍 Step 1/4: Starting website data extraction...");
 
     let pages: any[] = [];
     let scraperUsed: "axios" | "puppeteer" = "axios";
@@ -262,7 +262,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
       // ✅ Always fall back to browser when HTTP scraper returns bot-blocked / empty content
       if (!pages || pages.length === 0 || !hasMeaningfulContent) {
         await logger.warn(
-          "Insufficient content found with HTTP scraper, auto-switching to browser scraper..."
+          "Insufficient content found with fast extraction, auto-switching to deep extraction..."
         );
         const browserScraper = new BrowserScraper(
           payload.url,
@@ -276,13 +276,13 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
     }
 
     if (!pages || pages.length === 0) {
-      logger.error("No content found on the website");
-      throw new Error("No content found on the website");
+      logger.error("Data extraction restricted or blocked. No meaningful content could be extracted.");
+      throw new Error("Data extraction restricted or blocked. No meaningful content could be extracted.");
     }
 
-    logger.info(`✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`);
+    logger.info(`✅ Learned and Indexed ${pages.length} pages using ${scraperUsed}`);
     await logger.info(
-      `✅ Scraped and Indexed ${pages.length} pages using ${scraperUsed}`
+      `✅ Learned and Indexed ${pages.length} pages using ${scraperUsed}`
     );
 
     const processedPages = processedPagesRef.count;

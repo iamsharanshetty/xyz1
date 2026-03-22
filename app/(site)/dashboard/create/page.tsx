@@ -26,11 +26,11 @@ import { useRealtimeSubscription } from "@/lib/hooks/useRealtimeSubscription";
 import { getSharedPollingService, removeSharedPollingService } from "@/lib/services/pollingService";
 
 const PROGRESS_STEPS = [
-  "Scraping website content...",
+  "Accessing website content...",
   "Parsing HTML structure...",
-  "Extracting meaningful content...",
+  "Learning meaningful content...",
   "Generating embeddings...",
-  "Storing in database...",
+  "Storing in knowledge base...",
 ];
 
 function CreateAgentPageContent() {
