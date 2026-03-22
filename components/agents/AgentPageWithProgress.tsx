@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ScrapingProgressLoader } from "./ScrapingProgressLoader";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { logger } from "@/lib/utils/logger";
+import { showError } from "@/lib/utils/notifications";
 
 interface AgentPageWithProgressProps {
     agentId: string;
@@ -35,8 +36,11 @@ export function AgentPageWithProgress({ agentId: _agentId, children }: AgentPage
     };
 
     const handleProgressError = (error: string) => {
-        logger.error("Scraping failed", { error });
+        logger.error("Data extraction failed", { error });
         setShowProgress(false);
+
+        // This uses the global showError which natively catches restriction keywords
+        showError(error || "Data Extraction Failed. We encountered an issue while learning from this website.");
 
         // Remove jobId from URL
         const url = new URL(window.location.href);

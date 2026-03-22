@@ -1142,7 +1142,7 @@ function AgentChatContent({
                                     "max-w-lg mx-auto font-medium leading-relaxed tracking-tight text-base md:text-xl transition-all duration-500 px-4",
                                     currentTheme === 'light' ? "" : "drop-shadow-lg"
                                 )} style={{ color: theme.mutedTextColor, fontFamily: baseFontFamily }}>
-                                    I am your personal AI assistant. How can I facilitate your experience today?
+                                    {_welcomeMessage || "I am your personal AI assistant. How can I facilitate your experience today?"}
                                 </p>
                             </div>
 

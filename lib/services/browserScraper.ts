@@ -426,6 +426,13 @@ export class BrowserScraper {
         });
 
         navigationSucceeded = true;
+        
+        // Immediately reject if we get an explicit block status (403 Forbidden, 401 Unauthorized, 429 Too Many Requests)
+        const status = response?.status() || 200;
+        if (status === 403 || status === 401 || status === 429 || status === 406) {
+          logger.warn("Access explicitly denied by status code", { url, status });
+          return null;
+        }
 
         // Check for SiteGround or similar protection pages
         const title = await page.title();

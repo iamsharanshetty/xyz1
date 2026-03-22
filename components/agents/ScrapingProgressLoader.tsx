@@ -52,10 +52,10 @@ export function ScrapingProgressLoader({
         if (!progress) return "Connecting to server...";
 
         const messages: Record<string, string> = {
-            'pending': 'Initializing scraper...',
-            'scraping': 'Scraping website content...',
+            'pending': 'Initializing agent...',
+            'scraping': 'Extracting website content...',
             'processing': 'Extracting data & generating embeddings...',
-            'failed': 'Scraping failed',
+            'failed': 'Data extraction failed',
             'completed': 'Ready!'
         };
 
@@ -66,11 +66,11 @@ export function ScrapingProgressLoader({
     useEffect(() => {
         if (isComplete) return;
         const steps = [
-            "Scraping website content...",
+            "Accessing website content...",
             "Parsing HTML structure...",
-            "Extracting meaningful content...",
+            "Learning meaningful content...",
             "Generating embeddings...",
-            "Storing in database...",
+            "Storing in knowledge base...",
         ];
 
         const interval = setInterval(() => {
@@ -145,7 +145,7 @@ export function ScrapingProgressLoader({
                                 }, 2000);
                             } else if (data.status === 'failed') {
                                 pollingService.stop();
-                                onError?.(data.error || "Scraping failed");
+                                onError?.(data.error || "Data extraction failed");
                             }
                         }
                     } catch (error) {
@@ -190,11 +190,11 @@ export function ScrapingProgressLoader({
     };
 
     const steps = [
-        { label: "Scraping website content", icon: Globe },
+        { label: "Learning website content", icon: Globe },
         { label: "Parsing HTML structure", icon: Code },
         { label: "Extracting meaningful content", icon: Zap },
         { label: "Generating embeddings", icon: Sparkles },
-        { label: "Storing in database", icon: ShieldCheck },
+        { label: "Storing in knowledge base", icon: ShieldCheck },
     ];
 
     if (minimal) {
@@ -230,7 +230,7 @@ export function ScrapingProgressLoader({
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
                 </div>
                 <div className="mt-2 flex justify-between text-[10px] text-muted-foreground uppercase tracking-widest font-medium">
-                    <span>{progress?.pagesScraped || 0} pages found</span>
+                    <span>{progress?.pagesScraped || 0} pages learned</span>
                     <span>{progress?.pagesProcessed || 0} processed</span>
                 </div>
             </div>
@@ -283,7 +283,7 @@ export function ScrapingProgressLoader({
                                 />
                             </div>
                             <div className="flex justify-between text-xs font-medium text-zinc-500">
-                                <span>Scraped: {progress?.pagesScraped || 0} pages</span>
+                                <span>Learned: {progress?.pagesScraped || 0} pages</span>
                                 <span>Processed: {progress?.pagesProcessed || 0} pages</span>
                             </div>
                         </div>

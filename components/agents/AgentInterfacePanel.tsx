@@ -34,11 +34,14 @@ function Section({
 }) {
     const [open, setOpen] = useState(defaultOpen);
     return (
-        <div className="rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className={cn("rounded-xl transition-all", open ? "relative z-10" : "overflow-hidden relative z-0")} style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)' }}>
             <button
                 type="button"
                 onClick={() => setOpen(o => !o)}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white/3 transition-colors"
+                className={cn(
+                    "w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white/3 transition-colors",
+                    open ? "rounded-t-xl" : "rounded-xl"
+                )}
             >
                 <div className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
                     style={{ background: `${color}18`, border: `1px solid ${color}30` }}>

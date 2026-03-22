@@ -24,7 +24,7 @@ export function Comparison() {
 
                     {[
                         { feature: "Understanding", alenta: "Full Context Awareness", other: "Keywords Only" },
-                        { feature: "Setup Actions", alenta: "Automatic Scraping", other: "Manual Data Entry" },
+                        { feature: "Setup Actions", alenta: "Automatic Data Extraction", other: "Manual Data Entry" },
                         { feature: "Goal Alignment", alenta: "Sales & Conversion", other: "Support Tickets" },
                         { feature: "Tone Matching", alenta: "Custom Brand Voice", other: "Robotic / Generic" },
                         { feature: "Integrations", alenta: "1-Click Connect", other: "Complex API Setup" },

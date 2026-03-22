@@ -275,7 +275,7 @@ export function ChatWidget({
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                 INDEXING IN PROGRESS
               </div>
-              The agent doesn&apos;t have full context yet as scraping is still ongoing, but you can try it now!
+              The agent doesn&apos;t have full context yet as data extraction is still ongoing, but you can try it now!
             </div>
           )}
 

@@ -1,4 +1,6 @@
 import { toast } from "sonner";
+import React from "react";
+import { ShieldAlert } from "lucide-react";
 
 interface ToastOptions {
     duration?: number;
@@ -19,6 +21,27 @@ export const showSuccess = (message: string, options?: ToastOptions) => {
 };
 
 export const showError = (message: string, options?: ToastOptions) => {
+    // Intercept data extraction restriction errors
+    const normalizedMsg = message.toLowerCase();
+    if (
+      normalizedMsg.includes('captcha') || 
+      normalizedMsg.includes('restricted') ||
+      normalizedMsg.includes('anti-bot') || 
+      normalizedMsg.includes('cloudflare') || 
+      normalizedMsg.includes('403') ||
+      normalizedMsg.includes('access denied') ||
+      normalizedMsg.includes('forbidden') ||
+      normalizedMsg.includes('blocking automated access')
+    ) {
+      toast.error('Data Extraction Restricted', {
+        description: 'The website prevented our agent from accessing its content. Some websites restrict automated information retrieval.',
+        duration: 8000,
+        icon: React.createElement(ShieldAlert, { className: "w-5 h-5 text-red-500" }),
+        action: options?.action,
+      });
+      return;
+    }
+
     toast.error(message, {
         description: options?.description,
         duration: options?.duration || 5000,
