@@ -12,6 +12,7 @@ import { AgentInterface } from "@/components/agents/AgentInterface";
 import { AgentSettingsTab } from "@/components/agents/AgentSettingsTab";
 import { IntegrationButton } from "@/components/agents/IntegrationButton";
 import { YourAgentTabButton } from "@/components/agents/YourAgentTabButton";
+import { MissingContextTab } from "@/components/agents/MissingContextTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { cn } from "@/lib/utils";
 
@@ -73,13 +74,14 @@ export default async function AgentDetailsPage({ params, searchParams }: PagePro
         {/* Custom tab bar — "Your Agent" navigates away, others are real tabs */}
         <Tabs defaultValue={tab || "settings"} className="space-y-6">
           <div className="w-full overflow-x-auto pb-1 scrollbar-hide">
-            <TabsList className="flex w-max sm:grid sm:w-full sm:grid-cols-4 sm:max-w-[650px] min-w-full bg-muted/30">
+            <TabsList className="flex w-max sm:grid sm:w-full sm:grid-cols-5 sm:max-w-[800px] min-w-full bg-muted/30">
               {/* "Your Agent" — navigates to the full-screen preview page */}
               <YourAgentTabButton agentId={id} />
 
               <TabsTrigger value="settings" className="px-6 md:px-8">Settings</TabsTrigger>
               <TabsTrigger value="knowledge-base" className="px-6 md:px-8">Knowledge Base</TabsTrigger>
               <TabsTrigger value="interface" className="px-6 md:px-8">Interface</TabsTrigger>
+              <TabsTrigger value="missing-context" className="px-6 md:px-8">Missing Context</TabsTrigger>
             </TabsList>
           </div>
 
@@ -97,6 +99,10 @@ export default async function AgentDetailsPage({ params, searchParams }: PagePro
 
           <TabsContent value="interface" className="space-y-6 focus-visible:outline-none">
             <AgentInterface agent={agent} />
+          </TabsContent>
+
+          <TabsContent value="missing-context" className="space-y-6 focus-visible:outline-none">
+            <MissingContextTab agentId={id} />
           </TabsContent>
         </Tabs>
       </div>

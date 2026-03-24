@@ -138,6 +138,13 @@ export function AppointmentFormCard({
             return
         }
 
+        // Validate date since Popover custom components ignore HTML5 required attributes
+        if (show("date") && cfg("date").required && !date) {
+            setErrorMsg("Please select an appointment date.")
+            setFormState("error")
+            return
+        }
+
         try {
             const res = await fetch("/api/v2/chat/appointment", {
                 method: "POST",

@@ -64,6 +64,7 @@ export interface AgentContext {
   tone?: string;
   customInstructions?: string;
   conversationHistory: AgentMessage[];
+  calendarUrl?: string;
   /** When true, the AI is instructed to guide users toward the inline booking form */
   appointmentEnabled?: boolean;
   appointmentServiceName?: string;

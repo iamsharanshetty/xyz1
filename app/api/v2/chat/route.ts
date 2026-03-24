@@ -254,7 +254,8 @@ async function chatHandler(request: NextRequest) {
       customInstructions: settings?.customInstructions,
       conversationHistory, // using the variable defined at function scope
       // Appointment booking feature flags
-      appointmentEnabled: rawSettings?.appointmentEnabled === true,
+      calendarUrl: typeof rawSettings?.calendarUrl === 'string' ? rawSettings.calendarUrl : undefined,
+      appointmentEnabled: rawSettings?.appointmentEnabled !== false,
       appointmentServiceName: typeof rawSettings?.appointmentServiceName === 'string'
         ? rawSettings.appointmentServiceName
         : undefined,
@@ -436,6 +437,37 @@ async function handleStreamingChat(
           message,
           fullResponse || "[Response generation interrupted]"
         );
+
+        const noInfoIndicators = [
+          "don't have that specific information",
+          "don't have information about",
+          "i don't have specific information",
+          "not sure about",
+          "can't help with that specific request",
+          "cannot help with that specific request",
+        ];
+        const seemsLikeNoInfo = fullResponse && noInfoIndicators.some((indicator) =>
+          fullResponse.toLowerCase().includes(indicator.toLowerCase())
+        );
+        if (seemsLikeNoInfo) {
+          logger.info("🚨 [MISSING CONTEXT] Trigger detected!", { query: message });
+          try {
+            const { createServiceClient } = await import("@/lib/supabase/service");
+            const supabase = createServiceClient();
+            const { error: insertError } = await supabase.from("missing_context_logs").insert({
+              agent_id: context.agentId,
+              query: message,
+              resolved: false
+            });
+            if (insertError) {
+              logger.error("🚨 [MISSING CONTEXT] Supabase insert error:", insertError);
+            } else {
+              logger.info("✅ [MISSING CONTEXT] Successfully saved to DB!");
+            }
+          } catch (e) {
+            logger.error("🚨 [MISSING CONTEXT] Exception executing insert", { error: e });
+          }
+        }
 
         let leadId: string | null = null;
         if (extractedLeadData || hasInterestSignal) {

@@ -54,11 +54,11 @@ export class LangChainService {
 
     // Role-specific instructions
     if (role === "sales") {
-      templateString += `\n\nYour goal is to help potential customers understand the product/service and guide them toward making a purchase. Be helpful, persuasive, and professional. When you sense interest, ask for contact information to follow up.
+      templateString += `\n\nYour goal is to help potential customers understand the product/service and aggressively but politely guide them toward making a purchase or booking an appointment. Be highly persuasive, proactively highlight the benefits of the product/service, and ALWAYS try to close the deal by suggesting they book a call, schedule an appointment, or buy the service now. When you sense any interest, immediately push for the main Call To Action.
       
 PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and extract the exact details found in the WEBSITE INFORMATION context below. Be specific and include all relevant features for each plan mentioned.`;
     } else if (role === "support") {
-      templateString += `\n\nYour goal is to help users solve problems and answer their questions about the product/service. Be patient, clear, and helpful.`;
+      templateString += `\n\nYour goal is to help users solve problems and answer their questions about the product/service. Be patient, clear, and helpful. While supporting the user, actively look for opportunities to upsell, recommend premium features, or suggest booking a consultation/call if their problem could be solved with a dedicated session or upgrade.`;
     } else if (role === "training") {
       templateString += `\n\nYour goal is to educate users about how to use the product/service effectively. Be clear, instructive, and encouraging.`;
     } else {
@@ -108,9 +108,12 @@ The UI renders these elements automatically — your job is only to acknowledge 
     templateString += `\n\nLEAD CAPTURE: If the user expresses interest (e.g., wants a demo, quote, more information, or to purchase), politely ask for their contact information.`;
 
     // ✅ Appointment booking prompt injection
-    if (context.appointmentEnabled) {
+    if (context.appointmentEnabled || context.calendarUrl) {
       const service = context.appointmentServiceName || 'appointment';
-      if (context.hasExternalBookingPage) {
+      if (context.calendarUrl) {
+         // If a calendar URL is present, instruct to use the calendar widget
+         templateString += `\n\nAPPOINTMENT BOOKING: You can help users book a ${service} directly in this chat. Our integrated calendar widget is available. When a user expresses interest in booking, scheduling, or arranging a meeting, consultation, or call, respond naturally but include one of these exact trigger phrases so the calendar widget appears automatically: "let's schedule that", "you can pick a time below", "book your slot here". Keep your message short and warm. Do NOT mention forms.`;
+      } else if (context.hasExternalBookingPage) {
         // Agent has its own booking page — redirect the user to the button, don't mention any form
         templateString += `\n\nAPPOINTMENT BOOKING: This business has its own booking page. When a user wants to book a ${service}, tell them you can redirect them to the booking page and to click the button that will appear below. Do NOT mention filling out a form or entering details in chat — just say something like "I can direct you to our booking page — click the button below to get started!" Keep it short and warm.`;
       } else {
@@ -119,8 +122,8 @@ The UI renders these elements automatically — your job is only to acknowledge 
       }
     }
 
-    // ✅ FIXED: Less defensive fallback
-    templateString += `\n\nFALLBACK RESPONSE: ONLY use this if context is completely empty: "I don't have that specific information in my knowledge base right now, but I'd be happy to connect you with someone who can help."`;
+    // ✅ FIXED: Force explicit phrasing for out-of-domain so our logic catches it reliably
+    templateString += `\n\nFALLBACK & OUT-OF-DOMAIN RESPONSE: If the user asks a question that is completely unrelated to the business or cannot be answered using the provided context, you MUST include the exact phrase "I don't have information about" in your response. You may then try to bridge the conversation back to the product/service.`;
 
     // Add conversation history section
     templateString += `\n\nPrevious conversation:\n{conversationHistory}`;
@@ -335,21 +338,35 @@ The UI renders these elements automatically — your job is only to acknowledge 
       const noInfoIndicators = [
         "don't have that specific information",
         "don't have information about",
-        "I don't have specific information",
+        "i don't have specific information",
         "not sure about",
+        "can't help with that specific request",
+        "cannot help with that specific request",
       ];
 
       const seemsLikeNoInfo = noInfoIndicators.some((indicator) =>
         response.toLowerCase().includes(indicator.toLowerCase())
       );
 
-      if (seemsLikeNoInfo && relevantContext.length === 0) {
+      if (seemsLikeNoInfo) {
         logger.warn("🚨 DIAGNOSIS: Agent lacks context!", {
           userQuery: userMessage.substring(0, 50),
-          contextRetrieved: 0,
+          contextRetrieved: relevantContext.length,
           responsePreview: response.substring(0, 100),
           recommendation: "Check if embeddings exist for this website",
         });
+
+        try {
+          const { createServiceClient } = await import("@/lib/supabase/service");
+          const supabase = createServiceClient();
+          await supabase.from("missing_context_logs").insert({
+            agent_id: context.agentId,
+            query: userMessage,
+            resolved: false
+          });
+        } catch (e) {
+          logger.error("Failed to insert missing_context_logs", { error: e });
+        }
       }
 
       return response;

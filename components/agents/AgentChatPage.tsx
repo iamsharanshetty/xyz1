@@ -16,7 +16,7 @@ import {
 import { NeonButton } from "@/components/ui/NeonButton"
 import { Button } from "@/components/ui/Button"
 import { Badge } from "@/components/ui/Badge"
-import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal, X } from "lucide-react"
+import { ArrowLeft, Globe, Bot, Sparkles, Send, ShieldCheck, Heart, LayoutGrid, Palette, BookOpen, BarChart3, Settings2, Rocket, Code, Copy, Check, MessageSquare, Zap, CheckCircle2, Terminal, X, Phone } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { cn, decodeHTMLEntities, formatAgentName } from "@/lib/utils"
 import { logger } from "@/lib/utils/logger"
@@ -159,6 +159,7 @@ function AgentChatContent({
     const [faviconError, setFaviconError] = useState(false)
     const [isIntegrationModalOpen, setIsIntegrationModalOpen] = useState(false)
     const [isPublishModalOpen, setIsPublishModalOpen] = useState(false)
+    const [isCallModalOpen, setIsCallModalOpen] = useState(false)
     const [isCopied, setIsCopied] = useState(false)
     const [publishStatus, setPublishStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
     const [isUiControlsOpen, setIsUiControlsOpen] = useState(false)
@@ -296,7 +297,7 @@ function AgentChatContent({
     })()
 
     // Store buttons/images (and appointment form flag) per message ID
-    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[]; showAppointmentForm?: boolean }>>(new Map());
+    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[]; showAppointmentForm?: boolean; calendarUrl?: string }>>(new Map());
 
     // Track dismissed appointment forms so user can close them without refilling
     const [dismissedForms, setDismissedForms] = useState<Set<string>>(new Set());
@@ -314,6 +315,7 @@ function AgentChatContent({
     // the new appointmentEnabled field for agents that were configured post-deploy.
     const appointmentEnabledRef = useRef<boolean>(false);
     const appointmentServiceNameRef = useRef<string>('');
+    const calendarUrlRef = useRef<string | undefined>(undefined);
     // Pre-fetched booking buttons — loaded on mount so appointment form/button shows instantly.
     // null  = pre-fetch not started or still in progress
     // []    = pre-fetch done, no external booking buttons found
@@ -343,6 +345,8 @@ function AgentChatContent({
                     'book a demo', 'schedule a demo',
                     'please fill in', 'please fill out',
                     'book a slot', 'reserve a slot',
+                    "let's schedule that", "you can pick a time below", "book your slot here",
+                    'schedule that appointment', 'pick a time',
                     // Broader patterns for agents not using exact trigger phrases
                     'to book an', 'to schedule an', 'to make an appointment',
                     'contact information', 'preferred date and time',
@@ -372,30 +376,33 @@ function AgentChatContent({
                         return true;
                     };
 
-                    // ── Show inline form (only when appointmentEnabled is true) ──
+                    // ── Show inline form (only when appointmentEnabled or calendarUrl is present) ──
                     const applyInlineForm = () => {
-                        if (!appointmentEnabledRef.current) return; // opt-in feature only
+                        if (!appointmentEnabledRef.current && !calendarUrlRef.current) return; // opt-in feature only
                         setMessageActions(prev => {
                             const next = new Map(prev);
                             const existing = next.get(message.id) || {};
-                            next.set(message.id, { ...existing, showAppointmentForm: true });
+                            next.set(message.id, { 
+                                ...existing, 
+                                showAppointmentForm: true,
+                                calendarUrl: calendarUrlRef.current
+                            });
                             return next;
                         });
                     };
 
-                    if (preloadedBookingButtons.current !== null) {
-                        // Pre-fetch done — instant decision
-                        const handled = applyExternalButtons(preloadedBookingButtons.current);
-                        if (!handled) applyInlineForm();
-                    } else if (bookingButtonsPromise.current) {
-                        // Pre-fetch in-progress — await it
-                        bookingButtonsPromise.current.then(btns => {
-                            const handled = applyExternalButtons(btns);
-                            if (!handled) applyInlineForm();
-                        });
-                    } else {
-                        // No website URL — show inline form immediately
+                    const hasExplicitBookingConfig = appointmentEnabledRef.current || !!calendarUrlRef.current;
+
+                    if (hasExplicitBookingConfig) {
+                        // User explicitly configured booking (inline or calendar) — this takes precedence
                         applyInlineForm();
+                    } else {
+                        // Fallback to pre-fetched external booking buttons if nothing was explicitly configured
+                        if (preloadedBookingButtons.current !== null) {
+                            applyExternalButtons(preloadedBookingButtons.current);
+                        } else if (bookingButtonsPromise.current) {
+                            bookingButtonsPromise.current.then(btns => applyExternalButtons(btns));
+                        }
                     }
                 }
             }
@@ -514,6 +521,9 @@ function AgentChatContent({
                 }
                 if (meta.appointmentServiceName) {
                     appointmentServiceNameRef.current = meta.appointmentServiceName;
+                }
+                if (meta.calendarUrl) {
+                    calendarUrlRef.current = meta.calendarUrl;
                 }
                 break;
             }
@@ -772,6 +782,16 @@ function AgentChatContent({
                         <motion.button
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
+                            onClick={() => setIsCallModalOpen(true)}
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer bg-green-500/10 hover:bg-green-500/20 text-green-500 border-green-500/30"
+                        >
+                            <Phone className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                            <span className="hidden sm:inline">CALL</span>
+                        </motion.button>
+
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
                             onClick={() => setIsUiControlsOpen(true)}
                             className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer"
                             style={{
@@ -803,6 +823,31 @@ function AgentChatContent({
                     </div>
                 </nav>
             </header>
+
+            <Modal
+                isOpen={isCallModalOpen}
+                onClose={() => setIsCallModalOpen(false)}
+                title={"Demo: Call Business"}
+                className="max-w-md border-none"
+            >
+                <div className="p-8 flex flex-col items-center justify-center text-center space-y-6">
+                    <div className="w-24 h-24 rounded-full bg-green-500/20 flex items-center justify-center animate-pulse">
+                        <Phone className="w-10 h-10 text-green-500" />
+                    </div>
+                    <div>
+                        <h3 className="text-2xl font-bold tracking-tight mb-2" style={{ color: theme.textColor }}>Calling {formattedName}...</h3>
+                        <p className="text-sm opacity-70" style={{ color: theme.mutedTextColor }}>
+                            This is a demo of the Call Business feature. In the future, this will initiate a voice call to the business using an AI voice agent or forward to their phone directly.
+                        </p>
+                    </div>
+                    <Button 
+                        onClick={() => setIsCallModalOpen(false)}
+                        className="w-full h-12 rounded-xl mt-4 font-bold bg-zinc-800 hover:bg-zinc-700 text-white"
+                    >
+                        End Call Demo
+                    </Button>
+                </div>
+            </Modal>
 
             <Modal
                 isOpen={isIntegrationModalOpen}
@@ -1326,7 +1371,7 @@ function AgentChatContent({
                                                     </div>
                                                 </div>
 
-                                                {/* ── Appointment form — outside the bubble, full-width ── */}
+                                                {/* ── Appointment form or Calendar widget ── */}
                                                 {m.role === 'assistant' && (() => {
                                                     const actions = messageActions.get(m.id);
                                                     const isFormDismissed = dismissedForms.has(m.id);
@@ -1334,6 +1379,25 @@ function AgentChatContent({
                                                         (b: ButtonAction) => b.actionType === 'booking' && !!b.href
                                                     );
                                                     if (!actions?.showAppointmentForm || isFormDismissed || hasExternalBookingBtn) return null;
+                                                    
+                                                    if (actions.calendarUrl) {
+                                                        return (
+                                                            <div className="w-full max-w-[360px] relative mt-4 overflow-hidden rounded-xl border border-white/10 shadow-xl bg-black/10">
+                                                                <button 
+                                                                    onClick={() => setDismissedForms(prev => new Set([...prev, m.id]))}
+                                                                    className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/40 text-white/70 hover:text-white backdrop-blur-md transition-colors"
+                                                                >
+                                                                    <X size={14} />
+                                                                </button>
+                                                                <iframe 
+                                                                    src={actions.calendarUrl} 
+                                                                    className="w-full h-[500px] border-0"
+                                                                    title="Book Appointment"
+                                                                />
+                                                            </div>
+                                                        );
+                                                    }
+
                                                     return (
                                                         <div className="w-full max-w-[360px]">
                                                             <AppointmentFormCard

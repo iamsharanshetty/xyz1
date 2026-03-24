@@ -83,6 +83,7 @@ export interface AgentSettings {
   sendLeads?: boolean; // Automatically forward leads to webhook (default: false)
 
   // ===== APPOINTMENT BOOKING =====
+  calendarUrl?: string;             // External calendar booking URL (e.g. Cal.com)
   appointmentEnabled?: boolean;     // Show inline booking form in chat (default: false)
   appointmentServiceName?: string;  // Label shown in form header, e.g. "Product Demo"
   appointmentFields?: AppointmentFieldConfig[]; // Per-field customization
@@ -190,6 +191,7 @@ export const AGENT_SETTINGS_DEFAULTS = {
   leadCaptureEnabled: true,
   webhookEnabled: false,
   crmEnabled: false,
+  appointmentEnabled: true,
 } as const;
 
 // ============================================
@@ -439,6 +441,7 @@ export const getDefaultAgentSettings = (
     leadCaptureEnabled: AGENT_SETTINGS_DEFAULTS.leadCaptureEnabled,
     webhookEnabled: AGENT_SETTINGS_DEFAULTS.webhookEnabled,
     crmEnabled: AGENT_SETTINGS_DEFAULTS.crmEnabled,
+    appointmentEnabled: AGENT_SETTINGS_DEFAULTS.appointmentEnabled,
 
     // ===== OPTIONAL FIELDS =====
     // Undefined by default - user can add later
