@@ -26,6 +26,7 @@ interface AgentSettingsTabProps {
             customInstructions?: string;
             tone?: string;
             url?: string;
+            calendarUrl?: string;
             appointmentEnabled?: boolean;
             appointmentServiceName?: string;
             appointmentFields?: AppointmentFieldConfig[];
@@ -48,6 +49,7 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
     const [summary, setSummary] = useState(agent.settings?.summary || "");
     const [customInstructions, setCustomInstructions] = useState(agent.settings?.customInstructions || "");
     const [tone, setTone] = useState(agent.settings?.tone || "professional");
+    const [calendarUrl, setCalendarUrl] = useState(agent.settings?.calendarUrl || "");
     const [appointmentEnabled, setAppointmentEnabled] = useState(agent.settings?.appointmentEnabled ?? false);
     const [appointmentServiceName, setAppointmentServiceName] = useState(agent.settings?.appointmentServiceName || "");
     const [appointmentFields, setAppointmentFields] = useState<AppointmentFieldConfig[]>(
@@ -81,6 +83,7 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
                     summary,
                     customInstructions: trimmedInstructions || undefined,
                     tone,
+                    calendarUrl: calendarUrl.trim() || undefined,
                     appointmentEnabled,
                     appointmentServiceName: appointmentServiceName.trim() || undefined,
                     appointmentFields,
@@ -258,6 +261,21 @@ export function AgentSettingsTab({ agent }: AgentSettingsTabProps) {
 
                     {appointmentEnabled && (
                         <>
+                            {/* Calendar URL */}
+                            <div className="space-y-2">
+                                <Label htmlFor="appt-calendar-url">Calendar Booking URL</Label>
+                                <Input
+                                    id="appt-calendar-url"
+                                    value={calendarUrl}
+                                    onChange={(e) => setCalendarUrl(e.target.value)}
+                                    placeholder="e.g. https://cal.com/your-username"
+                                    className="max-w-md"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Link to your external calendar (e.g. Cal.com, Calendly) allowing users to book a slot.
+                                </p>
+                            </div>
+
                             {/* Service / meeting name */}
                             <div className="space-y-2">
                                 <Label htmlFor="appt-service-name">Service / Meeting Name</Label>

@@ -66,7 +66,8 @@ function parseAgentSettings(settings: Json): AgentSettings {
       ? settingsObj.suggestedQuestions.filter((q: any) => typeof q === 'string')
       : defaults.suggestedQuestions,
     // ── Appointment booking ──
-    appointmentEnabled: settingsObj.appointmentEnabled ?? false,
+    calendarUrl: settingsObj.calendarUrl ?? undefined,
+    appointmentEnabled: settingsObj.appointmentEnabled ?? defaults.appointmentEnabled,
     appointmentServiceName: settingsObj.appointmentServiceName ?? undefined,
     appointmentFields: Array.isArray(settingsObj.appointmentFields) ? settingsObj.appointmentFields : undefined,
   };

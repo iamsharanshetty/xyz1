@@ -489,6 +489,38 @@ export type Database = {
                 }
                 Relationships: []
             }
+            missing_context_logs: {
+                Row: {
+                    agent_id: string
+                    created_at: string
+                    id: string
+                    query: string
+                    resolved: boolean
+                }
+                Insert: {
+                    agent_id: string
+                    created_at?: string
+                    id?: string
+                    query: string
+                    resolved?: boolean
+                }
+                Update: {
+                    agent_id?: string
+                    created_at?: string
+                    id?: string
+                    query?: string
+                    resolved?: boolean
+                }
+                Relationships: [
+                    {
+                        foreignKeyName: "missing_context_logs_agent_id_fkey"
+                        columns: ["agent_id"]
+                        isOneToOne: false
+                        referencedRelation: "agents"
+                        referencedColumns: ["id"]
+                    }
+                ]
+            }
             organization_members: {
                 Row: {
                     created_at: string

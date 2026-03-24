@@ -12,6 +12,7 @@ import {
     CreditCard,
     Building,
     Plus,
+    ClipboardList,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -52,6 +53,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
     const navItems = [
         { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
         { name: "My Agents", href: "/dashboard/previous-agents", icon: Bot },
+        { name: "Leads", href: "/dashboard/leads", icon: ClipboardList },
         { name: "Analytics", href: "/dashboard/analytics", icon: BarChart2 },
     ]
 
