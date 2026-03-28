@@ -47,6 +47,11 @@ function LoginContent() {
                     router.refresh()
                     router.push(nextPath)
                 } else {
+                    // --- FirstPromoter Frontend Lead Tracking ---
+                    if (typeof window !== 'undefined' && (window as any).fpr) {
+                        (window as any).fpr("referral", { email });
+                    }
+                    // ------------------------------------------
                     setMessage({ type: 'success', text: 'Check your email to confirm your account.' })
                 }
             } else {

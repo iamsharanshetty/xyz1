@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 import { EmailService } from "@/lib/services/emailService";
 import { isValidEmail } from "@/lib/utils/validation";
 import { logger } from "@/lib/utils/logger";
+import { cookies } from "next/headers";
+import { trackSignup } from "@/lib/services/firstPromoter";
 
 // Admin client to bypass RLS and generate links
 // We do NOT export this client to avoid accidental usage in client components
@@ -110,6 +112,22 @@ export async function signUp(email: string, password: string, redirectTo: string
             logger.error("SignUp Error:", { error: error.message });
             return { success: false, error: error.message };
         }
+
+        // --- FirstPromoter Tracking ---
+        try {
+            const cookieStore = await cookies();
+            const tid = cookieStore.get("_fprom_tid")?.value;
+            if (tid) {
+                console.log("[Auth] Tracking FirstPromoter signup for:", email);
+                // We track it but don't want to block the user if it fails
+                trackSignup(email, tid).catch(err => {
+                    console.error("[Auth] FirstPromoter tracking failed:", err.message);
+                });
+            }
+        } catch (cookieError) {
+            console.warn("[Auth] Could not access cookies for FirstPromoter tracking", cookieError);
+        }
+        // ------------------------------
 
         return { success: true, data };
     } catch (error: any) {
