@@ -2,9 +2,22 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseJS } from "@supabase/supabase-js";
 import { logger } from "@/lib/utils/logger";
 import { cache } from "react";
 import { revalidatePath } from "next/cache";
+
+// Admin client for account deletion
+const supabaseAdmin = createSupabaseJS(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  }
+);
 
 /**
  * Save onboarding data for a user
@@ -215,6 +228,42 @@ export async function updateUserProfile(updates: {
       success: false,
       error:
         error instanceof Error ? error.message : "Failed to update profile",
+    };
+  }
+}
+
+/**
+ * Permanently delete user account
+ */
+export async function deleteUserAccount(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return { success: false, error: "Authentication required" };
+    }
+
+    // Delete user from auth.users (cascades to public.profiles and other linked tables)
+    const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user.id);
+
+    if (deleteError) {
+      logger.error("Error deleting user account", { userId: user.id, error: deleteError.message });
+      return { success: false, error: deleteError.message };
+    }
+
+    logger.info("User account deleted permanently", { userId: user.id });
+
+    return { success: true };
+  } catch (error) {
+    logger.error("Exception in deleteUserAccount", { error });
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to delete account",
     };
   }
 }
