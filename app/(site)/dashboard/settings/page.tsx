@@ -2,6 +2,7 @@
 import { getProfile } from "@/lib/actions/agents";
 import RealtimeSettings from "@/components/settings/RealtimeSettings";
 import { DeleteOrgCard } from "@/components/settings/DeleteOrgCard";
+import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Card } from "@/components/ui/Card";
@@ -31,8 +32,9 @@ async function SettingsContent({
     return (
         <>
             <RealtimeSettings initialProfile={profile} initialOrganization={organization} />
-            <div className="pt-8 border-t border-border">
+            <div className="pt-8 border-t border-border space-y-8">
                 <DeleteOrgCard ownedOrganizations={ownedOrgs} />
+                <DeleteAccountCard />
             </div>
         </>
     );
