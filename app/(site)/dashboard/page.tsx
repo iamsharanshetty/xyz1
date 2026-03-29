@@ -15,6 +15,22 @@ export default async function DashboardPage() {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
+    if (!user) {
+        const { redirect } = await import("next/navigation");
+        return redirect("/login");
+    }
+
+    // Fetch profile for plan info
+    const { getUserProfile } = await import("@/lib/actions/user");
+    const profile = await getUserProfile(user.id);
+    const isReseller = profile?.plan_tier?.toLowerCase() === 'reseller' || profile?.plan_tier?.toLowerCase() === 'existing';
+
+    // Restriction: Overview is for resellers only
+    if (!isReseller) {
+        const { redirect } = await import("next/navigation");
+        return redirect("/dashboard/previous-agents");
+    }
+
     const cookieStore = await cookies();
     const orgId = cookieStore.get("active_org_id")?.value;
 

@@ -8,9 +8,45 @@ import { getDefaultAgentSettings } from "@/types/agent";
 import { revalidatePath } from "next/cache";
 import type { Database } from "@/lib/database.types";
 import type { Json } from "@/lib/database.types";
+import { ingestWebsiteHandler } from "@/jobs/ingest-website";
 import { getUserProfile } from "./user";
 import { cache } from "react";
-import { ingestWebsiteHandler } from "@/jobs/ingest-website";
+
+/**
+ * Subscription Plans & Limits
+ */
+export type PlanTier = "free" | "starter" | "growth" | "scale" | "reseller" | "existing";
+
+export interface SubscriptionLimits {
+  maxAgents: number;
+  maxWebsites: number;
+  isReseller: boolean;
+  maxConversations: number;
+}
+
+/**
+ * Get limits based on plan tier
+ */
+export function getSubscriptionLimits(planTier: string | null | undefined): SubscriptionLimits {
+  const tier = (planTier?.toLowerCase() || "free") as PlanTier;
+
+  // Plan 1-3 (Starter, Growth, Scale) all have 1 agent/1 website limit
+  // "Existing" (Plan 4) is repurposed as Reseller
+  switch (tier) {
+    case "starter":
+      return { maxAgents: 1, maxWebsites: 1, isReseller: false, maxConversations: 2000 };
+    case "growth":
+      return { maxAgents: 1, maxWebsites: 1, isReseller: false, maxConversations: 8000 };
+    case "scale":
+      return { maxAgents: 1, maxWebsites: 1, isReseller: false, maxConversations: 30000 };
+    case "reseller":
+    case "existing": // Repurposed
+      return { maxAgents: 100, maxWebsites: 100, isReseller: true, maxConversations: 100000 };
+    case "free":
+    default:
+      return { maxAgents: 1, maxWebsites: 1, isReseller: false, maxConversations: 1000 };
+  }
+}
 
 // Type helpers
 type AgentRow = Database["public"]["Tables"]["agents"]["Row"];
@@ -568,9 +604,29 @@ export async function createAgent(data: {
       return { success: false, error: "No organization found context found." };
     }
 
-    // 2. Check Permissions
-    // const { checkUserRole } = await import("./organization");
-    // TODO: Implement explicit permission checks if needed beyond RLS
+    // 2. Check Subscription Limits
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("plan_tier")
+      .eq("id", user.id)
+      .single();
+
+    const limits = getSubscriptionLimits(profile?.plan_tier);
+
+    // Count existing agents in this org
+    const { count: currentAgentsCount } = await supabase
+      .from("agents")
+      .select("*", { count: "exact", head: true })
+      .eq("organization_id", orgId);
+
+    if ((currentAgentsCount || 0) >= limits.maxAgents) {
+      return {
+        success: false,
+        error: `You have reached the limit of ${limits.maxAgents} agent(s) for your ${profile?.plan_tier || 'free'} plan. Please upgrade to create more.`
+      };
+    }
+
+    // 3. Check Permissions (Optional/Future)
 
 
     // Create default settings
@@ -1515,7 +1571,8 @@ export async function getBillingUsage(): Promise<{
       .eq("id", user.id)
       .single();
 
-    const isPro = profile?.plan_tier === "pro" || false;
+    const limits = getSubscriptionLimits(profile?.plan_tier);
+    const isPro = profile?.plan_tier !== "free" && profile?.plan_tier !== null;
 
     // Get agents count
     const { count: agentsCount } = await supabase
@@ -1534,15 +1591,13 @@ export async function getBillingUsage(): Promise<{
       .eq("user_id", user.id)
       .gte("created_at", startOfMonth.toISOString());
 
-    // Define plan limits
-    const planLimit = isPro
-      ? { agents: 10, conversations: 8000 } // Pro plan limits
-      : { agents: 1, conversations: 2000 }; // Free plan limits
-
     return {
       agentsCount: agentsCount || 0,
       conversationsCount: conversationsCount || 0,
-      planLimit,
+      planLimit: {
+        agents: limits.maxAgents,
+        conversations: limits.maxConversations
+      },
       isPro,
     };
   } catch (error) {

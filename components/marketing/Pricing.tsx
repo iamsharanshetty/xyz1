@@ -62,13 +62,13 @@ export function Pricing() {
                 ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_STARTER_ANNUAL
                 : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_STARTER_MONTHLY,
             features: [
-                "1 website",
+                "1 AI Agent",
+                "1 Website crawl",
                 "Up to 2,000 AI Conversations / month",
                 "Training: Core pages",
                 "Lead Capture & Booking",
                 "Basic Objection Handling",
                 "Basic Analytics",
-                "Basic Brand Tone",
                 "1 Team User",
                 "Email support"
             ],
@@ -85,13 +85,13 @@ export function Pricing() {
                 ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_GROWTH_ANNUAL
                 : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_GROWTH_MONTHLY,
             features: [
-                "1 website",
+                "1 AI Agent",
+                "1 Website crawl",
                 "Up to 8,000 AI Conversations / month",
                 "Training: Full website",
                 "Lead Capture & Booking",
                 "Advanced Objection Handling",
                 "Advanced Analytics",
-                "Full Brand Tone Control",
                 "Up to 3 Team Users",
                 "Priority support"
             ],
@@ -100,7 +100,7 @@ export function Pricing() {
         },
         {
             name: "Scale",
-            description: "Agencies & high-traffic sites",
+            description: "High-traffic sites",
             price: isAnnual ? "319" : "399",
             period: "/ month",
             billingNote: isAnnual ? "billed annually" : "billed monthly",
@@ -108,22 +108,22 @@ export function Pricing() {
                 ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_SCALE_ANNUAL
                 : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_SCALE_MONTHLY,
             features: [
-                "Up to 5 websites",
+                "1 AI Agent",
+                "1 Website crawl",
                 "Up to 30,000 AI Conversations / month",
                 "Training: Full site + assets",
                 "Lead Capture & Booking",
-                "Advanced + Custom Logic",
-                "Advanced + Export Analytics",
-                "Full Brand Tone Control",
+                "Custom AI Logic",
+                "Export Analytics",
                 "Unlimited Users",
                 "Dedicated onboarding"
             ],
-            cta: user ? "Contact Sales" : "Request a Demo",
+            cta: user ? "Upgrade to Scale" : "Request a Demo",
             popular: false
         },
         {
-            name: "Alenta AI for Existing Websites",
-            description: "Businesses with an existing stack",
+            name: "Reseller",
+            description: "Agencies & Bulk Management",
             price: isAnnual ? "79" : "99",
             period: "/ month",
             billingNote: isAnnual ? "billed annually" : "billed monthly",
@@ -131,17 +131,17 @@ export function Pricing() {
                 ? process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_EXISTING_ANNUAL
                 : process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_EXISTING_MONTHLY,
             features: [
-                "1 website",
-                "Usage-based AI Conversations",
-                "Training: Full website",
-                "Lead Capture & Booking",
-                "Advanced Objection Handling",
-                "Basic Analytics",
+                "Unlimited AI Agents",
+                "Multiple Website Management",
+                "Overview Dashboard",
+                "Reseller Admin Panel",
+                "White-label options",
+                "Advanced Analytics",
                 "Full Brand Tone Control",
-                "Up to 3 Team Users",
-                "Priority support"
+                "Priority Support",
+                "API Access"
             ],
-            cta: user ? "Add Alenta AI" : "Learn More",
+            cta: user ? "Become a Reseller" : "Learn More",
             popular: false
         }
     ];

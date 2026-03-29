@@ -19,10 +19,19 @@ export function Footer() {
             />
 
             <div className="relative z-10 container mx-auto px-6 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
-                {/* Copyright */}
-                <p className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                    © {new Date().getFullYear()} Alenta AI. All rights reserved.
-                </p>
+                <div className="flex flex-col md:flex-row items-center gap-4">
+                    <p className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                        © {new Date().getFullYear()} Alenta AI. All rights reserved.
+                    </p>
+                    <div className="hidden md:block w-px h-3 bg-white/10" />
+                    <Link
+                        href="/blog/affiliate-guide"
+                        className="text-xs font-medium hover:text-white transition-colors"
+                        style={{ color: 'rgba(255,255,255,0.35)' }}
+                    >
+                        Affiliate Guide
+                    </Link>
+                </div>
 
                 {/* Social icons */}
                 <div className="flex items-center gap-4">
