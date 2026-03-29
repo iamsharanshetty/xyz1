@@ -99,7 +99,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                                     src="/alenta-icon.png"
                                     alt="Alenta"
                                     fill
-                                    className="object-contain"
+                                    className="object-contain mix-blend-multiply"
                                     priority
                                 />
                             </>
@@ -109,7 +109,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                                     src="/logo-black.png"
                                     alt="Alenta AI"
                                     fill
-                                    className="object-contain dark:hidden"
+                                    className="object-contain dark:hidden mix-blend-multiply"
                                     priority
                                 />
                                 <Image

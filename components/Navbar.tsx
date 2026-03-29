@@ -82,7 +82,7 @@ export function Navbar({ forceScrolled }: { forceScrolled?: boolean }) {
                                     src="/logo-black.png"
                                     alt="Alenta AI"
                                     fill
-                                    className="object-contain dark:hidden"
+                                    className="object-contain dark:hidden mix-blend-multiply"
                                     priority
                                 />
                                 <Image
