@@ -27,7 +27,7 @@ export interface SubscriptionLimits {
 /**
  * Get limits based on plan tier
  */
-export function getSubscriptionLimits(planTier: string | null | undefined): SubscriptionLimits {
+export async function getSubscriptionLimits(planTier: string | null | undefined): Promise<SubscriptionLimits> {
   const tier = (planTier?.toLowerCase() || "free") as PlanTier;
 
   // Plan 1-3 (Starter, Growth, Scale) all have 1 agent/1 website limit
@@ -611,7 +611,7 @@ export async function createAgent(data: {
       .eq("id", user.id)
       .single();
 
-    const limits = getSubscriptionLimits(profile?.plan_tier);
+    const limits = await getSubscriptionLimits(profile?.plan_tier);
 
     // Count existing agents in this org
     const { count: currentAgentsCount } = await supabase
@@ -1571,7 +1571,7 @@ export async function getBillingUsage(): Promise<{
       .eq("id", user.id)
       .single();
 
-    const limits = getSubscriptionLimits(profile?.plan_tier);
+    const limits = await getSubscriptionLimits(profile?.plan_tier);
     const isPro = profile?.plan_tier !== "free" && profile?.plan_tier !== null;
 
     // Get agents count
