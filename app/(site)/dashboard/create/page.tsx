@@ -24,6 +24,7 @@ import { validateUrl } from "@/lib/validation";
 import { AGENT_ROLES, AgentRole, SUGGESTED_FUNCTIONS } from "@/types/agent";
 import { useRealtimeSubscription } from "@/lib/hooks/useRealtimeSubscription";
 import { getSharedPollingService, removeSharedPollingService } from "@/lib/services/pollingService";
+import { useSidebar } from "@/components/dashboard/SidebarProvider";
 
 const PROGRESS_STEPS = [
   "Accessing website content...",
@@ -55,6 +56,22 @@ function CreateAgentPageContent() {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [analysisResult, setAnalysisResult] = React.useState<any>(null);
   const [currentJobId, setCurrentJobId] = React.useState<string | null>(null);
+  
+  const { setIsHidden } = useSidebar();
+
+  // Hide sidebar during generating step
+  React.useEffect(() => {
+    if (step === "generating") {
+      setIsHidden(true);
+    } else {
+      setIsHidden(false);
+    }
+  }, [step, setIsHidden]);
+
+  // Clean up on unmount
+  React.useEffect(() => {
+    return () => setIsHidden(false);
+  }, [setIsHidden]);
   // Note: pollingIntervalRef removed - using PollingService now
 
   // Auto-start if URL is provided
@@ -576,162 +593,172 @@ function CreateAgentPageContent() {
 
       {/* Step 2: Generating */}
       {step === "generating" && (
-        <div className="w-full max-w-xl space-y-4 animate-in fade-in zoom-in duration-500 -mt-8">
-          <Card className="border-0 bg-card/50 backdrop-blur-xl shadow-2xl p-6 relative overflow-hidden">
-            {/* Visual background glow */}
-            <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 blur-[100px] rounded-full" />
-            <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/10 blur-[100px] rounded-full" />
+        <div className="w-full max-w-7xl px-4 animate-in fade-in zoom-in duration-500">
+          <div className="grid lg:grid-cols-2 gap-12 items-start">
+            {/* Left: Progress Card */}
+            <div className="w-full space-y-4">
+              <Card className="border-0 bg-card/50 backdrop-blur-xl shadow-2xl p-6 relative overflow-hidden">
+                {/* Visual background glow */}
+                <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 blur-[100px] rounded-full" />
+                <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/10 blur-[100px] rounded-full" />
 
-            <CardHeader className="text-center space-y-2 pb-4 relative z-10">
-              <CardTitle className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-500 to-violet-600">
-                Building Your AI Agent
-              </CardTitle>
-              <CardDescription className="text-sm">
-                {currentJobId ? (
-                  <>Scanning <span className="text-blue-500 font-semibold">{url}</span></>
-                ) : (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    Connecting to server...
-                  </span>
-                )}
-              </CardDescription>
-            </CardHeader>
+                <CardHeader className="text-center space-y-2 pb-4 relative z-10">
+                  <CardTitle className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-500 to-violet-600">
+                    Building Your AI Agent
+                  </CardTitle>
+                  <CardDescription className="text-sm">
+                    {currentJobId ? (
+                      <>Scanning <span className="text-blue-500 font-semibold">{url}</span></>
+                    ) : (
+                      <span className="flex items-center justify-center gap-2">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Connecting to server...
+                      </span>
+                    )}
+                  </CardDescription>
+                </CardHeader>
 
-            <CardContent className="space-y-6 relative z-10">
-              {/* Large Progress Display */}
-              <div className="flex flex-col items-center justify-center space-y-2">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-blue-500/20 blur-[40px] rounded-full animate-pulse" />
-                  <motion.div
-                    key={realProgress}
-                    initial={{ scale: 0.9, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    className="relative text-6xl font-black tracking-tighter text-foreground"
-                  >
-                    {realProgress}<span className="text-2xl font-bold text-muted-foreground ml-1">%</span>
-                  </motion.div>
-                </div>
-                <div className="flex items-center justify-center pt-2">
-                  <QuantumPulseLoader />
-                </div>
-              </div>
-
-              {/* Progress Bar */}
-              <div className="space-y-3">
-                <div className="h-2 w-full bg-secondary/50 rounded-full overflow-hidden border border-border/50">
-                  <motion.div
-                    className="h-full bg-gradient-to-r from-blue-600 to-violet-600 relative"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${realProgress}%` }}
-                    transition={{ duration: 0.5, ease: "easeOut" }}
-                  >
-                    <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.2)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.2)_50%,rgba(255,255,255,0.2)_75%,transparent_75%,transparent)] bg-[length:2rem_2rem] animate-[shimmer_2s_linear_infinite]" />
-                  </motion.div>
-                </div>
-
-                <div className="flex justify-between items-center text-xs font-semibold uppercase tracking-wider text-muted-foreground/60 px-1">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                    {pagesScraped} Pages Found
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {pagesProcessed} Indexed
-                    <div className="w-1.5 h-1.5 rounded-full bg-violet-600" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Progress Steps */}
-              <div className="space-y-3 pt-2">
-                {PROGRESS_STEPS.map((text, index) => (
-                  <div key={index} className={cn("flex items-center gap-4 text-sm transition-all duration-500",
-                    index === progressIndex ? "opacity-100 translate-x-1" :
-                      index < progressIndex ? "opacity-100" : "opacity-30"
-                  )}>
+                <CardContent className="space-y-6 relative z-10">
+                  {/* Large Progress Display */}
+                  <div className="flex flex-col items-center justify-center space-y-2">
                     <div className="relative">
-                      {index === progressIndex && (
-                        <>
-                          <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
-                          <div className="absolute inset-0 rounded-full bg-blue-500/10 animate-pulse scale-150" />
-                        </>
-                      )}
-                      <div className={cn("relative w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 transition-colors duration-500",
-                        index < progressIndex ? "bg-green-500 border-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]" :
-                          index === progressIndex ? "bg-blue-600 border-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]" : "border-border text-muted-foreground"
-                      )}>
-                        {index < progressIndex ? <Check className="w-3 h-3" strokeWidth={3} /> : index + 1}
+                      <div className="absolute inset-0 bg-blue-500/20 blur-[40px] rounded-full animate-pulse" />
+                      <motion.div
+                        key={realProgress}
+                        initial={{ scale: 0.9, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        className="relative text-6xl font-black tracking-tighter text-foreground"
+                      >
+                        {realProgress}<span className="text-2xl font-bold text-muted-foreground ml-1">%</span>
+                      </motion.div>
+                    </div>
+                    <div className="flex items-center justify-center pt-2">
+                      <QuantumPulseLoader />
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="space-y-3">
+                    <div className="h-2 w-full bg-secondary/50 rounded-full overflow-hidden border border-border/50">
+                      <motion.div
+                        className="h-full bg-gradient-to-r from-blue-600 to-violet-600 relative"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${realProgress}%` }}
+                        transition={{ duration: 0.5, ease: "easeOut" }}
+                      >
+                        <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.2)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.2)_50%,rgba(255,255,255,0.2)_75%,transparent_75%,transparent)] bg-[length:2rem_2rem] animate-[shimmer_2s_linear_infinite]" />
+                      </motion.div>
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs font-semibold uppercase tracking-wider text-muted-foreground/60 px-1">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                        {pagesScraped} Pages Found
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {pagesProcessed} Indexed
+                        <div className="w-1.5 h-1.5 rounded-full bg-violet-600" />
                       </div>
                     </div>
-                    <span className={cn("font-medium transition-colors duration-500",
-                      index === progressIndex ? "text-foreground" :
-                        index < progressIndex ? "text-muted-foreground/80" : "text-muted-foreground"
-                    )}>
-                      {text}
-                    </span>
                   </div>
-                ))}
-              </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-col gap-2 pt-2">
-                {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1)) && (
-                  <Button
-                    onClick={async () => {
-                      setIsSkipping(true);
-                      try {
-                        const { createAgent } = await import("@/lib/actions/agents");
-                        const res = await createAgent({
-                          name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
-                          websiteUrl: url,
-                          role: selectedRole,
-                          settings: {
-                            tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
-                            ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
-                            ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
-                          },
-                        });
+                  {/* Progress Steps */}
+                  <div className="space-y-3 pt-2">
+                    {PROGRESS_STEPS.map((text, index) => (
+                      <div key={index} className={cn("flex items-center gap-4 text-sm transition-all duration-500",
+                        index === progressIndex ? "opacity-100 translate-x-1" :
+                          index < progressIndex ? "opacity-100" : "opacity-30"
+                      )}>
+                        <div className="relative">
+                          {index === progressIndex && (
+                            <>
+                              <div className="absolute inset-0 rounded-full bg-blue-500/20 animate-ping" />
+                              <div className="absolute inset-0 rounded-full bg-blue-500/10 animate-pulse scale-150" />
+                            </>
+                          )}
+                          <div className={cn("relative w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border-2 transition-colors duration-500",
+                            index < progressIndex ? "bg-green-500 border-green-500 text-white shadow-[0_0_10px_rgba(34,197,94,0.3)]" :
+                              index === progressIndex ? "bg-blue-600 border-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]" : "border-border text-muted-foreground"
+                          )}>
+                            {index < progressIndex ? <Check className="w-3 h-3" strokeWidth={3} /> : index + 1}
+                          </div>
+                        </div>
+                        <span className={cn("font-medium transition-colors duration-500",
+                          index === progressIndex ? "text-foreground" :
+                            index < progressIndex ? "text-muted-foreground/80" : "text-muted-foreground"
+                        )}>
+                          {text}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
 
-                        if (res.success && res.agentId) {
-                          window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
-                        } else {
-                          showError(res.error || "Failed to create agent");
-                          setIsSkipping(false);
-                        }
-                      } catch (e) {
-                        console.error("Failed to proceed:", e);
-                        setIsSkipping(false);
-                        showError("Failed to proceed with creation");
-                      }
-                    }}
-                    className="w-full h-10 bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md rounded-xl text-sm font-bold group"
-                    variant="outline"
-                    disabled={isSkipping}
-                  >
-                    {isSkipping ? (
-                      <>
-                        <Loader2 className="w-3 h-3 mr-2 animate-spin" />
-                        Configuring Agent...
-                      </>
-                    ) : (
-                      <>
-                        Continue to Configuration →
-                      </>
+                  {/* Action Buttons */}
+                  <div className="flex flex-col gap-2 pt-2">
+                    {(pagesProcessed >= 3 || (pagesScraped >= 3 && pagesProcessed >= 1)) && (
+                      <Button
+                        onClick={async () => {
+                          setIsSkipping(true);
+                          try {
+                            const { createAgent } = await import("@/lib/actions/agents");
+                            const res = await createAgent({
+                              name: url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].charAt(0).toUpperCase() + url.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').split('.')[0].slice(1),
+                              websiteUrl: url,
+                              role: selectedRole,
+                              settings: {
+                                tone: selectedRole === 'custom' ? customPersona.tone : 'helpful',
+                                ...(selectedRole === 'custom' && customPersona.roleName && { persona: `You are a ${customPersona.roleName}${customPersona.keyTopics ? ` specialising in ${customPersona.keyTopics}` : ''}.${customPersona.specialInstructions ? ' ' + customPersona.specialInstructions : ''}` }),
+                                ...(selectedRole === 'custom' && customPersona.specialInstructions && { customInstructions: customPersona.specialInstructions }),
+                              },
+                            });
+
+                            if (res.success && res.agentId) {
+                              window.location.href = `/dashboard/agent/${res.agentId}?jobId=${currentJobId}`;
+                            } else {
+                              showError(res.error || "Failed to create agent");
+                              setIsSkipping(false);
+                            }
+                          } catch (e) {
+                            console.error("Failed to proceed:", e);
+                            setIsSkipping(false);
+                            showError("Failed to proceed with creation");
+                          }
+                        }}
+                        className="w-full h-10 bg-white/10 hover:bg-white/20 text-foreground border border-white/20 backdrop-blur-md rounded-xl text-sm font-bold group"
+                        variant="outline"
+                        disabled={isSkipping}
+                      >
+                        {isSkipping ? (
+                          <>
+                            <Loader2 className="w-3 h-3 mr-2 animate-spin" />
+                            Configuring Agent...
+                          </>
+                        ) : (
+                          <>
+                            Continue to Configuration →
+                          </>
+                        )}
+                      </Button>
                     )}
-                  </Button>
-                )}
 
-                <Button
-                  variant="ghost"
-                  className="w-full text-muted-foreground hover:text-red-500 transition-colors py-2 h-auto text-xs font-semibold"
-                  onClick={handleCancelJob}
-                  disabled={!currentJobId}
-                >
-                  Cancel Process
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                    <Button
+                      variant="ghost"
+                      className="w-full text-muted-foreground hover:text-red-500 transition-colors py-2 h-auto text-xs font-semibold"
+                      onClick={handleCancelJob}
+                      disabled={!currentJobId}
+                    >
+                      Cancel Process
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right: Scraping Simulation */}
+            <div className="w-full sticky top-8">
+              <ScrapingSimulation url={url} progress={realProgress} pagesScraped={pagesScraped} />
+            </div>
+          </div>
 
           <style jsx global>{`
             @keyframes shimmer {
@@ -865,6 +892,93 @@ function CreateAgentPageContent() {
         </div>
       )}
     </div >
+  );
+}
+
+function ScrapingSimulation({ url, progress, pagesScraped }: { url: string, progress: number, pagesScraped: number }) {
+  const [activeLines, setActiveLines] = React.useState<number[]>([]);
+  const [currentPath, setCurrentPath] = React.useState("/");
+
+  // Simulated paths based on URL
+  const paths = ["/", "/about", "/pricing", "/blog", "/contact", "/features", "/services", "/team", "/faq", "/docs"];
+
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      // Simulate random lines of "code" being scraped/highlighted
+      const numLines = Math.floor(Math.random() * 5) + 3;
+      const newLines = Array.from({ length: numLines }, () => Math.floor(Math.random() * 20));
+      setActiveLines(newLines);
+
+      // Randomly change path
+      if (Math.random() > 0.7) {
+        setCurrentPath(paths[Math.floor(Math.random() * paths.length)]);
+      }
+    }, 800);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <Card className="border-0 bg-slate-950 shadow-2xl overflow-hidden rounded-2xl h-[500px] flex flex-col">
+      <div className="bg-slate-900 px-4 py-2 flex items-center gap-2 border-b border-white/5">
+        <div className="flex gap-1.5">
+          <div className="w-2.5 h-2.5 rounded-full bg-red-500/50" />
+          <div className="w-2.5 h-2.5 rounded-full bg-amber-500/50" />
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/50" />
+        </div>
+        <div className="flex-1 flex justify-center">
+          <div className="bg-slate-800/50 px-3 py-1 rounded-md text-[10px] text-slate-400 font-mono truncate max-w-[200px]">
+            {url}{currentPath}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className={cn(
+            "w-2 h-2 rounded-full animate-pulse",
+            progress < 100 ? "bg-emerald-500" : "bg-slate-500"
+          )} />
+          <span className="text-[10px] text-slate-500 font-mono">LIVE</span>
+        </div>
+      </div>
+      
+      <div className="flex-1 p-6 font-mono text-xs overflow-hidden relative">
+        <div className="space-y-1.5">
+          {Array.from({ length: 25 }).map((_, i) => (
+            <div key={i} className="flex gap-4">
+              <span className="text-slate-700 w-4 text-right select-none">{i + 1}</span>
+              <div className={cn(
+                "h-4 rounded transition-all duration-500",
+                activeLines.includes(i) 
+                  ? "bg-emerald-500/20 w-3/4 shadow-[0_0_15px_rgba(16,185,129,0.1)]" 
+                  : "bg-slate-800/30 w-1/2"
+              )} />
+            </div>
+          ))}
+        </div>
+
+        {/* Overlay scanning line */}
+        <motion.div 
+          className="absolute left-0 right-0 h-20 bg-gradient-to-b from-transparent via-emerald-500/10 to-transparent pointer-events-none"
+          animate={{ top: ["-20%", "120%"] }}
+          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+        />
+
+        {/* Bottom Status */}
+        <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent">
+          <div className="flex items-center justify-between text-[10px] font-mono">
+            <div className="space-y-1">
+              <div className="text-slate-500 uppercase tracking-widest">Parser Status</div>
+              <div className="text-emerald-400 flex items-center gap-2">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                EXTRACTING CONTENT...
+              </div>
+            </div>
+            <div className="text-right space-y-1">
+              <div className="text-slate-500 uppercase tracking-widest">Metadata</div>
+              <div className="text-slate-300">DOM_NODES: {Math.floor(progress * 142)}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }
 
