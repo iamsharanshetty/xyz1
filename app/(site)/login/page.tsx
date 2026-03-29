@@ -191,7 +191,7 @@ function LoginContent() {
                                 src="/logo-black.png"
                                 alt="Alenta AI"
                                 fill
-                                className="object-contain dark:hidden"
+                                className="object-contain dark:hidden mix-blend-multiply"
                             />
                             <Image
                                 src="/logo-white.png"
