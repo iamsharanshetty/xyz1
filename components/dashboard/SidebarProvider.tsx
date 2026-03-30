@@ -4,14 +4,31 @@ import * as React from "react"
 
 interface SidebarContextType {
     isCollapsed: boolean
+    isHidden: boolean
+    planTier: string | null
+    agentId: string | null
     toggle: () => void
     setIsCollapsed: (value: boolean) => void
+    setIsHidden: (value: boolean) => void
+    setPlanTier: (value: string | null) => void
+    setAgentId: (value: string | null) => void
 }
 
 const SidebarContext = React.createContext<SidebarContextType | undefined>(undefined)
 
-export function SidebarProvider({ children }: { children: React.ReactNode }) {
+export function SidebarProvider({ 
+    children, 
+    initialPlanTier = null,
+    initialAgentId = null
+}: { 
+    children: React.ReactNode,
+    initialPlanTier?: string | null,
+    initialAgentId?: string | null
+}) {
     const [isCollapsed, setIsCollapsed] = React.useState(false)
+    const [isHidden, setIsHidden] = React.useState(false)
+    const [planTier, setPlanTier] = React.useState<string | null>(initialPlanTier)
+    const [agentId, setAgentId] = React.useState<string | null>(initialAgentId)
 
     // Load state from localStorage on mount
     React.useEffect(() => {
@@ -31,9 +48,15 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
     const value = React.useMemo(() => ({
         isCollapsed,
+        isHidden,
+        planTier,
+        agentId,
         toggle,
-        setIsCollapsed
-    }), [isCollapsed, toggle])
+        setIsCollapsed,
+        setIsHidden,
+        setPlanTier,
+        setAgentId
+    }), [isCollapsed, isHidden, planTier, agentId, toggle])
 
     return (
         <SidebarContext.Provider value={value}>

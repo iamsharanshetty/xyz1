@@ -2,8 +2,9 @@ import { getAgent as getAgentById, getSingleAgentStats, getAgentConversations } 
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
+import { createClient } from "@/lib/supabase/server";
 import { AgentRealtimeStats } from "@/components/agents/AgentRealtimeStats";
 import { AgentRecentConversations } from "@/components/agents/AgentRecentConversations";
 import { AgentPageWithProgress } from "@/components/agents/AgentPageWithProgress";
@@ -37,6 +38,13 @@ export default async function AgentDetailsPage({ params, searchParams }: PagePro
     return notFound();
   }
 
+  // Fetch profile for plan info
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { getUserProfile } = await import("@/lib/actions/user");
+  const profile = user ? await getUserProfile(user.id) : null;
+  const isReseller = profile?.plan_tier?.toLowerCase() === 'reseller' || profile?.plan_tier?.toLowerCase() === 'existing';
+
   return (
     <AgentPageWithProgress agentId={id}>
 
@@ -44,11 +52,13 @@ export default async function AgentDetailsPage({ params, searchParams }: PagePro
         {/* Header / Nav */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Link href="/dashboard/previous-agents">
-              <Button variant="ghost" size="icon" className="rounded-full h-9 w-9">
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-            </Link>
+            {isReseller && (
+              <Link href="/dashboard/previous-agents">
+                <Button variant="ghost" size="icon" className="rounded-full h-9 w-9">
+                  <ArrowLeft className="w-5 h-5" />
+                </Button>
+              </Link>
+            )}
             <div className="flex-1 min-w-0">
               <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2 truncate">
                 <span className="truncate">{agent.name}</span>

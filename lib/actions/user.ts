@@ -145,7 +145,7 @@ export const getUserProfile = cache(async (userId?: string) => {
 
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, email, full_name, avatar_url, domain_occupation, website_url, project_idea, referral_source, onboarding_answers, created_at, updated_at")
+      .select("id, email, full_name, avatar_url, domain_occupation, website_url, project_idea, referral_source, onboarding_answers, created_at, updated_at, plan_tier, subscription_status")
       .eq("id", resolvedUserId)
       .single();
 

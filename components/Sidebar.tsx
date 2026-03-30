@@ -46,16 +46,37 @@ function NavLink({ item, pathname, onLinkClick, isCollapsed }: { item: any, path
 
 export function Sidebar({ className, onLinkClick }: SidebarProps) {
     const pathname = usePathname()
-    const { isCollapsed } = useSidebar()
+    const { isCollapsed, planTier, agentId } = useSidebar()
     const [isCreateOrgOpen, setIsCreateOrgOpen] = React.useState(false)
 
+    const isReseller = planTier?.toLowerCase() === 'reseller' || planTier?.toLowerCase() === 'existing'
 
-    const navItems = [
-        { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
-        { name: "My Agents", href: "/dashboard/previous-agents", icon: Bot },
-        { name: "Leads", href: "/dashboard/leads", icon: ClipboardList },
-        { name: "Analytics", href: "/dashboard/analytics", icon: BarChart2 },
-    ]
+    const navItems = []
+    
+    // Overview is reseller only
+    if (isReseller) {
+        navItems.push({ name: "Overview", href: "/dashboard", icon: LayoutDashboard })
+    }
+
+    // "My Agent" vs "My Agents"
+    // For non-resellers, link directly to the agent if they have one, otherwise to create
+    let myAgentHref = "/dashboard/previous-agents"
+    if (!isReseller) {
+        if (agentId) {
+            myAgentHref = `/dashboard/agent/${agentId}`
+        } else {
+            myAgentHref = "/dashboard/create"
+        }
+    }
+
+    navItems.push({ 
+        name: isReseller ? "My Agents" : "My Agent", 
+        href: myAgentHref, 
+        icon: Bot 
+    })
+
+    navItems.push({ name: "Leads", href: "/dashboard/leads", icon: ClipboardList })
+    navItems.push({ name: "Analytics", href: "/dashboard/analytics", icon: BarChart2 })
 
     const settingsItems = [
         { name: "Team Members", href: "/dashboard/team", icon: Users },
@@ -78,7 +99,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                                     src="/alenta-icon.png"
                                     alt="Alenta"
                                     fill
-                                    className="object-contain"
+                                    className="object-contain mix-blend-multiply"
                                     priority
                                 />
                             </>
@@ -88,7 +109,7 @@ export function Sidebar({ className, onLinkClick }: SidebarProps) {
                                     src="/logo-black.png"
                                     alt="Alenta AI"
                                     fill
-                                    className="object-contain dark:hidden"
+                                    className="object-contain dark:hidden mix-blend-multiply"
                                     priority
                                 />
                                 <Image

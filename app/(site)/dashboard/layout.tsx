@@ -76,8 +76,31 @@ export default async function DashboardLayout({
 }: {
     children: React.ReactNode
 }) {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    
+    let planTier = null
+    let firstAgentId = null
+    if (user) {
+        const { getUserProfile } = await import("@/lib/actions/user")
+        const profile = await getUserProfile(user.id)
+        planTier = profile?.plan_tier || null
+
+        // Fetch first agent
+        const { data: agents } = await supabase
+            .from("agents")
+            .select("id")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: true })
+            .limit(1)
+        
+        if (agents && agents.length > 0) {
+            firstAgentId = agents[0].id
+        }
+    }
+
     return (
-        <SidebarProvider>
+        <SidebarProvider initialPlanTier={planTier} initialAgentId={firstAgentId}>
             <DashboardLayoutContent
                 header={
                     <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border/50 px-4 md:px-8 py-3 md:py-4 flex items-center justify-between transition-colors">
