@@ -341,13 +341,25 @@ export function mergeIntentSignals(
         return { intent: queryIntent, forceShow: true, suppress: false };
     }
 
-    // Response is strong and query was ambiguous/info/greeting → response wins
-    if (signals.confidence >= 3 && ["ambiguous", "info", "greeting", "none"].includes(queryIntent)) {
+    // Response is strong and query was genuinely open-ended → response wins.
+    // NOTE: 'info' is intentionally excluded here. When a user asks an informational
+    // question ("what services do you offer?"), the AI often appends a booking CTA
+    // to its answer. We must NOT let that incidental mention override the user's
+    // clear informational intent — it would show a booking button on every info reply.
+    if (signals.confidence >= 3 && ["ambiguous", "greeting", "none"].includes(queryIntent)) {
         return { intent: signals.intent, forceShow: signals.hasExplicitCTA, suppress: false };
     }
 
-    // Response is moderate but has an explicit CTA phrase → still show buttons
-    if (signals.hasExplicitCTA && signals.intent !== "none") {
+    // 'info' queries can only be overridden when the response is overwhelmingly
+    // about an action (very high confidence) AND contains an explicit CTA.
+    // Threshold is deliberately high so casual booking mentions don't trigger buttons.
+    if (queryIntent === "info" && signals.confidence >= 5 && signals.hasExplicitCTA && signals.intent !== "none") {
+        return { intent: signals.intent, forceShow: true, suppress: false };
+    }
+
+    // Response is moderate but has an explicit CTA phrase → still show buttons,
+    // UNLESS the query intent is 'info' (user asked a question; answer it, don't push CTAs).
+    if (signals.hasExplicitCTA && signals.intent !== "none" && queryIntent !== "info") {
         // Use query intent if it's specific, otherwise fall back to response intent
         const bestIntent = queryScore >= 2 ? queryIntent : signals.intent;
         return { intent: bestIntent, forceShow: true, suppress: false };

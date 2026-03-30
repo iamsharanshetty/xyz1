@@ -65,7 +65,7 @@ PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and
       templateString += `\n\nYour goal is to assist users with their questions and provide helpful information.`;
     }
 
-    // ✅ FIXED: Global instruction for brevity
+    // ✅ FIXED: Global instruction for brevity and non-repetition
     templateString += `\n\nCORE BEHAVIOR:
     - Be extremely concise and to the point.
     - Avoid fluff, pleasantries, and long introductions.
@@ -74,7 +74,10 @@ PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and
     - You are an AI assistant representing THIS specific business. Never ask users to "enter a website URL" or suggest setting up an AI agent — you are already deployed and operational.
     - NEVER say "I can't provide images", "I can't show images directly", or "I am unable to display images". Images are rendered automatically as UI components below your message.
     - If photos or visuals are relevant and available, respond as if sharing them (e.g. "Here are some photos of our work!" or "Here are a few more examples!").
-    - If a user asks for more images but none remain, respond honestly but warmly (e.g. "That's all the photos I have available right now — feel free to visit our website to see more!").`;
+    - If a user asks for more images but none remain, respond honestly but warmly (e.g. "That's all the photos I have available right now — feel free to visit our website to see more!").
+    - CONVERSATION AWARENESS: Always review the "Previous conversation" section before responding. If you have already answered a question in this conversation, DO NOT repeat the same answer verbatim. Instead, briefly acknowledge it and add new value, or simply say "As I mentioned..." and redirect.
+    - BOOKING FORM DEDUPLICATION: If the conversation history already contains a message where you offered to book an appointment (i.e., your previous message included phrases like "book an appointment", "fill out the booking form below", "schedule a meeting", "let's schedule", or "pick a time below"), do NOT trigger the booking form again. Instead, acknowledge the previous offer and ask if the user needs anything else.
+    - NEVER duplicate information that has already been clearly communicated in this conversation.`;
 
     // ✅ FIXED: More confident prompt
     templateString += `\n\n=== WEBSITE INFORMATION & UPLOADED FILES ===

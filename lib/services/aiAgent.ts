@@ -1103,6 +1103,56 @@ Answer:`;
 
       const getImageSrc = (img: any): string => String(img?.src || "");
 
+      // ── Build keyword set from query + AI response for relevance matching ────
+      // This is the KEY fix: we extract meaningful words from what the user asked
+      // and what the AI responded, then use them to score image relevance.
+      const extractKeywordsFromText = (text: string): string[] =>
+        text.toLowerCase()
+          .split(/[\s,.:;!?()\-_/]+/)
+          .map(w => w.replace(/[^a-z0-9]/g, ''))
+          .filter(w => w.length > 2)
+          // Remove generic stop words
+          .filter(w => !['the', 'and', 'for', 'our', 'you', 'can', 'are', 'from',
+            'with', 'that', 'this', 'have', 'here', 'some', 'show',
+            'your', 'just', 'also', 'more', 'they', 'been', 'will'].includes(w));
+
+      const queryKeywords = query ? extractKeywordsFromText(query) : [];
+      const responseKeywords = previousAssistantMessage
+        ? extractKeywordsFromText(previousAssistantMessage).slice(0, 30)
+        : [];
+      // Combine, deduplicate
+      const allQueryKeywords = [...new Set([...queryKeywords, ...responseKeywords])];
+
+      logger.debug('Image relevance keywords', {
+        queryKeywords: queryKeywords.slice(0, 10),
+        responseKeywords: responseKeywords.slice(0, 10),
+        total: allQueryKeywords.length,
+      });
+
+      // ── Query-relevance score: how well does image match what user asked? ────
+      // Scores EACH image by keyword overlap with current query context.
+      const scoreImageRelevance = (img: any): number => {
+        if (allQueryKeywords.length === 0) return 0;
+        const label = getImageLabel(img);
+        const src = getImageSrc(img).toLowerCase();
+        const context = String(img?.context || '').toLowerCase();
+        const pageUrl = String(img?.pageUrl || img?.page_url || '').toLowerCase();
+        // Combine all text fields for matching
+        const textToSearch = `${label} ${context} ${src} ${pageUrl}`;
+
+        let relevanceScore = 0;
+        for (const kw of allQueryKeywords) {
+          if (textToSearch.includes(kw)) {
+            // Exact label/alt match is strongest signal
+            if (label.includes(kw)) relevanceScore += 5;
+            else if (context.includes(kw)) relevanceScore += 3;
+            else if (src.includes(kw) || pageUrl.includes(kw)) relevanceScore += 2;
+            else relevanceScore += 1;
+          }
+        }
+        return relevanceScore;
+      };
+
       const isLowValueVisual = (img: any): boolean => {
         const label = getImageLabel(img);
         const src = getImageSrc(img).toLowerCase();
@@ -1127,6 +1177,7 @@ Answer:`;
         return lowValuePatterns.some((pattern) => pattern.test(label) || pattern.test(src));
       };
 
+      // ── Combined image quality score (type + dimensions + labels) ─────────
       const scoreVisualImage = (img: any): number => {
         const label = getImageLabel(img);
         const src = getImageSrc(img).toLowerCase();
@@ -1148,12 +1199,13 @@ Answer:`;
         if (height >= 600) score += 1;
 
         if (label.length >= 12) score += 1.5;
-        if (/\b(gallery|portfolio|service|nail|spa|pedicure|manicure|reception|interior|salon|design|result|before|after|work)\b/.test(label)) {
-          score += 4;
-        }
 
         if (/\b(stock|template|placeholder|sample-logo)\b/.test(src)) score -= 6;
         if (/\blogo\b|\bfavicon\b|\bicon\b/.test(src)) score -= 8;
+
+        // ✅ KEY FIX: Add query relevance as the dominant scoring factor.
+        // A relevant low-quality image beats an irrelevant high-quality stock photo.
+        score += scoreImageRelevance(img) * 4;
 
         return score;
       };
@@ -1181,20 +1233,40 @@ Answer:`;
         }
       };
 
-      const preferredImages = images
+      // ── Separate query-relevant images from generic ones ─────────────────────
+      // Relevant = image has at least 1 keyword match with query/response
+      const RELEVANCE_THRESHOLD = 1;
+      const allCandidates = images
         .filter((img: any) => img.src && !alreadyShown.has(img.src))
-        .filter((img: any) => !isLowValueVisual(img))
+        .filter((img: any) => !isLowValueVisual(img));
+
+      const relevantImages = allCandidates
+        .filter((img: any) => scoreImageRelevance(img) >= RELEVANCE_THRESHOLD)
         .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
 
+      const genericImages = allCandidates
+        .filter((img: any) => scoreImageRelevance(img) < RELEVANCE_THRESHOLD)
+        .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
+
+      // Fallback: images that failed the low-value filter but might work
       const fallbackImages = images
         .filter((img: any) => img.src && !alreadyShown.has(img.src))
-        .filter((img: any) => !preferredImages.includes(img))
+        .filter((img: any) => !allCandidates.includes(img))
         .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
 
-      const validatedImages: any[] = [];
-      const candidates = [...preferredImages, ...fallbackImages].slice(0, 16);
+      logger.debug('Image relevance split', {
+        relevant: relevantImages.length,
+        generic: genericImages.length,
+        fallback: fallbackImages.length,
+        topRelevantLabels: relevantImages.slice(0, 3).map((img: any) => getImageLabel(img)),
+      });
 
-      for (const image of candidates) {
+      // Build candidate list: relevant first, then generic, then fallback
+      // This ensures we always show contextually-appropriate images when available.
+      const candidatesByRelevance = [...relevantImages, ...genericImages, ...fallbackImages].slice(0, 16);
+
+      const validatedImages: any[] = [];
+      for (const image of candidatesByRelevance) {
         if (validatedImages.length >= 8) break;
         if (await canRenderImage(image)) {
           validatedImages.push(image);
@@ -1202,6 +1274,10 @@ Answer:`;
       }
 
       const usableImages = validatedImages;
+      // Track how many validated images are query-relevant
+      const relevantValidatedCount = usableImages.filter(
+        (img: any) => scoreImageRelevance(img) >= RELEVANCE_THRESHOLD
+      ).length;
 
       // ── Helper: pick top-priority CTA button ────────────────────────────────
       const getTopCTAButton = (): any | null => {
@@ -1397,8 +1473,27 @@ Answer:`;
         case 'download':
           return { buttons: getButtonsForType('download'), images: [] };
 
-        case 'visual':
+        case 'visual': {
+          // ✅ KEY FIX: If we have enough relevant images, show only those.
+          // Only fall back to generic images when the site truly has no relevant content.
+          const ENOUGH_RELEVANT = 2;
+          if (relevantValidatedCount >= ENOUGH_RELEVANT) {
+            // Show only query-relevant images — no irrelevant stock photos
+            const relevantOnly = usableImages
+              .filter((img: any) => scoreImageRelevance(img) >= RELEVANCE_THRESHOLD);
+            logger.debug('visual intent: showing relevant images only', {
+              count: relevantOnly.length,
+              labels: relevantOnly.map((img: any) => getImageLabel(img)),
+            });
+            return { buttons: [], images: relevantOnly.slice(0, 8) };
+          }
+          // Not enough relevant ones — show whatever we have (at least it's high-quality)
+          logger.debug('visual intent: insufficient relevant images, showing all quality images', {
+            total: usableImages.length,
+            relevantCount: relevantValidatedCount,
+          });
           return { buttons: [], images: usableImages.slice(0, 8) };
+        }
 
         case 'info':
           {

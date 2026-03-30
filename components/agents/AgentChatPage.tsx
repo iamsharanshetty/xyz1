@@ -164,6 +164,48 @@ function AgentChatContent({
     const [publishStatus, setPublishStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
     const [isUiControlsOpen, setIsUiControlsOpen] = useState(false)
 
+    // Pre-chat lead capture state
+    // ── IMPORTANT: initialize to `false` (safe SSR default) ──────────────────
+    // Reading localStorage in the useState initializer causes a hydration mismatch:
+    // the server always sees `false` (no localStorage) while the client sees `true`
+    // (returning visitor), so React's tree diverges.  Instead we start both sides
+    // at `false` and sync from localStorage in a client-only useEffect below.
+    const [preChatCompleted, setPreChatCompleted] = useState<boolean>(false)
+    const [visitorName, setVisitorName] = useState('') // eslint-disable-line @typescript-eslint/no-unused-vars
+    const [visitorEmail, setVisitorEmail] = useState('') // eslint-disable-line @typescript-eslint/no-unused-vars
+    const [preChatNameInput, setPreChatNameInput] = useState('')
+    const [preChatEmailInput, setPreChatEmailInput] = useState('')
+    const [preChatError, setPreChatError] = useState('')
+    const [preChatSubmitting, setPreChatSubmitting] = useState(false)
+
+    const handlePreChatSubmit = () => {
+        const name = preChatNameInput.trim()
+        const email = preChatEmailInput.trim()
+        if (!name) { setPreChatError('Please enter your name.'); return }
+        if (!email || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) { setPreChatError('Please enter a valid email.'); return }
+        setPreChatError('')
+        setPreChatSubmitting(true)
+        setVisitorName(name)
+        setVisitorEmail(email)
+        try { sessionStorage.setItem(`prechat_done_${agentId}`, '1') } catch { /* ignore */ }
+        setTimeout(() => { setPreChatCompleted(true); setPreChatSubmitting(false) }, 400)
+    }
+
+    // ── Sync preChatCompleted from localStorage after first client render ─────
+    // This runs ONLY in the browser. Both SSR and initial client render start at
+    // `false` (matching), then this effect immediately corrects returning visitors
+    // to `true` with no hydration error and no visible flash of the gate form.
+    useEffect(() => {
+        try {
+            // Use sessionStorage so the form re-appears on every new browser session.
+            // localStorage would persist forever and hide the form from returning visitors.
+            if (sessionStorage.getItem(`prechat_done_${agentId}`)) {
+                setPreChatCompleted(true);
+            }
+        } catch { /* storage unavailable (incognito etc.) — leave as false */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // Run once on mount only
+
     // Anonymous User Limitation State
     const [isAnonymousUser, setIsAnonymousUser] = useState(false)
     const [anonymousMessageCount, setAnonymousMessageCount] = useState(0)
@@ -297,7 +339,7 @@ function AgentChatContent({
     })()
 
     // Store buttons/images (and appointment form flag) per message ID
-    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[]; showAppointmentForm?: boolean; calendarUrl?: string }>>(new Map());
+    const [messageActions, setMessageActions] = useState<Map<string, { buttons?: ButtonAction[]; images?: PageImage[]; showAppointmentForm?: boolean; calendarUrl?: string; followUpQuestions?: string[] }>>(new Map());
 
     // Track dismissed appointment forms so user can close them without refilling
     const [dismissedForms, setDismissedForms] = useState<Set<string>>(new Set());
@@ -322,6 +364,15 @@ function AgentChatContent({
     // [...]  = pre-fetch done, external booking buttons exist
     const preloadedBookingButtons = useRef<import('@/lib/types/extractions').ButtonAction[] | null>(null);
     const bookingButtonsPromise   = useRef<Promise<import('@/lib/types/extractions').ButtonAction[]> | null>(null);
+    // ── DEDUPLICATION GUARDS ──────────────────────────────────────────────────
+    // chatStreamData is an ever-growing array (Vercel AI SDK appends each turn).
+    // processedDataCountRef lets us slice only the NEW items on each effect run,
+    // preventing old uiAction signals from being replayed onto subsequent messages.
+    const processedDataCountRef = useRef<number>(0);
+    // bookingFormShownRef is a session-level guard: once the appointment form or
+    // booking button has been shown, we never show it again regardless of what
+    // future turns send, so the user is never asked to book twice.
+    const bookingFormShownRef = useRef<boolean>(false);
     // Reactive flag so useChat body always sends the latest known value to the API
     const [hasExternalBookingPage, setHasExternalBookingPage] = useState<boolean>(false);
 
@@ -331,86 +382,13 @@ function AgentChatContent({
         // backend to give the AI the correct instruction (redirect vs inline form)
         body: { agentId, websiteUrl: agentUrl, hasExternalBookingPage },
         onFinish: async (message) => {
-            // ── Appointment / booking intent detection ──────────────────────────────────
-            if (message.role === 'assistant') {
-                const msgContent = message.content.toLowerCase();
-                const TRIGGER_PHRASES = [
-                    'book an appointment', 'book a appointment', 'book appointment',
-                    'schedule a meeting', 'schedule an appointment', 'schedule appointment',
-                    'fill out the booking form', 'fill in your details below',
-                    'booking form below', 'appointment form',
-                    'i can help you book', 'help you book',
-                    'book a consultation', 'schedule a consultation',
-                    'book a call', 'schedule a call',
-                    'book a demo', 'schedule a demo',
-                    'please fill in', 'please fill out',
-                    'book a slot', 'reserve a slot',
-                    "let's schedule that", "you can pick a time below", "book your slot here",
-                    'schedule that appointment', 'pick a time',
-                    // Broader patterns for agents not using exact trigger phrases
-                    'to book an', 'to schedule an', 'to make an appointment',
-                    'contact information', 'preferred date and time',
-                    'provide your', 'your contact',
-                ];
-                const triggered = TRIGGER_PHRASES.some(p => msgContent.includes(p));
+            // ── Booking UI is decided SERVER-SIDE via chatStreamData uiAction ──
+            // The chatStreamData useEffect below renders the form/button based on
+            // the server's uiAction signal. No keyword scanning needed here.
 
-                if (triggered) {
-                    // ── Show external booking button (works regardless of appointmentEnabled) ──
-                    // Booking buttons come from the website itself, not from our form feature.
-                    const applyExternalButtons = (bookingBtns: ButtonAction[]) => {
-                        if (bookingBtns.length === 0) return false; // not handled here
-                        // Deduplicate by href, keep only 1 booking button
-                        const uniqueByHref = bookingBtns.filter(
-                            (b, i, arr) => arr.findIndex(x => x.href === b.href) === i
-                        );
-                        setMessageActions(prev => {
-                            const next = new Map(prev);
-                            const existing = next.get(message.id) || {};
-                            next.set(message.id, {
-                                ...existing,
-                                buttons: [uniqueByHref[0]], // always exactly ONE redirect button
-                                showAppointmentForm: false,
-                            });
-                            return next;
-                        });
-                        return true;
-                    };
-
-                    // ── Show inline form (only when appointmentEnabled or calendarUrl is present) ──
-                    const applyInlineForm = () => {
-                        if (!appointmentEnabledRef.current && !calendarUrlRef.current) return; // opt-in feature only
-                        setMessageActions(prev => {
-                            const next = new Map(prev);
-                            const existing = next.get(message.id) || {};
-                            next.set(message.id, { 
-                                ...existing, 
-                                showAppointmentForm: true,
-                                calendarUrl: calendarUrlRef.current
-                            });
-                            return next;
-                        });
-                    };
-
-                    const hasExplicitBookingConfig = appointmentEnabledRef.current || !!calendarUrlRef.current;
-
-                    if (hasExplicitBookingConfig) {
-                        // User explicitly configured booking (inline or calendar) — this takes precedence
-                        applyInlineForm();
-                    } else {
-                        // Fallback to pre-fetched external booking buttons if nothing was explicitly configured
-                        if (preloadedBookingButtons.current !== null) {
-                            applyExternalButtons(preloadedBookingButtons.current);
-                        } else if (bookingButtonsPromise.current) {
-                            bookingButtonsPromise.current.then(btns => applyExternalButtons(btns));
-                        }
-                    }
-                }
-            }
-
-            // When message finishes, fetch buttons/images if it's an assistant message
+            // Fetch per-message buttons/images (non-booking UI elements)
             if (message.role === 'assistant' && agentUrl) {
                 try {
-                    // Use the stored last user message or get from messages array
                     const query = lastUserQueryRef.current || messages.filter(m => m.role === 'user').slice(-1)[0]?.content || '';
 
                     logger.debug('Fetching buttons/images for message', {
@@ -419,12 +397,6 @@ function AgentChatContent({
                         websiteUrl: agentUrl
                     });
 
-                    // Get the last assistant message before this one for context
-                    const previousAssistantMessage = messages
-                        .filter(m => m.role === 'assistant' && m.id !== message.id)
-                        .slice(-1)[0]?.content || '';
-
-                    // Collect all image src URLs already shown across all previous messages
                     const shownImageUrls: string[] = [];
                     messageActions.forEach((actions) => {
                         actions.images?.forEach((img) => {
@@ -441,62 +413,66 @@ function AgentChatContent({
                             agentId,
                             websiteUrl: agentUrl,
                             query,
-                            previousAssistantMessage,
+                            // Pass the CURRENT AI response as the primary scoring context.
+                            // This lets the image scorer match images against what the AI
+                            // actually described (e.g. "nail art", "gel manicure") rather
+                            // than a stale previous-turn message.
+                            assistantResponse: message.content,
                             shownImageUrls,
                         }),
                     });
 
-                    if (!response.ok) {
-                        throw new Error(`Failed to fetch actions: ${response.statusText}`);
-                    }
+                    if (!response.ok) throw new Error(`Failed to fetch actions: ${response.statusText}`);
 
                     const data = await response.json();
-
-                    logger.debug('Received buttons/images data', {
-                        messageId: message.id.substring(0, 8),
-                        buttonsCount: data.buttons?.length || 0,
-                        imagesCount: data.images?.length || 0
-                    });
 
                     if ((data.buttons && data.buttons.length > 0) || (data.images && data.images.length > 0)) {
                         setMessageActions(prev => {
                             const newMap = new Map(prev);
                             const existing = newMap.get(message.id) || {};
-
-                            // If the preload already found external booking buttons,
-                            // STRIP all booking buttons from this per-message fetch result.
-                            // The preload's single deduplicated button is the only one we want.
                             const preloadHasBooking =
                                 preloadedBookingButtons.current !== null &&
                                 preloadedBookingButtons.current.length > 0;
-
                             const incomingBtns: ButtonAction[] = (data.buttons || []).filter(
-                                (b: ButtonAction) => preloadHasBooking
-                                    ? b.actionType !== 'booking'   // strip booking btns if preload handled them
-                                    : true
+                                (b: ButtonAction) => preloadHasBooking ? b.actionType !== 'booking' : true
                             );
-
-                            // Merge with existing, dedup by href only
                             const merged = [...(existing.buttons || []), ...incomingBtns];
                             const finalBtns = merged.filter(
                                 (b, i, arr) => !b.href || arr.findIndex(x => x.href === b.href) === i
                             );
-
                             newMap.set(message.id, {
                                 buttons: finalBtns,
                                 images: data.images || [],
                                 showAppointmentForm: existing.showAppointmentForm ?? false,
                             });
-                            logger.debug('Updated messageActions', {
-                                messageId: message.id.substring(0, 8),
-                                totalActions: newMap.size,
-                                strippedBookingBtns: preloadHasBooking,
-                            });
                             return newMap;
                         });
-                    } else {
-                        logger.debug('No buttons/images found for query', { query: query.substring(0, 50) });
                     }
+
+                    // ── Fetch follow-up questions in parallel (non-blocking) ──
+                    fetch('/api/v2/chat/follow-up', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            assistantResponse: message.content,
+                            agentName,
+                            userQuery: query,
+                        }),
+                    })
+                        .then(r => r.ok ? r.json() : { questions: [] })
+                        .then((fData: { questions?: string[] }) => {
+                            const qs = fData.questions || [];
+                            if (qs.length > 0) {
+                                setMessageActions(prev => {
+                                    const m = new Map(prev);
+                                    const ex = m.get(message.id) || {};
+                                    m.set(message.id, { ...ex, followUpQuestions: qs });
+                                    return m;
+                                });
+                            }
+                        })
+                        .catch(() => { /* silently ignore follow-up failures */ });
+
                 } catch (err) {
                     logger.error('Failed to fetch actions:', {
                         error: err instanceof Error ? err.message : String(err),
@@ -504,31 +480,68 @@ function AgentChatContent({
                     });
                 }
             }
-
         },
     })
 
-    // Extract conversationId + appointment flags from SSE stream data parts
+    // Extract conversationId + appointment flags + server uiAction from SSE stream data
     useEffect(() => {
         if (!chatStreamData || !Array.isArray(chatStreamData)) return;
-        for (const item of chatStreamData) {
-            if (item && typeof item === 'object' && (item as any).type === 'metadata') {
-                const meta = item as any;
-                if (meta.conversationId) conversationIdRef.current = meta.conversationId;
-                // ✅ FIX: Read appointmentEnabled from the stream — always the live DB value
-                if (typeof meta.appointmentEnabled === 'boolean') {
-                    appointmentEnabledRef.current = meta.appointmentEnabled;
+
+        // ── KEY FIX: chatStreamData ACCUMULATES across turns (Vercel AI SDK appends).
+        // Only process genuinely NEW items to avoid replaying previous turns'
+        // uiAction signals (e.g. show_appointment_form) onto unrelated messages.
+        const newItems = chatStreamData.slice(processedDataCountRef.current);
+        if (newItems.length === 0) return;
+        processedDataCountRef.current = chatStreamData.length;
+
+        for (const item of newItems) {
+            if (!item || typeof item !== 'object') continue;
+            const data = item as any;
+
+            // ── Handle initial metadata (sent before AI starts streaming) ──
+            if (data.type === 'metadata') {
+                if (data.conversationId) conversationIdRef.current = data.conversationId;
+                if (typeof data.appointmentEnabled === 'boolean') {
+                    appointmentEnabledRef.current = data.appointmentEnabled;
                 }
-                if (meta.appointmentServiceName) {
-                    appointmentServiceNameRef.current = meta.appointmentServiceName;
-                }
-                if (meta.calendarUrl) {
-                    calendarUrlRef.current = meta.calendarUrl;
-                }
-                break;
+                if (data.appointmentServiceName) appointmentServiceNameRef.current = data.appointmentServiceName;
+                if (data.calendarUrl) calendarUrlRef.current = data.calendarUrl;
+            }
+
+            // ── Handle final usage event (sent after AI finishes) ──
+            // Contains server-decided uiAction — the authoritative booking UI signal.
+            if (data.type === 'usage' && data.uiAction) {
+                const uiAction: string = data.uiAction;
+                const calendarUrl: string | undefined = data.calendarUrl;
+                setTimeout(() => {
+                    setMessageActions(prev => {
+                        const allMsgIds = Array.from(prev.keys());
+                        const lastKey = allMsgIds[allMsgIds.length - 1];
+                        if (!lastKey) return prev;
+                        const next = new Map(prev);
+                        const existing = next.get(lastKey) || {};
+
+                        if (uiAction === 'show_appointment_form') {
+                            // ── SESSION GUARD: never show the booking form/button more than once ──
+                            if (bookingFormShownRef.current) return prev;
+                            bookingFormShownRef.current = true;
+                            next.set(lastKey, { ...existing, showAppointmentForm: true, calendarUrl });
+                        } else if (uiAction === 'show_booking_button') {
+                            // Apply preloaded booking buttons (also guarded)
+                            if (bookingFormShownRef.current) return prev;
+                            bookingFormShownRef.current = true;
+                            const btns = preloadedBookingButtons.current || [];
+                            if (btns.length > 0) {
+                                next.set(lastKey, { ...existing, buttons: [btns[0]], showAppointmentForm: false });
+                            }
+                        }
+                        return next;
+                    });
+                }, 50);
             }
         }
     }, [chatStreamData]);
+
 
     // ── Pre-fetch booking buttons on page load ──────────────────────────────────
     // This runs once when the component mounts so that when the user asks to
@@ -716,11 +729,152 @@ function AgentChatContent({
                   transition: background 0.5s ease; 
                 }
                 * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+                @keyframes spin {
+                  from { transform: rotate(0deg); }
+                  to { transform: rotate(360deg); }
+                }
+                @keyframes shimmer {
+                  0% { background-position: -200% center; }
+                  100% { background-position: 200% center; }
+                }
+                @keyframes float {
+                  0%, 100% { transform: translateY(0px); }
+                  50% { transform: translateY(-8px); }
+                }
+                .scrollbar-hide::-webkit-scrollbar { display: none; }
+                .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
             ` }} />
             <TextureOverlay />
 
 
-            <div className="absolute inset-0 z-[1] pointer-events-none bg-[radial-gradient(#ffffff08_1px,transparent_1px)] [background-size:40px_40px] opacity-40" />
+            <div className="absolute inset-0 z-[1] pointer-events-none bg-[radial-gradient(#ffffff06_1px,transparent_1px)] [background-size:44px_44px] opacity-30" />
+
+            {/* ── Pre-Chat Lead Capture Gate ── */}
+            <AnimatePresence>
+                {!preChatCompleted && (
+                    <motion.div
+                        key="prechat-gate"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, scale: 0.97 }}
+                        transition={{ duration: 0.35 }}
+                        className="absolute inset-0 z-[200] flex items-center justify-center px-4"
+                        style={{ backdropFilter: 'blur(2px)' }}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -16, scale: 0.96 }}
+                            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                            className="w-full max-w-md"
+                            style={{
+                                background: isLightBg
+                                    ? 'rgba(255,255,255,0.92)'
+                                    : 'rgba(15,15,23,0.88)',
+                                backdropFilter: 'blur(32px) saturate(180%)',
+                                borderRadius: '24px',
+                                border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.18)}`,
+                                boxShadow: isLightBg
+                                    ? '0 24px 64px rgba(0,0,0,0.1), 0 0 0 1px rgba(255,255,255,0.8)'
+                                    : `0 24px 64px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04)`,
+                                padding: '40px 36px 36px',
+                            }}
+                        >
+                            {/* Logo + Title */}
+                            <div className="flex flex-col items-center text-center mb-8">
+                                {finalLogo ? (
+                                    <div className="w-16 h-16 rounded-2xl overflow-hidden mb-4 shadow-lg flex items-center justify-center"
+                                        style={{ background: '#fff', border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.15)}` }}>
+                                        <img src={finalLogo} alt={formattedName} className="w-full h-full object-contain p-1" onError={() => setFaviconError(true)} />
+                                    </div>
+                                ) : (
+                                    <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 shadow-lg"
+                                        style={{ background: hexWithAlpha(theme.primaryColor, 0.12), border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.2)}` }}>
+                                        <Bot className="w-8 h-8" style={{ color: theme.primaryColor }} />
+                                    </div>
+                                )}
+                                <h2 className="text-xl font-bold mb-1" style={{ color: theme.textColor, fontFamily: brandFontFamily }}>
+                                    Welcome to {formattedName}
+                                </h2>
+                                <p className="text-sm" style={{ color: theme.mutedTextColor }}>
+                                    Please share your details to start the conversation.
+                                </p>
+                            </div>
+
+                            {/* Fields */}
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1.5 tracking-wide uppercase"
+                                        style={{ color: theme.mutedTextColor }}>
+                                        Your Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={preChatNameInput}
+                                        onChange={e => setPreChatNameInput(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && handlePreChatSubmit()}
+                                        placeholder="e.g. Jane Smith"
+                                        className="w-full px-4 py-3 rounded-xl text-[14px] outline-none transition-all"
+                                        style={{
+                                            background: isLightBg ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)',
+                                            border: `1.5px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
+                                            color: theme.textColor,
+                                            fontFamily: bodyFontFamily,
+                                        }}
+                                        autoFocus
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-semibold mb-1.5 tracking-wide uppercase"
+                                        style={{ color: theme.mutedTextColor }}>
+                                        Email Address
+                                    </label>
+                                    <input
+                                        type="email"
+                                        value={preChatEmailInput}
+                                        onChange={e => setPreChatEmailInput(e.target.value)}
+                                        onKeyDown={e => e.key === 'Enter' && handlePreChatSubmit()}
+                                        placeholder="e.g. jane@email.com"
+                                        className="w-full px-4 py-3 rounded-xl text-[14px] outline-none transition-all"
+                                        style={{
+                                            background: isLightBg ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.06)',
+                                            border: `1.5px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
+                                            color: theme.textColor,
+                                            fontFamily: bodyFontFamily,
+                                        }}
+                                    />
+                                </div>
+
+                                {preChatError && (
+                                    <p className="text-xs font-medium" style={{ color: '#f87171' }}>
+                                        {preChatError}
+                                    </p>
+                                )}
+
+                                <motion.button
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    onClick={handlePreChatSubmit}
+                                    disabled={preChatSubmitting}
+                                    className="w-full py-3.5 rounded-xl text-[14px] font-bold tracking-wide mt-2 transition-all"
+                                    style={{
+                                        background: `linear-gradient(135deg, ${theme.primaryColor}, ${hexWithAlpha(theme.primaryColor, 0.75)})`,
+                                        color: '#ffffff',
+                                        boxShadow: `0 4px 20px ${hexWithAlpha(theme.primaryColor, 0.35)}`,
+                                        opacity: preChatSubmitting ? 0.7 : 1,
+                                    }}
+                                >
+                                    {preChatSubmitting ? 'Starting…' : 'Start Chat →'}
+                                </motion.button>
+                            </div>
+
+                            <p className="text-center text-[11px] mt-5" style={{ color: theme.mutedTextColor, opacity: 0.5 }}>
+                                Powered by Alenta AI · Your info is kept private
+                            </p>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             <header className={cn(
                 "z-[100] px-4 py-4 md:px-6 md:py-8 flex items-center justify-center gap-3 md:gap-4 transition-all duration-300",
@@ -743,7 +897,7 @@ function AgentChatContent({
 
                 <nav
                     className={cn(
-                        "w-full max-w-5xl h-16 rounded-[24px] flex items-center px-4 md:px-6 gap-3 md:gap-6 transition-all duration-300 shadow-2xl relative overflow-hidden group"
+                        "w-full max-w-6xl h-16 rounded-[24px] flex items-center px-4 md:px-6 gap-3 md:gap-6 transition-all duration-300 shadow-2xl relative overflow-hidden group"
                     )}
                     style={{
                         background: theme.glassColor,
@@ -783,7 +937,11 @@ function AgentChatContent({
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
                             onClick={() => setIsCallModalOpen(true)}
-                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer bg-green-500/10 hover:bg-green-500/20 text-green-500 border-green-500/30"
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer"
+                            style={{
+                                background: 'rgba(255,255,255,0.05)',
+                                color: '#22c55e',
+                            }}
                         >
                             <Phone className="w-3.5 h-3.5 md:w-4 md:h-4" />
                             <span className="hidden sm:inline">CALL</span>
@@ -792,11 +950,24 @@ function AgentChatContent({
                         <motion.button
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
+                            onClick={() => router.push(backHref)}
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer"
+                            style={{
+                                background: 'rgba(255,255,255,0.05)',
+                                color: theme.mutedTextColor,
+                            }}
+                        >
+                            <LayoutGrid className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                            <span className="hidden sm:inline">DASHBOARD</span>
+                        </motion.button>
+
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
                             onClick={() => setIsUiControlsOpen(true)}
-                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl border transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer"
+                            className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 rounded-xl transition-all text-[11px] md:text-[12px] font-bold tracking-wider shadow-lg cursor-pointer"
                             style={{
                                 background: isUiControlsOpen ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)',
-                                borderColor: isUiControlsOpen ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.1)',
                                 color: theme.textColor,
                             }}
                         >
@@ -1139,145 +1310,224 @@ function AgentChatContent({
                 </div>
             </motion.div>
             <main className={cn(
-                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col pt-20 md:pt-28",
-                messages.length === 0 ? "justify-center pb-0" : "justify-start pb-20"
+                "flex-1 w-full mx-auto relative z-10 h-full flex flex-col",
+                messages.length === 0 ? "overflow-y-auto" : "pt-20 md:pt-28 justify-start pb-20"
             )}>
                 <AnimatePresence mode="wait">
                     {messages.length === 0 ? (
                         <motion.div
                             key="empty-state"
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, ease: "easeOut" }}
-                            className="max-w-2xl w-full mx-auto px-4 md:px-8 text-center space-y-5 md:space-y-6"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.4 }}
+                            className="w-full min-h-full flex flex-col items-center justify-center px-5 pt-28 pb-16"
                         >
-
-                            <div className="flex justify-center mb-2">
-                                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-white p-3 shadow-xl transform -rotate-2 border border-black/5 flex items-center justify-center">
-                                    {finalLogo ? (
-                                        <img src={finalLogo} alt="" className="w-full h-full object-contain" onError={() => setFaviconError(true)} />
-                                    ) : (
-                                        <Bot className="w-8 h-8" style={{ color: theme.primaryColor }} />
-                                    )}
-                                </div>
+                            {/* ── Subtle brand atmosphere ── */}
+                            <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+                                <div className="absolute top-0 left-0 right-0 h-80"
+                                    style={{ background: `linear-gradient(180deg, ${hexWithAlpha(theme.primaryColor, isLightBg ? 0.06 : 0.1)} 0%, transparent 100%)` }}
+                                />
+                                <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[800px] h-[400px] rounded-full blur-3xl"
+                                    style={{ background: `radial-gradient(ellipse, ${hexWithAlpha(theme.primaryColor, isLightBg ? 0.07 : 0.12)} 0%, transparent 70%)` }}
+                                />
                             </div>
 
-                            <div className="space-y-2 md:space-y-3">
-                                <h1 className={cn(
-                                    "tracking-tight leading-[1.1] flex flex-col items-center gap-0 overflow-visible text-2xl md:text-5xl text-center transition-all duration-500",
-                                    isScriptFont ? "font-[400]" : "font-[900]",
-                                    currentTheme === 'light' ? "drop-shadow-[0_2px_10px_rgba(0,0,0,0.05)]" : "drop-shadow-[0_4px_30px_rgba(0,0,0,0.3)]"
-                                )} style={{ color: theme.textColor, fontFamily: headingBaseFontFamily }}>
-                                    <span className="opacity-70 text-base md:text-xl font-medium italic translate-y-1">
-                                        Welcome to
-                                    </span>
-                                    <span className="px-4 text-3xl md:text-5xl break-keep max-w-full text-balance" style={{
-                                        fontFamily: brandFontFamily,
-                                        fontWeight: isScriptFont ? 400 : 900,
-                                        letterSpacing: isScriptFont ? '0.01em' : '-0.02em',
-                                        lineHeight: 1.05
-                                    }}>
-                                        {formattedName}
-                                    </span>
-                                    <span className="rounded-full opacity-60 shadow-lg w-10 md:w-14 h-1 mt-2 md:mt-3 shrink-0" style={{ background: theme.accentGradient, boxShadow: currentTheme === 'light' ? 'none' : '0 4px 12px rgba(0,0,0,0.4)' }} />
-                                </h1>
-                                <p className={cn(
-                                    "max-w-lg mx-auto font-medium leading-relaxed tracking-tight text-base md:text-xl transition-all duration-500 px-4",
-                                    currentTheme === 'light' ? "" : "drop-shadow-lg"
-                                )} style={{ color: theme.mutedTextColor, fontFamily: baseFontFamily }}>
-                                    {_welcomeMessage || "I am your personal AI assistant. How can I facilitate your experience today?"}
-                                </p>
-                            </div>
+                            {/* ── Content ── */}
+                            <div className="relative z-10 w-full max-w-3xl mx-auto flex flex-col items-center">
 
-                            <div className="max-w-xl w-full mx-auto pt-2">
-                                <div
-                                    className={cn(
-                                        "rounded-[28px] overflow-hidden transition-all duration-700 border",
-                                        currentTheme === 'light' ? "shadow-[0_15px_40px_rgba(0,0,0,0.06)]" : "shadow-[0_20px_60px_rgba(0,0,0,0.6)]"
-                                    )}
-                                    style={{
-                                        background: hexWithAlpha(theme.surfaceColor, currentTheme === 'light' || isLightBg ? 0.95 : 0.7),
-                                        backdropFilter: 'blur(40px) saturate(200%)',
-                                        borderColor: hexWithAlpha(theme.primaryColor, isLightBg ? 0.35 : 0.25),
-                                        boxShadow: currentTheme === 'light' || isLightBg
-                                            ? '0 20px 50px rgba(0,0,0,0.08)'
-                                            : `0 20px 60px ${hexWithAlpha(theme.primaryColor, 0.2)}`,
-                                        fontFamily: baseFontFamily,
-                                    }}
+                                {/* Logo */}
+                                <motion.div
+                                    className="relative mb-7"
+                                    initial={{ scale: 0.8, opacity: 0, y: -8 }}
+                                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.6, ease: [0.34, 1.3, 0.64, 1] }}
+                                >
+                                    <div className="absolute inset-0 rounded-3xl blur-2xl scale-110"
+                                        style={{ background: hexWithAlpha(theme.primaryColor, 0.25) }}
+                                    />
+                                    <div className="relative w-[76px] h-[76px] rounded-3xl bg-white shadow-2xl flex items-center justify-center p-3.5"
+                                        style={{ boxShadow: `0 0 0 1px ${hexWithAlpha(theme.primaryColor, 0.15)}, 0 20px 60px rgba(0,0,0,0.18), 0 0 40px ${hexWithAlpha(theme.primaryColor, 0.15)}` }}
+                                    >
+                                        {finalLogo ? (
+                                            <img src={finalLogo} alt="" className="w-full h-full object-contain" onError={() => setFaviconError(true)} />
+                                        ) : (
+                                            <Bot className="w-10 h-10" style={{ color: theme.primaryColor }} />
+                                        )}
+                                    </div>
+                                </motion.div>
+
+                                {/* Heading */}
+                                <motion.div
+                                    className="text-center mb-10"
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.08, duration: 0.55 }}
+                                >
+                                    <h1 className="mb-3" style={{ fontFamily: baseFontFamily }}>
+                                        <span
+                                            className={cn('block', isScriptFont ? 'font-[400]' : 'font-extrabold')}
+                                            style={{
+                                                fontFamily: brandFontFamily,
+                                                fontSize: 'clamp(30px, 5.5vw, 52px)',
+                                                letterSpacing: isScriptFont ? '0.01em' : '-0.03em',
+                                                lineHeight: 1.05,
+                                                color: theme.textColor,
+                                            }}
+                                        >
+                                            {formattedName.split(' ').map((word, wi) => (
+                                                <span
+                                                    key={wi}
+                                                    style={wi > 0 ? {
+                                                        color: theme.primaryColor,
+                                                        filter: isLightBg ? 'none' : 'brightness(2) saturate(0.8)',
+                                                    } : {}}
+                                                >
+                                                    {wi > 0 ? ' ' : ''}{word}
+                                                </span>
+                                            ))}
+                                        </span>
+                                    </h1>
+                                    <p
+                                        className="text-[16px] md:text-[17px] leading-relaxed max-w-md mx-auto"
+                                        style={{ color: theme.mutedTextColor, fontFamily: baseFontFamily }}
+                                    >
+                                        {_welcomeMessage || 'Ask me anything — I\'m here to help you.'}
+                                    </p>
+                                </motion.div>
+
+                                {/* ── Main input bar ── */}
+                                <motion.div
+                                    className="w-full mb-5"
+                                    initial={{ opacity: 0, y: 16, scale: 0.98 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    transition={{ delay: 0.16, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
                                 >
                                     <PromptInput
                                         value={input}
                                         onValueChange={setInput}
                                         isLoading={isLoading}
                                         onSubmit={() => handleSubmit()}
-                                        className="p-1.5 gap-0 border-none bg-transparent"
+                                        className="p-0 border-none bg-transparent shadow-none"
                                     >
-                                        <div className="relative flex-1 flex items-center min-h-[44px] px-4">
-                                            <PromptInputTextarea
-                                                className="text-lg py-2 px-3 z-10 bg-transparent border-none shadow-none focus-visible:ring-0 leading-relaxed max-h-[180px] font-medium text-left resize-none [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:w-0"
-                                                style={{ color: theme.textColor, fontFamily: bodyFontFamily }}
-                                                placeholder=""
-                                            />
-                                            {!input && (
-                                                <div className="absolute left-7 top-1/2 -translate-y-1/2 pointer-events-none text-[15px] font-bold tracking-tight uppercase" style={{ color: theme.mutedTextColor, opacity: isLightBg ? 0.7 : 0.4, fontFamily: baseFontFamily }}>
-                                                    <ClientTextLoop
-                                                        agentName={agentName}
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
-                                            <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
-                                                <motion.div
-                                                    whileHover={{ scale: 1.05, filter: "brightness(1.5) saturate(1.2)" }}
-                                                    whileTap={{ scale: 0.95 }}
-                                                    className="inline-flex"
-                                                >
-                                                    <NeonButton
-                                                        size="icon"
-                                                        className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all duration-300 shadow-2xl border-none group"
-                                                        onClick={() => handleSubmit()}
-                                                        disabled={!input.trim() && !isLoading}
-                                                        style={{
-                                                            background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
-                                                            boxShadow: isLoading ? 'none' : `0 0 25px ${hexWithAlpha(theme.primaryColor, 0.6)}`
-                                                        }}
-                                                    >
-                                                        {isLoading ? (
-                                                            <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
-                                                        ) : (
-                                                            <Send className="w-5 h-5 text-white transition-all duration-300" />
-                                                        )}
-                                                    </NeonButton>
-                                                </motion.div>
-                                            </PromptInputAction>
-                                        </PromptInputActions>
-                                    </PromptInput>
-                                </div>
-                            </div>
-
-                            {suggestedQuestions.length > 0 && (
-                                <div className="flex flex-wrap justify-center gap-3 pt-6">
-                                    {suggestedQuestions.map((q, i) => (
-                                        <motion.button
-                                            key={i}
-                                            whileHover={{ y: -4, scale: 1.02, backgroundColor: hexWithAlpha(theme.primaryColor, 0.2) }}
-                                            whileTap={{ scale: 0.98 }}
-                                            onClick={() => handleSubmit(q)}
-                                            className="px-6 py-3 rounded-2xl text-[13px] font-bold border transition-all whitespace-nowrap backdrop-blur-md shadow-xl"
+                                        <div
+                                            className="w-full flex items-stretch gap-3 px-5 py-3 rounded-2xl transition-all"
                                             style={{
-                                                background: hexWithAlpha(theme.primaryColor, 0.1),
-                                                borderColor: hexWithAlpha(theme.primaryColor, 0.3),
-                                                color: '#ffffff',
+                                                background: isLightBg ? '#ffffff' : 'rgba(255,255,255,0.06)',
+                                                border: `1.5px solid ${hexWithAlpha(theme.primaryColor, isLightBg ? 0.2 : 0.18)}`,
+                                                boxShadow: isLightBg
+                                                    ? `0 4px 24px rgba(0,0,0,0.08), 0 0 0 4px ${hexWithAlpha(theme.primaryColor, 0.04)}`
+                                                    : `0 4px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)`,
                                             }}
                                         >
-                                            {q}
-                                        </motion.button>
-                                    ))}
-                                </div>
-                            )}
+                                            <div className="relative flex-1 min-w-0 flex items-center">
+                                                <PromptInputTextarea
+                                                    className="w-full bg-transparent border-none shadow-none focus-visible:ring-0 font-normal p-0 resize-none max-h-[120px] [&::-webkit-scrollbar]:hidden self-center"
+                                                    style={{
+                                                        color: theme.textColor,
+                                                        fontFamily: bodyFontFamily,
+                                                        fontSize: '15px',
+                                                        lineHeight: '24px',
+                                                        minHeight: '40px',
+                                                    }}
+                                                    placeholder=""
+                                                />
+                                                {!input && (
+                                                    <div
+                                                        className="absolute inset-0 pointer-events-none select-none flex items-center"
+                                                        style={{
+                                                            color: theme.mutedTextColor,
+                                                            opacity: 0.5,
+                                                            fontFamily: baseFontFamily,
+                                                            fontSize: '15px',
+                                                            lineHeight: '40px',
+                                                        }}
+                                                    >
+                                                        <ClientTextLoop agentName={agentName} />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <PromptInputActions className="p-0 m-0 flex-shrink-0">
+                                                <PromptInputAction tooltip={isLoading ? 'Thinking…' : 'Send'}>
+                                                    <motion.button
+                                                        type="button"
+                                                        whileHover={{ scale: 1.08 }}
+                                                        whileTap={{ scale: 0.92 }}
+                                                        onClick={() => handleSubmit()}
+                                                        disabled={!input.trim() && !isLoading}
+                                                        className="w-10 h-10 rounded-xl flex items-center justify-center border-none outline-none"
+                                                        style={{
+                                                            background: !input.trim() && !isLoading
+                                                                ? hexWithAlpha(theme.primaryColor, 0.12)
+                                                                : theme.accentGradient,
+                                                            boxShadow: !input.trim() && !isLoading
+                                                                ? 'none'
+                                                                : `0 4px 20px ${hexWithAlpha(theme.primaryColor, 0.5)}`,
+                                                            opacity: !input.trim() && !isLoading ? 0.5 : 1,
+                                                            transition: 'all 0.2s ease',
+                                                        }}
+                                                    >
+                                                        {isLoading
+                                                            ? <div className="w-2.5 h-2.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                                                            : <Send className="w-4 h-4 text-white" />}
+                                                    </motion.button>
+                                                </PromptInputAction>
+                                            </PromptInputActions>
+                                        </div>
+                                    </PromptInput>
+                                </motion.div>
 
+                                {/* ── Suggestion chips ── */}
+                                {suggestedQuestions.length > 0 && (
+                                    <motion.div
+                                        className="flex flex-wrap justify-center gap-2.5 w-full"
+                                        initial={{ opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: 0.28, duration: 0.45 }}
+                                    >
+                                        {suggestedQuestions.map((q, i) => (
+                                            <motion.button
+                                                key={i}
+                                                initial={{ opacity: 0, scale: 0.93 }}
+                                                animate={{ opacity: 1, scale: 1 }}
+                                                transition={{ delay: 0.32 + i * 0.05 }}
+                                                whileHover={{ scale: 1.04, y: -2 }}
+                                                whileTap={{ scale: 0.97 }}
+                                                onClick={() => handleSubmit(q)}
+                                                className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] font-medium border transition-all duration-200"
+                                                style={{
+                                                    background: hexWithAlpha(theme.primaryColor, 0.07),
+                                                    borderColor: hexWithAlpha(theme.primaryColor, 0.2),
+                                                    color: theme.textColor,
+                                                    fontFamily: baseFontFamily,
+                                                }}
+                                                onMouseEnter={e => {
+                                                    (e.currentTarget as HTMLElement).style.background = hexWithAlpha(theme.primaryColor, 0.14)
+                                                    ;(e.currentTarget as HTMLElement).style.borderColor = hexWithAlpha(theme.primaryColor, 0.35)
+                                                }}
+                                                onMouseLeave={e => {
+                                                    (e.currentTarget as HTMLElement).style.background = hexWithAlpha(theme.primaryColor, 0.07)
+                                                    ;(e.currentTarget as HTMLElement).style.borderColor = hexWithAlpha(theme.primaryColor, 0.2)
+                                                }}
+                                            >
+                                                <Sparkles className="w-3 h-3 flex-shrink-0" style={{ color: theme.primaryColor }} />
+                                                {q}
+                                            </motion.button>
+                                        ))}
+                                    </motion.div>
+                                )}
+
+                                {/* Footer */}
+                                <motion.p
+                                    className="mt-10 text-[10px] uppercase tracking-[0.2em] font-semibold"
+                                    style={{ color: theme.mutedTextColor, opacity: 0.3, fontFamily: baseFontFamily }}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 0.3 }}
+                                    transition={{ delay: 0.8 }}
+                                >
+                                    Powered by Alenta AI
+                                </motion.p>
+
+                            </div>
                         </motion.div>
                     ) : (
                         <motion.div
@@ -1287,45 +1537,54 @@ function AgentChatContent({
                             exit={{ opacity: 0 }}
                             className="flex-1 overflow-y-auto scrollbar-hide px-3 md:px-6"
                         >
-                            <div className="max-w-4xl w-full mx-auto space-y-10 pb-12 pt-4">
+                            <div className="max-w-5xl w-full mx-auto space-y-10 pb-12 pt-4">
                                 {messages.filter(m => m.role !== 'assistant' || m.content.trim().length > 0).map((m) => (
                                     <motion.div
                                         key={m.id}
-                                        initial={{ opacity: 0, y: 15 }}
-                                        animate={{ opacity: 1, y: 0 }}
+                                        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                                         className={cn("flex w-full group/msg", m.role === 'user' ? "justify-end" : "justify-start")}
                                     >
                                         <div className={cn(
-                                            "relative flex max-w-[85%] sm:max-w-[78%]",
-                                            m.role === 'user' ? "flex-row-reverse" : "flex-row"
+                                            "relative flex items-start",
+                                            m.role === 'user'
+                                                ? "flex-row-reverse max-w-[85%] sm:max-w-[78%]"
+                                                : "flex-row max-w-[85%] sm:max-w-[78%] md:max-w-full"
                                         )}>
                                             {m.role === 'assistant' && (
-                                                <div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-2xl ring-1 ring-white/20 mr-4 mt-1 p-2 transform rotate-[-3deg] hover:rotate-0 transition-transform">
+                                                <motion.div
+                                                    whileHover={{ rotate: 0, scale: 1.06 }}
+                                                    className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-2xl ring-1 ring-white/20 mr-4 mt-1 p-2 transition-transform"
+                                                    style={{ transform: 'rotate(-3deg)', boxShadow: `0 8px 24px ${hexWithAlpha(theme.primaryColor, 0.25)}, 0 2px 8px rgba(0,0,0,0.3)` }}
+                                                >
                                                     {finalLogo ? (
                                                         <img src={finalLogo} alt="" className="w-full h-full object-contain" onError={() => setFaviconError(true)} />
                                                     ) : (
                                                         <Bot className="w-5 h-5" style={{ color: theme.primaryColor }} />
                                                     )}
-                                                </div>
+                                                </motion.div>
                                             )}
 
                                             <div className="flex flex-col gap-2 min-w-0 flex-1">
                                                 <div
                                                     className={cn(
-                                                        "px-6 py-5 text-base leading-[1.7] relative transition-all duration-300 w-fit",
+                                                        "px-5 py-4 text-base leading-[1.75] relative transition-all duration-300 w-fit",
                                                         bubbleRadius,
-                                                        m.role === 'user' ? "rounded-tr-sm shadow-2xl ml-auto" : "rounded-tl-sm border shadow-2xl"
+                                                        m.role === 'user' ? "rounded-tr-sm ml-auto" : "rounded-tl-sm border"
                                                     )}
                                                     style={m.role === 'user' ? {
                                                         background: theme.accentGradient,
                                                         color: theme.userBubbleText,
                                                         fontFamily: bodyFontFamily,
+                                                        boxShadow: `0 4px 20px ${hexWithAlpha(theme.primaryColor, 0.35)}, 0 1px 3px rgba(0,0,0,0.2)`,
                                                     } : {
-                                                        background: hexWithAlpha(theme.surfaceColor, 0.85),
-                                                        backdropFilter: 'blur(25px) saturate(160%)',
-                                                        border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.2)}`,
+                                                        background: hexWithAlpha(theme.surfaceColor, 0.82),
+                                                        backdropFilter: 'blur(30px) saturate(180%)',
+                                                        border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.18)}`,
                                                         color: theme.textColor,
                                                         fontFamily: bodyFontFamily,
+                                                        boxShadow: `0 2px 16px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.04)`,
                                                     }}
                                                 >
                                                     {m.role === 'assistant' ? (
@@ -1351,7 +1610,7 @@ function AgentChatContent({
                                                                         {actions?.buttons && actions.buttons.length > 0 && (
                                                                             <div className="mt-4 flex flex-wrap gap-2">
                                                                                 {actions.buttons.map((button: ButtonAction, idx: number) => (
-                                                                                    <ActionButton key={idx} button={button} />
+                                                                                    <ActionButton key={idx} button={button} primaryColor={theme.primaryColor} />
                                                                                 ))}
                                                                             </div>
                                                                         )}
@@ -1429,7 +1688,7 @@ function AgentChatContent({
                                                     if (!actions?.images || actions.images.length === 0) return null;
 
                                                     return (
-                                                        <div className="mt-1 w-full max-w-full relative animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                                        <div className="mt-1 w-full max-w-full relative animate-in fade-in slide-in-from-bottom-2 duration-300 md:hidden">
                                                             <div className="flex gap-3 overflow-x-auto pb-3 pt-1 custom-scrollbar px-1" style={{ scrollbarWidth: 'thin' }}>
                                                                 {actions.images.map((image: PageImage, idx: number) => (
                                                                     <button
@@ -1450,32 +1709,286 @@ function AgentChatContent({
                                                         </div>
                                                     );
                                                 })()}
+
+                                                {/* ── Follow-up Question Bubbles ── */}
+                                                {m.role === 'assistant' && (() => {
+                                                    const actions = messageActions.get(m.id);
+                                                    const qs = actions?.followUpQuestions;
+                                                    // Only show on the very last assistant message to avoid clutter
+                                                    const isLastAssistant = messages.filter(x => x.role === 'assistant').at(-1)?.id === m.id;
+                                                    if (!qs || qs.length === 0 || !isLastAssistant) return null;
+                                                    return (
+                                                        <div className="mt-3 flex flex-col gap-2 animate-in fade-in slide-in-from-bottom-3 duration-500 md:hidden">
+                                                            {/* Label */}
+                                                            <div className="flex items-center gap-1.5 mb-0.5">
+                                                                <Sparkles
+                                                                    className="w-3 h-3 shrink-0"
+                                                                    style={{ color: theme.primaryColor, opacity: 0.7 }}
+                                                                />
+                                                                <span
+                                                                    className="text-[10px] font-black uppercase tracking-[0.15em]"
+                                                                    style={{ color: theme.mutedTextColor, opacity: 0.5 }}
+                                                                >
+                                                                    You might also ask
+                                                                </span>
+                                                            </div>
+
+                                                            {/* Bubbles */}
+                                                            {qs.map((q, qi) => (
+                                                                <motion.button
+                                                                    key={qi}
+                                                                    initial={{ opacity: 0, x: -10, scale: 0.96 }}
+                                                                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                                                                    transition={{ delay: 0.08 + qi * 0.08, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                                                                    whileHover={{ scale: 1.02, x: 3 }}
+                                                                    whileTap={{ scale: 0.97 }}
+                                                                    onClick={() => handleSubmit(q)}
+                                                                    className="group flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-left w-fit max-w-[92%] transition-all duration-200 text-[13px] font-medium"
+                                                                    style={{
+                                                                        background: hexWithAlpha(theme.primaryColor, 0.07),
+                                                                        border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.18)}`,
+                                                                        color: theme.textColor,
+                                                                        fontFamily: bodyFontFamily,
+                                                                        boxShadow: `0 2px 8px rgba(0,0,0,0.08)`,
+                                                                    }}
+                                                                    onMouseEnter={e => {
+                                                                        (e.currentTarget as HTMLElement).style.background = hexWithAlpha(theme.primaryColor, 0.14);
+                                                                        (e.currentTarget as HTMLElement).style.borderColor = hexWithAlpha(theme.primaryColor, 0.32);
+                                                                        (e.currentTarget as HTMLElement).style.boxShadow = `0 4px 16px ${hexWithAlpha(theme.primaryColor, 0.18)}`;
+                                                                    }}
+                                                                    onMouseLeave={e => {
+                                                                        (e.currentTarget as HTMLElement).style.background = hexWithAlpha(theme.primaryColor, 0.07);
+                                                                        (e.currentTarget as HTMLElement).style.borderColor = hexWithAlpha(theme.primaryColor, 0.18);
+                                                                        (e.currentTarget as HTMLElement).style.boxShadow = `0 2px 8px rgba(0,0,0,0.08)`;
+                                                                    }}
+                                                                >
+                                                                    <span
+                                                                        className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[10px] font-black transition-all duration-200"
+                                                                        style={{
+                                                                            background: hexWithAlpha(theme.primaryColor, 0.15),
+                                                                            color: theme.primaryColor,
+                                                                        }}
+                                                                    >
+                                                                        {qi + 1}
+                                                                    </span>
+                                                                    <span className="leading-snug">{q}</span>
+                                                                    <svg
+                                                                        className="w-3.5 h-3.5 ml-auto shrink-0 opacity-0 group-hover:opacity-60 -translate-x-1 group-hover:translate-x-0 transition-all duration-200"
+                                                                        style={{ color: theme.primaryColor }}
+                                                                        fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                                                                    >
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                                                                    </svg>
+                                                                </motion.button>
+                                                            ))}
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
+
+                                            {/* Desktop: right panel — gallery + follow-up questions. Hidden on mobile. */}
+                                            {m.role === 'assistant' && (() => {
+                                                const actions = messageActions.get(m.id);
+                                                const hasImages = (actions?.images?.length ?? 0) > 0;
+                                                const qs = actions?.followUpQuestions ?? [];
+                                                const isLastAssistant = messages.filter(x => x.role === 'assistant').at(-1)?.id === m.id;
+                                                const hasFollowUp = qs.length > 0 && isLastAssistant;
+                                                if (!hasImages && !hasFollowUp) return null;
+                                                return (
+                                                    <div
+                                                        className="hidden md:flex flex-col ml-6 w-72 shrink-0 animate-in fade-in slide-in-from-right-3 duration-500 self-start gap-4"
+                                                        style={{ marginTop: '2px' }}
+                                                    >
+                                                        {/* ── Gallery section ── */}
+                                                        {hasImages && (
+                                                            <div className="flex flex-col">
+                                                                {/* Gallery header */}
+                                                                <div className="flex items-center gap-1.5 mb-2.5 px-0.5">
+                                                                    <div
+                                                                        className="w-[3px] h-3.5 rounded-full shrink-0"
+                                                                        style={{ background: theme.accentGradient }}
+                                                                    />
+                                                                    <span
+                                                                        className="text-[10px] font-black uppercase tracking-[0.16em]"
+                                                                        style={{ color: theme.mutedTextColor, opacity: 0.65 }}
+                                                                    >
+                                                                        Gallery
+                                                                    </span>
+                                                                    <span
+                                                                        className="ml-auto text-[9px] font-semibold tabular-nums"
+                                                                        style={{ color: theme.mutedTextColor, opacity: 0.35 }}
+                                                                    >
+                                                                        {actions!.images!.length} photos
+                                                                    </span>
+                                                                </div>
+                                                                {/* Scroll container */}
+                                                                <div className="relative">
+                                                                    <div
+                                                                        className="flex flex-col gap-2 max-h-[300px] overflow-y-auto scrollbar-hide"
+                                                                        style={{ scrollbarWidth: 'none' }}
+                                                                    >
+                                                                        {actions!.images!.map((image: PageImage, idx: number) => (
+                                                                            <button
+                                                                                key={idx}
+                                                                                className="group/img shrink-0 w-full rounded-2xl overflow-hidden cursor-zoom-in transition-all duration-300 focus:outline-none text-left"
+                                                                                style={{
+                                                                                    background: hexWithAlpha(theme.surfaceColor, 0.55),
+                                                                                    border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.14)}`,
+                                                                                    boxShadow: `0 4px 16px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.04)`,
+                                                                                }}
+                                                                                onClick={() => setLightboxImage(image)}
+                                                                                aria-label={image.alt || image.title || `Photo ${idx + 1}`}
+                                                                            >
+                                                                                <div className="relative overflow-hidden" style={{ aspectRatio: '4/3' }}>
+                                                                                    <MessageImage
+                                                                                        image={image}
+                                                                                        className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-[1.07]"
+                                                                                    />
+                                                                                    <div
+                                                                                        className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity duration-200"
+                                                                                        style={{ background: 'rgba(0,0,0,0.32)' }}
+                                                                                    >
+                                                                                        <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.28)' }}>
+                                                                                            <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
+                                                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M11 8v6M8 11h6" />
+                                                                                            </svg>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                                {(image.title || image.alt) && (
+                                                                                    <div className="px-3 py-2" style={{ borderTop: `1px solid ${hexWithAlpha(theme.primaryColor, 0.07)}` }}>
+                                                                                        <p className="text-[11px] font-medium leading-snug line-clamp-1" style={{ color: theme.mutedTextColor, fontFamily: bodyFontFamily }}>
+                                                                                            {image.title || image.alt}
+                                                                                        </p>
+                                                                                    </div>
+                                                                                )}
+                                                                            </button>
+                                                                        ))}
+                                                                        <div className="h-2 shrink-0" />
+                                                                    </div>
+                                                                    {actions!.images!.length > 2 && (
+                                                                        <div
+                                                                            className="absolute bottom-0 left-0 right-0 h-10 pointer-events-none rounded-b-2xl"
+                                                                            style={{ background: `linear-gradient(to bottom, transparent, ${hexWithAlpha(theme.backgroundColor || '#030406', 0.88)})` }}
+                                                                        />
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        )}
+
+                                                        {/* ── Follow-up questions section ── */}
+                                                        {hasFollowUp && (
+                                                            <div className="flex flex-col">
+                                                                {/* Section header */}
+                                                                <div className="flex items-center gap-1.5 mb-2.5 px-0.5">
+                                                                    <Sparkles className="w-3 h-3 shrink-0" style={{ color: theme.primaryColor, opacity: 0.7 }} />
+                                                                    <span
+                                                                        className="text-[10px] font-black uppercase tracking-[0.15em]"
+                                                                        style={{ color: theme.mutedTextColor, opacity: 0.65 }}
+                                                                    >
+                                                                        Ask next
+                                                                    </span>
+                                                                </div>
+
+                                                                {/* Question cards */}
+                                                                <div className="flex flex-col gap-2">
+                                                                    {qs.map((q, qi) => (
+                                                                        <motion.button
+                                                                            key={qi}
+                                                                            initial={{ opacity: 0, y: 8 }}
+                                                                            animate={{ opacity: 1, y: 0 }}
+                                                                            transition={{ delay: 0.1 + qi * 0.07, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                                                                            whileHover={{ scale: 1.02 }}
+                                                                            whileTap={{ scale: 0.97 }}
+                                                                            onClick={() => handleSubmit(q)}
+                                                                            className="group/q w-full text-left flex items-start gap-2.5 px-3.5 py-3 rounded-2xl transition-all duration-200 focus:outline-none"
+                                                                            style={{
+                                                                                background: hexWithAlpha(theme.surfaceColor, 0.5),
+                                                                                border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.14)}`,
+                                                                                boxShadow: `0 2px 10px rgba(0,0,0,0.12)`,
+                                                                            }}
+                                                                            onMouseEnter={e => {
+                                                                                (e.currentTarget as HTMLElement).style.background = hexWithAlpha(theme.primaryColor, 0.1);
+                                                                                (e.currentTarget as HTMLElement).style.borderColor = hexWithAlpha(theme.primaryColor, 0.28);
+                                                                                (e.currentTarget as HTMLElement).style.boxShadow = `0 4px 16px ${hexWithAlpha(theme.primaryColor, 0.15)}`;
+                                                                            }}
+                                                                            onMouseLeave={e => {
+                                                                                (e.currentTarget as HTMLElement).style.background = hexWithAlpha(theme.surfaceColor, 0.5);
+                                                                                (e.currentTarget as HTMLElement).style.borderColor = hexWithAlpha(theme.primaryColor, 0.14);
+                                                                                (e.currentTarget as HTMLElement).style.boxShadow = `0 2px 10px rgba(0,0,0,0.12)`;
+                                                                            }}
+                                                                        >
+                                                                            {/* Number badge */}
+                                                                            <span
+                                                                                className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[10px] font-black mt-0.5"
+                                                                                style={{ background: hexWithAlpha(theme.primaryColor, 0.15), color: theme.primaryColor }}
+                                                                            >
+                                                                                {qi + 1}
+                                                                            </span>
+                                                                            {/* Question text */}
+                                                                            <span
+                                                                                className="text-[12px] font-medium leading-snug flex-1"
+                                                                                style={{ color: theme.textColor, fontFamily: bodyFontFamily }}
+                                                                            >
+                                                                                {q}
+                                                                            </span>
+                                                                            {/* Arrow */}
+                                                                            <svg
+                                                                                className="w-3 h-3 shrink-0 mt-0.5 opacity-0 group-hover/q:opacity-50 transition-opacity duration-200"
+                                                                                style={{ color: theme.primaryColor }}
+                                                                                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                                                                            >
+                                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                                                                            </svg>
+                                                                        </motion.button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
+
                                         </div>
                                     </motion.div>
                                 ))}
 
                                 {isLoading && (messages.length === 0 || messages[messages.length - 1]?.role !== 'assistant' || messages[messages.length - 1]?.content.trim().length === 0) && (
-                                    <div className="flex justify-start items-center">
-                                        <div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-2xl ring-1 ring-white/20 mr-4 mt-1 p-2 transform rotate-[-3deg]">
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        className="flex justify-start items-center"
+                                    >
+                                        <motion.div
+                                            className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-xl ring-1 ring-white/20 mr-4 mt-1 p-2"
+                                            style={{ transform: 'rotate(-3deg)', boxShadow: `0 8px 24px ${hexWithAlpha(theme.primaryColor, 0.25)}` }}
+                                        >
                                             {finalLogo ? (
                                                 <img src={finalLogo} alt="" className="w-full h-full object-contain" onError={() => setFaviconError(true)} />
                                             ) : (
                                                 <Bot className="w-5 h-5" style={{ color: theme.primaryColor }} />
                                             )}
-                                        </div>
-                                        <motion.div
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            className="px-4 py-3 bg-white/5 rounded-2xl border border-white/10 flex items-center justify-center shadow-xl backdrop-blur-md"
-                                        >
-                                            <div className="flex gap-1.5 px-1">
-                                                <div className="w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.3s]" style={{ backgroundColor: theme.primaryColor }} />
-                                                <div className="w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.15s]" style={{ backgroundColor: theme.primaryColor }} />
-                                                <div className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: theme.primaryColor }} />
-                                            </div>
                                         </motion.div>
-                                    </div>
+                                        <div
+                                            className="px-4 py-3.5 rounded-2xl border flex items-center gap-1 backdrop-blur-xl"
+                                            style={{
+                                                background: hexWithAlpha(theme.surfaceColor, 0.7),
+                                                border: `1px solid ${hexWithAlpha(theme.primaryColor, 0.18)}`,
+                                                boxShadow: `0 4px 20px rgba(0,0,0,0.15)`,
+                                            }}
+                                        >
+                                            {[0, 1, 2].map((i) => (
+                                                <motion.div
+                                                    key={i}
+                                                    className="w-2 h-2 rounded-full"
+                                                    style={{ backgroundColor: theme.primaryColor }}
+                                                    animate={{ y: [0, -6, 0], opacity: [0.5, 1, 0.5] }}
+                                                    transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.18, ease: 'easeInOut' }}
+                                                />
+                                            ))}
+                                        </div>
+                                    </motion.div>
                                 )}
                                 <div ref={messagesEndRef} className="h-2" />
                             </div>
@@ -1495,7 +2008,7 @@ function AgentChatContent({
                             background: `linear-gradient(to bottom, transparent 0%, ${hexWithAlpha(isLightBg ? '#ffffff' : '#0a0b12', isLightBg ? 0.9 : 0.92)} 40%)`,
                         }}
                     >
-                        <div className="max-w-4xl w-full mx-auto pointer-events-auto">
+                        <div className="max-w-5xl w-full mx-auto pointer-events-auto">
                             {/* ── identical markup to the empty-state input card ── */}
                             <div
                                 className={cn(
@@ -1601,9 +2114,14 @@ function AgentChatContent({
                         >
                             <X className="w-6 h-6" />
                         </button>
+                        {/* Load full-size image directly from its source URL.
+                            The proxy (getDisplayImageSrc) re-streams binary data server-side
+                            which corrupts CDN-delivered WebP/AVIF at full resolution.
+                            The lightbox is a native modal — it can fetch cross-origin images
+                            directly without any proxy. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                            src={getDisplayImageSrc(lightboxImage.src)}
+                            src={lightboxImage.src}
                             alt={lightboxImage.alt || lightboxImage.title || ""}
                             className="max-w-full max-h-[82vh] object-contain rounded-2xl shadow-2xl"
                         />

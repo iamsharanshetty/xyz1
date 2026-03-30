@@ -169,11 +169,26 @@ async function chatHandler(request: NextRequest) {
         .filter(m => m && typeof m === 'object' && m.role && typeof m.content === 'string')
         .slice(-20); // Cap to last 20 messages
     } else if (body.messages && Array.isArray(body.messages)) {
-      // Vercel AI SDK format: messages include history + current message
-      // Validate structure
+      // Vercel AI SDK format: messages include history + current message.
+      // Normalize each message: newer SDK versions may send assistant content as
+      // ContentPart[] (e.g. [{type:'text', text:'...'}]) rather than a plain string.
+      // Without this step, the `typeof content === 'string'` guard would silently
+      // drop ALL assistant messages from history, leaving the AI context-blind.
       const validMessages = body.messages
-        .filter(m => m && typeof m === 'object' && m.role && typeof m.content === 'string');
-      // Exclude the last message which is the current one we just parsed, and cap
+        .filter(m => m && typeof m === 'object' && m.role)
+        .map(m => {
+          let content = m.content;
+          if (Array.isArray(content)) {
+            // Extract and join all text parts
+            content = content
+              .filter((p: any) => p && p.type === 'text')
+              .map((p: any) => p.text)
+              .join('');
+          }
+          return { role: m.role, content: typeof content === 'string' ? content : '' };
+        })
+        .filter(m => m.content.trim().length > 0);
+      // Exclude the last message (current user turn) and cap history to 20 messages
       conversationHistory = validMessages.length > 0 ? validMessages.slice(0, -1).slice(-20) : [];
     }
 
@@ -483,6 +498,59 @@ async function handleStreamingChat(
           }
         }
 
+        // ── TOOL-BASED UI DECISION ──────────────────────────────────────────
+        // Server decides which UI component to show — replaces client keyword scanning.
+        const USER_BOOKING_KEYWORDS = [
+          'book', 'appointment', 'schedule', 'reserve', 'slot',
+          'meeting', 'consultation', 'demo', 'session', 'booking',
+        ];
+        const NEGATIVE_BOOKING_PHRASES = [
+          'do you do booking', 'do you offer booking', 'is there a booking', 'can i cancel',
+        ];
+        const userWantsBooking =
+          USER_BOOKING_KEYWORDS.some(kw => message.toLowerCase().includes(kw)) &&
+          !NEGATIVE_BOOKING_PHRASES.some(p => message.toLowerCase().includes(p));
+        const AI_BOOKING_SIGNALS = [
+          'book', 'schedule', 'appointment', 'button below', 'form below', 'pick a time',
+        ];
+        const aiConfirmsBooking = AI_BOOKING_SIGNALS.some(s => fullResponse.toLowerCase().includes(s));
+
+        // ── DEDUPLICATION: Only show form once per conversation ──────────────
+        // If a previous assistant message already offered booking, skip triggering it again.
+        const BOOKING_TRIGGER_PHRASES = [
+          'book an appointment', 'schedule a meeting', 'fill out the booking form',
+          "i can help you book", 'please fill in your details below',
+          "let's schedule", 'pick a time below', 'book your slot',
+          // Broader paraphrases the AI might use:
+          'booking form', 'schedule an appointment', 'book a session',
+          'book a consultation', 'fill in your details', 'form below',
+          'details below', 'use the button below', 'book below',
+          'i can direct you to', 'booking page',
+        ];
+        const alreadyOfferedBooking = context.conversationHistory.some(
+          msg => msg.role === 'assistant' &&
+            typeof msg.content === 'string' &&
+            (
+              BOOKING_TRIGGER_PHRASES.some(phrase => msg.content.toLowerCase().includes(phrase)) ||
+              // Also catch common patterns: booking verb + positional word
+              (msg.content.toLowerCase().includes('book') && msg.content.toLowerCase().includes('below')) ||
+              (msg.content.toLowerCase().includes('schedule') && (
+                msg.content.toLowerCase().includes('form') ||
+                msg.content.toLowerCase().includes('below')
+              ))
+            )
+        );
+
+        let uiAction: string | undefined;
+        if (!alreadyOfferedBooking && (userWantsBooking || aiConfirmsBooking)) {
+          if (context.appointmentEnabled || context.calendarUrl) {
+            uiAction = 'show_appointment_form';
+          } else if (context.hasExternalBookingPage) {
+            uiAction = 'show_booking_button';
+          }
+        }
+        // ────────────────────────────────────────────────────────────────────
+
         // ✅ NEW: Send appropriate completion event based on outcome
         try {
           if (streamingError) {
@@ -490,11 +558,14 @@ async function handleStreamingChat(
             controller.enqueue(encoder.encode(`3:${JSON.stringify("Response generation interrupted")}\n`));
           } else {
             // Send final metadata/usage if needed as Data
-            const finalData = {
+            const finalData: Record<string, unknown> = {
               type: "usage",
               tokenCount,
               leadDetected: !!(extractedLeadData || hasInterestSignal),
-              leadData: extractedLeadData || undefined
+              leadData: extractedLeadData || undefined,
+              // ✅ Tool signal: frontend renders the component, not keyword scanning
+              ...(uiAction && { uiAction }),
+              ...(context.calendarUrl && { calendarUrl: context.calendarUrl }),
             };
             controller.enqueue(encoder.encode(`2:${JSON.stringify([finalData])}\n`));
           }
