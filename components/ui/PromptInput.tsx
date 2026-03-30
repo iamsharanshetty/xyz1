@@ -108,9 +108,8 @@ function PromptInputTextarea({
     const { value, setValue, maxHeight, onSubmit, disabled } = usePromptInput()
     const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-    useEffect(() => {
+    const resizeTextarea = React.useCallback(() => {
         if (disableAutosize) return
-
         if (!textareaRef.current) return
         textareaRef.current.style.height = "auto"
         textareaRef.current.style.height =
@@ -118,6 +117,17 @@ function PromptInputTextarea({
                 ? `${Math.min(textareaRef.current.scrollHeight, maxHeight)}px`
                 : `min(${textareaRef.current.scrollHeight}px, ${maxHeight})`
     }, [value, maxHeight, disableAutosize])
+
+    // Run on every value change
+    useEffect(() => {
+        resizeTextarea()
+    }, [resizeTextarea])
+
+    // Also run once on mount so initial cursor height is correct (not a tiny rows=1 default)
+    useEffect(() => {
+        resizeTextarea()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === "Enter" && !e.shiftKey) {
