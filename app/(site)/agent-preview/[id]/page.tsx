@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { AlertCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 
-export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 interface PageProps {

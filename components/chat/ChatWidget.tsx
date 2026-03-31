@@ -68,7 +68,7 @@ export function ChatWidget({
   const streamingMsgIdRef = useRef<string | null>(null);
 
   // AI SDK v4 useChat
-  const { messages, setMessages, isLoading, error, data: streamData, append, reload } = useChat({
+  const { messages, setMessages, status, error, data: streamData, append, reload } = useChat({
     api: "/api/v2/chat",
     body: { agentId, websiteUrl },
     onError: (err: Error) => {
@@ -125,7 +125,7 @@ export function ChatWidget({
 
   // Phase 1a: Track streaming message ID
   useEffect(() => {
-    if (isLoading) {
+    if (status !== 'ready') {
       const lastMsg = messages[messages.length - 1];
       if (lastMsg?.role === "assistant") {
         streamingMsgIdRef.current = lastMsg.id;
@@ -133,7 +133,7 @@ export function ChatWidget({
     } else {
       streamingMsgIdRef.current = null;
     }
-  }, [isLoading, messages]);
+  }, [status, messages]);
 
   // Phase 1b: Consume stream metadata (buttons/images sent in 2: data parts)
   useEffect(() => {
@@ -177,7 +177,8 @@ export function ChatWidget({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
+    const isChatLoading = status !== 'ready';
+    if (!input.trim() || isChatLoading) return;
 
     if (customErrorMessage) {
       setMessages([
@@ -347,7 +348,7 @@ export function ChatWidget({
             </div>
           ))}
 
-          {isLoading &&
+          {status !== 'ready' &&
             (messages.length === 0 ||
               messages[messages.length - 1].role !== "assistant" ||
               !messages[messages.length - 1].content) && (
@@ -392,12 +393,12 @@ export function ChatWidget({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Ask ${title} anything...`}
-              disabled={isLoading}
+              disabled={status !== 'ready'}
               style={{ boxShadow: input ? `0 0 0 1px ${primaryColor}20` : undefined }}
             />
             <button
               type="submit"
-              disabled={isLoading || !input.trim()}
+              disabled={status !== 'ready' || !input.trim()}
               className="p-3 rounded-full text-white shadow-md disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all transform active:scale-95 shrink-0"
               style={bgPrimary}
             >

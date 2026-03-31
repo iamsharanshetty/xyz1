@@ -9,7 +9,7 @@ import { StatsSkeleton } from "@/components/skeletons/DashboardSkeletons";
 
 import { redirect } from "next/navigation";
 
-export const dynamic = 'force-dynamic';
+// previous-agents/page.tsx
 
 export default async function PreviousAgentsPage() {
     const supabase = await createClient();

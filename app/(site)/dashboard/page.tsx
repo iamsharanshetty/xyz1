@@ -6,14 +6,19 @@ import { Card } from "@/components/ui/Card";
 import { StatsBlock, AgentsBlock, ActivityBlock } from "./blocks";
 import { StatsSkeleton, AgentListSkeleton, ActivitySkeleton } from "@/components/skeletons/DashboardSkeletons";
 
-export const dynamic = 'force-dynamic';
-
 export default async function DashboardPage() {
     const { createClient } = await import("@/lib/supabase/server");
     const { cookies } = await import("next/headers");
+    const { getUserProfile } = await import("@/lib/actions/user");
 
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const cookieStore = await cookies();
+
+    // Parallelize initial checks
+    const [{ data: { user } }, orgId] = await Promise.all([
+        supabase.auth.getUser(),
+        Promise.resolve(cookieStore.get("active_org_id")?.value)
+    ]);
 
     if (!user) {
         const { redirect } = await import("next/navigation");
@@ -21,7 +26,6 @@ export default async function DashboardPage() {
     }
 
     // Fetch profile for plan info
-    const { getUserProfile } = await import("@/lib/actions/user");
     const profile = await getUserProfile(user.id);
     const isReseller = profile?.plan_tier?.toLowerCase() === 'reseller' || profile?.plan_tier?.toLowerCase() === 'existing';
 
@@ -30,9 +34,6 @@ export default async function DashboardPage() {
         const { redirect } = await import("next/navigation");
         return redirect("/dashboard/previous-agents");
     }
-
-    const cookieStore = await cookies();
-    const orgId = cookieStore.get("active_org_id")?.value;
 
     return (
         <div className="space-y-8 animate-in fade-in duration-700">

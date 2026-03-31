@@ -9,7 +9,7 @@ import { Post } from '@/payload-types'
 import { Calendar, ArrowRight } from 'lucide-react'
 import { Footer } from "@/components/Footer"
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 3600;
 
 export default async function BlogPage() {
     let posts: Post[] = [];

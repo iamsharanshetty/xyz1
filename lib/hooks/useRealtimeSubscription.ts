@@ -58,13 +58,13 @@ export function useRealtimeSubscription({ channelName, table, filter, event = 'U
         setIsActive(subscriptionStatus === 'SUBSCRIBED');
 
         if (subscriptionStatus === 'SUBSCRIBED') {
-          console.log(`✅ [Realtime ${channelName}] Successfully subscribed`);
+          console.log(`[Realtime ${channelName}] Successfully subscribed`);
         } else if (subscriptionStatus === 'CHANNEL_ERROR') {
-          console.error(`❌ [Realtime ${channelName}] Channel error`);
+          console.error(`[Realtime ${channelName}] Channel error`);
         } else if (subscriptionStatus === 'TIMED_OUT') {
-          console.error(`❌ [Realtime ${channelName}] Connection timed out`);
+          console.error(`[Realtime ${channelName}] Connection timed out`);
         } else if (subscriptionStatus === 'CLOSED') {
-          console.warn(`⚠️ [Realtime ${channelName}] Channel closed`);
+          console.warn(`[Realtime ${channelName}] Channel closed`);
         }
       });
 

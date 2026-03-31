@@ -34,6 +34,7 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
         description: '',
     });
     const [isActionLoading, setIsActionLoading] = useState(false);
+    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
     const supabase = createClient();
     const router = useRouter();
 
@@ -43,6 +44,13 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
         setMembers(initialMembers);
         setInvitations(initialInvitations);
     }, [initialMembers, initialInvitations]);
+
+    // Get current user on load
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data }) => {
+            if (data.user) setCurrentUserId(data.user.id);
+        });
+    }, [supabase]);
 
     // Basic realtime subscription to refresh data on changes
     useEffect(() => {
@@ -72,12 +80,28 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
     }, [supabase, router]);
 
     const handleRemoveMember = (member: OrganizationMember) => {
+        const isSelf = member.user_id === currentUserId;
+        const ownerCount = members.filter(m => m.role === 'owner').length;
+
+        let description = `Are you sure you want to remove ${member.profile?.full_name || member.profile?.email || 'this member'}? They will lose all access to this organization.`;
+        let title = 'Remove Team Member';
+
+        if (isSelf) {
+            title = 'Leave Organization';
+            description = `Are you sure you want to leave this organization? You will lose access to all its resources immediately.`;
+        }
+
+        if (member.role === 'owner' && ownerCount <= 1) {
+            toast.error("The last owner cannot be removed. Please promote another member to owner first.");
+            return;
+        }
+
         setConfirmState({
             isOpen: true,
             type: 'remove_member',
             id: member.id,
-            title: 'Remove Team Member',
-            description: `Are you sure you want to remove ${member.profile?.full_name || member.profile?.email || 'this member'}? They will lose all access to this organization.`,
+            title,
+            description,
         });
     };
 
@@ -199,8 +223,16 @@ export default function RealtimeTeamTable({ initialMembers, initialInvitations, 
                                         size="sm"
                                         className="h-8 w-8 p-0 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:text-zinc-500 dark:hover:text-red-400 dark:hover:bg-red-900/20"
                                         onClick={() => handleRemoveMember(member)}
-                                        disabled={member.role === 'owner'}
-                                        title={member.role === 'owner' ? "Owners cannot be removed. Delete the organization instead." : "Remove member"}
+                                        disabled={
+                                            (member.role === 'owner' && (members.filter(m => m.role === 'owner').length <= 1 || userRole !== 'owner'))
+                                        }
+                                        title={
+                                            member.user_id === currentUserId ? "Leave Organization" :
+                                                (member.role === 'owner' && members.filter(m => m.role === 'owner').length <= 1) ?
+                                                    "The last owner cannot be removed" :
+                                                    (member.role === 'owner' && userRole !== 'owner') ?
+                                                        "Only an Owner can remove another Owner" : "Remove member"
+                                        }
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </Button>

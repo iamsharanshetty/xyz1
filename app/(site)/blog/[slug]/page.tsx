@@ -9,7 +9,27 @@ import { cn } from "@/lib/utils"
 import { Metadata } from 'next'
 import { Post } from '@/payload-types'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+    try {
+        const payload = await getPayload({ config: configPromise })
+        const { docs: posts } = await payload.find({
+            collection: 'posts',
+            limit: 100, // Pre-render up to 100 posts
+            select: {
+                slug: true,
+            },
+        })
+
+        return posts.map((post) => ({
+            slug: post.slug,
+        }))
+    } catch (error) {
+        console.error("Error generating static params:", error);
+        return []
+    }
+}
 
 interface PageProps {
     params: Promise<{

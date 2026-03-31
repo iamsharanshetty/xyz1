@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
-export const dynamic = 'force-dynamic';
+// my-agents/page.tsx
 
 export default async function PreviousAgentsPage() {
     const agents = await getAgentsWithStats();

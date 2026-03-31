@@ -45,47 +45,50 @@ export function AddPaymentMethodModal({ isOpen, onClose }: AddPaymentMethodModal
             onClose={onClose}
             title="Add Payment Method"
             className="!border-purple-500/20 shadow-2xl shadow-purple-500/10"
-        >
-            <div className="mb-4 text-sm text-muted-foreground">
-                Enter your card details to upgrade to the Pro plan.
-            </div>
-            <form onSubmit={handleSubmit} className="space-y-4 py-4">
-                <div className="space-y-2">
-                    <Label htmlFor="card-number">Card Number</Label>
-                    <div className="relative">
-                        <CreditCard className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                        <Input id="card-number" placeholder="4242 4242 4242 4242" className="pl-9" required />
-                    </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="expiry">Expiry</Label>
-                        <Input id="expiry" placeholder="MM/YY" required />
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="cvc">CVC</Label>
-                        <div className="relative">
-                            <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                            <Input id="cvc" placeholder="123" className="pl-9" required />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="text-xs text-slate-500 bg-slate-50 p-3 rounded-md flex items-center gap-2 dark:bg-slate-800 dark:text-slate-400">
-                    <Lock className="h-3 w-3" />
-                    Secured by Stripe (Test Mode)
-                </div>
-
-                <div className="flex justify-end gap-3 mt-4">
+            footer={
+                <>
                     <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={isLoading} className="bg-primary hover:bg-primary/90 text-white">
+                    <Button type="submit" form="payment-form" disabled={isLoading} className="bg-primary hover:bg-primary/90 text-white">
                         {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {isLoading ? "Adding..." : "Add Card & Upgrade"}
                     </Button>
+                </>
+            }
+        >
+            <div className="px-6 pb-2">
+                <div className="mb-6 text-sm text-muted-foreground">
+                    Enter your card details to upgrade to the Pro plan.
                 </div>
-            </form>
+                <form id="payment-form" onSubmit={handleSubmit} className="space-y-6">
+                    <div className="space-y-3">
+                        <Label htmlFor="card-number">Card Number</Label>
+                        <div className="relative">
+                            <CreditCard className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                            <Input id="card-number" placeholder="4242 4242 4242 4242" className="pl-9 h-11" required />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-3">
+                            <Label htmlFor="expiry">Expiry</Label>
+                            <Input id="expiry" placeholder="MM/YY" className="h-11" required />
+                        </div>
+                        <div className="space-y-3">
+                            <Label htmlFor="cvc">CVC</Label>
+                            <div className="relative">
+                                <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                                <Input id="cvc" placeholder="123" className="pl-9 h-11" required />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="text-xs text-slate-500 bg-slate-50 p-4 rounded-xl flex items-center gap-2 dark:bg-slate-800/50 dark:text-slate-400 border border-slate-100 dark:border-slate-700">
+                        <Lock className="h-3 w-3" />
+                        Secured by Stripe (Test Mode)
+                    </div>
+                </form>
+            </div>
         </Modal>
     );
 }

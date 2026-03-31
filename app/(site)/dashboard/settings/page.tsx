@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Card } from "@/components/ui/Card";
 
-export const dynamic = 'force-dynamic';
+// settings/page.tsx
 
 // Wrapper component to unwrap promise
 async function SettingsContent({

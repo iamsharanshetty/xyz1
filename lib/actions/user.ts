@@ -4,6 +4,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseJS } from "@supabase/supabase-js";
 import { logger } from "@/lib/utils/logger";
+import { getStripe } from "@/lib/stripe";
 import { cache } from "react";
 import { revalidatePath } from "next/cache";
 
@@ -106,7 +107,7 @@ export async function saveOnboardingData(data: {
       return { success: false, error: error.message };
     }
 
-    console.log("✅ Onboarding data saved successfully for user:", user.id);
+    console.log("Onboarding data saved successfully for user:", user.id);
 
     logger.info("Onboarding data saved", { userId: user.id, orgName });
 
@@ -233,6 +234,110 @@ export async function updateUserProfile(updates: {
 }
 
 /**
+ * Update user avatar
+ */
+export async function updateUserAvatar(formData: FormData): Promise<{ success: boolean; url?: string; error?: string }> {
+  try {
+    const file = formData.get('file') as File;
+    if (!file) return { success: false, error: "No file provided" };
+
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Authentication required" };
+
+    // 1. Upload to storage
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+    const { error: uploadError } = await supabase.storage
+      .from('avatars')
+      .upload(fileName, file, { upsert: true });
+
+    if (uploadError) throw uploadError;
+
+    // 2. Get public URL
+    const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(fileName);
+
+    // 3. Update profile
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .update({ avatar_url: publicUrl })
+      .eq('id', user.id);
+
+    if (profileError) throw profileError;
+
+    revalidatePath("/dashboard/profile");
+    return { success: true, url: publicUrl };
+  } catch (error: any) {
+    logger.error("Avatar upload error", { error });
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Remove user avatar
+ */
+export async function removeUserAvatar(): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Authentication required" };
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ avatar_url: null })
+      .eq('id', user.id);
+
+    if (error) throw error;
+
+    revalidatePath("/dashboard/profile");
+    return { success: true };
+  } catch (error: any) {
+    logger.error("Avatar removal error", { error });
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Update user password
+ */
+export async function updateUserPassword(password: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.updateUser({ password });
+
+    if (error) throw error;
+    return { success: true };
+  } catch (error: any) {
+    logger.error("Password update error", { error });
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Update user preferences
+ */
+export async function updateUserPreferences(preferences: any): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Authentication required" };
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ preferences } as any)
+      .eq('id', user.id);
+
+    if (error) throw error;
+
+    revalidatePath("/dashboard/profile");
+    return { success: true };
+  } catch (error: any) {
+    logger.error("Preferences update error", { error });
+    return { success: false, error: error.message };
+  }
+}
+
+/**
  * Permanently delete user account
  */
 export async function deleteUserAccount(): Promise<{ success: boolean; error?: string }> {
@@ -248,7 +353,35 @@ export async function deleteUserAccount(): Promise<{ success: boolean; error?: s
       return { success: false, error: "Authentication required" };
     }
 
-    // Delete user from auth.users (cascades to public.profiles and other linked tables)
+    // 1. Fetch profile to check for Stripe subscription
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("stripe_subscription_id")
+      .eq("id", user.id)
+      .single();
+
+    // 2. Cancel Stripe subscription if it exists
+    if (profile?.stripe_subscription_id) {
+      try {
+        const stripe = await getStripe();
+        if (stripe) {
+          // @ts-ignore - Stripe type might be any
+          await stripe.subscriptions.cancel(profile.stripe_subscription_id);
+          logger.info("Cancelled Stripe subscription during account deletion", { 
+            userId: user.id, 
+            subscriptionId: profile.stripe_subscription_id 
+          });
+        }
+      } catch (stripeError: any) {
+        // Log but continue - we don't want to block account deletion if Stripe fails
+        logger.error("Error cancelling Stripe subscription", { 
+          userId: user.id, 
+          error: stripeError.message 
+        });
+      }
+    }
+
+    // 3. Delete user from auth.users (cascades to public.profiles and other linked tables)
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user.id);
 
     if (deleteError) {
@@ -267,3 +400,4 @@ export async function deleteUserAccount(): Promise<{ success: boolean; error?: s
     };
   }
 }
+

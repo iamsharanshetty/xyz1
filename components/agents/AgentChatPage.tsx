@@ -171,8 +171,6 @@ function AgentChatContent({
     // (returning visitor), so React's tree diverges.  Instead we start both sides
     // at `false` and sync from localStorage in a client-only useEffect below.
     const [preChatCompleted, setPreChatCompleted] = useState<boolean>(false)
-    const [visitorName, setVisitorName] = useState('') // eslint-disable-line @typescript-eslint/no-unused-vars
-    const [visitorEmail, setVisitorEmail] = useState('') // eslint-disable-line @typescript-eslint/no-unused-vars
     const [preChatNameInput, setPreChatNameInput] = useState('')
     const [preChatEmailInput, setPreChatEmailInput] = useState('')
     const [preChatError, setPreChatError] = useState('')
@@ -185,10 +183,11 @@ function AgentChatContent({
         if (!email || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) { setPreChatError('Please enter a valid email.'); return }
         setPreChatError('')
         setPreChatSubmitting(true)
-        setVisitorName(name)
-        setVisitorEmail(email)
         try { sessionStorage.setItem(`prechat_done_${agentId}`, '1') } catch { /* ignore */ }
-        setTimeout(() => { setPreChatCompleted(true); setPreChatSubmitting(false) }, 400)
+        setTimeout(() => { 
+            setPreChatCompleted(true); 
+            setPreChatSubmitting(false) 
+        }, 400)
     }
 
     // ── Sync preChatCompleted from localStorage after first client render ─────
@@ -376,7 +375,7 @@ function AgentChatContent({
     // Reactive flag so useChat body always sends the latest known value to the API
     const [hasExternalBookingPage, setHasExternalBookingPage] = useState<boolean>(false);
 
-    const { messages, input, setInput, append, isLoading, data: chatStreamData } = useChat({
+    const { messages, input, setInput, append, status: chatStatus, data: chatStreamData } = useChat({
         api: "/api/v2/chat",
         // hasExternalBookingPage is set by the preload useEffect and tells the
         // backend to give the AI the correct instruction (redirect vs inline form)
@@ -593,11 +592,12 @@ function AgentChatContent({
         if (messages.length > 0) {
             messagesEndRef.current?.scrollIntoView({ block: "end", behavior: "smooth" })
         }
-    }, [messages, isLoading])
+    }, [messages, chatStatus])
 
     const handleSubmit = async (text?: string) => {
         const content = (text ?? input).trim()
-        if (!content || isLoading) return
+        const isChatLoading = chatStatus !== 'ready'
+        if (!content || isChatLoading) return
 
         // Store the user's query for use in onFinish callback
         lastUserQueryRef.current = content;
@@ -1405,7 +1405,7 @@ function AgentChatContent({
                                     <PromptInput
                                         value={input}
                                         onValueChange={setInput}
-                                        isLoading={isLoading}
+                                        isLoading={chatStatus !== 'ready'}
                                         onSubmit={() => handleSubmit()}
                                         className="p-0 border-none bg-transparent shadow-none"
                                     >
@@ -1447,26 +1447,26 @@ function AgentChatContent({
                                                 )}
                                             </div>
                                             <PromptInputActions className="p-0 m-0 flex-shrink-0">
-                                                <PromptInputAction tooltip={isLoading ? 'Thinking…' : 'Send'}>
+                                                <PromptInputAction tooltip={chatStatus !== 'ready' ? 'Thinking…' : 'Send'}>
                                                     <motion.button
                                                         type="button"
                                                         whileHover={{ scale: 1.08 }}
                                                         whileTap={{ scale: 0.92 }}
                                                         onClick={() => handleSubmit()}
-                                                        disabled={!input.trim() && !isLoading}
+                                                        disabled={!input.trim() && chatStatus === 'ready'}
                                                         className="w-10 h-10 rounded-xl flex items-center justify-center border-none outline-none"
                                                         style={{
-                                                            background: !input.trim() && !isLoading
+                                                            background: !input.trim() && chatStatus === 'ready'
                                                                 ? hexWithAlpha(theme.primaryColor, 0.12)
                                                                 : theme.accentGradient,
-                                                            boxShadow: !input.trim() && !isLoading
+                                                            boxShadow: !input.trim() && chatStatus === 'ready'
                                                                 ? 'none'
                                                                 : `0 4px 20px ${hexWithAlpha(theme.primaryColor, 0.5)}`,
-                                                            opacity: !input.trim() && !isLoading ? 0.5 : 1,
+                                                            opacity: !input.trim() && chatStatus === 'ready' ? 0.5 : 1,
                                                             transition: 'all 0.2s ease',
                                                         }}
                                                     >
-                                                        {isLoading
+                                                        {chatStatus !== 'ready'
                                                             ? <div className="w-2.5 h-2.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
                                                             : <Send className="w-4 h-4 text-white" />}
                                                     </motion.button>
@@ -1954,7 +1954,7 @@ function AgentChatContent({
                                     </motion.div>
                                 ))}
 
-                                {isLoading && (messages.length === 0 || messages[messages.length - 1]?.role !== 'assistant' || messages[messages.length - 1]?.content.trim().length === 0) && (
+                                {chatStatus !== 'ready' && (messages.length === 0 || messages[messages.length - 1]?.role !== 'assistant' || messages[messages.length - 1]?.content.trim().length === 0) && (
                                     <motion.div
                                         initial={{ opacity: 0, y: 8 }}
                                         animate={{ opacity: 1, y: 0 }}
@@ -2043,7 +2043,7 @@ function AgentChatContent({
                                     <PromptInput
                                         value={input}
                                         onValueChange={setInput}
-                                        isLoading={isLoading}
+                                        isLoading={chatStatus !== 'ready'}
                                         onSubmit={() => handleSubmit()}
                                         className="p-1.5 gap-0 border-none bg-transparent"
                                     >
@@ -2061,7 +2061,7 @@ function AgentChatContent({
                                         </div>
 
                                         <PromptInputActions className="pb-1.5 pr-1.5 pt-0 justify-end">
-                                            <PromptInputAction tooltip={isLoading ? "Please wait..." : "Send Message"}>
+                                            <PromptInputAction tooltip={chatStatus !== 'ready' ? "Please wait..." : "Send Message"}>
                                                 <motion.div
                                                     whileHover={{ scale: 1.05, filter: "brightness(1.5) saturate(1.2)" }}
                                                     whileTap={{ scale: 0.95 }}
@@ -2071,13 +2071,13 @@ function AgentChatContent({
                                                         size="icon"
                                                         className="h-10 w-10 rounded-[18px] flex items-center justify-center transition-all duration-300 shadow-2xl border-none group"
                                                         onClick={() => handleSubmit()}
-                                                        disabled={!input.trim() && !isLoading}
+                                                        disabled={!input.trim() && chatStatus === 'ready'}
                                                         style={{
-                                                            background: isLoading ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
-                                                            boxShadow: isLoading ? 'none' : `0 0 25px ${hexWithAlpha(theme.primaryColor, 0.6)}`
+                                                            background: chatStatus !== 'ready' ? 'rgba(255,255,255,0.05)' : theme.accentGradient,
+                                                            boxShadow: chatStatus !== 'ready' ? 'none' : `0 0 25px ${hexWithAlpha(theme.primaryColor, 0.6)}`
                                                         }}
                                                     >
-                                                        {isLoading ? (
+                                                        {chatStatus !== 'ready' ? (
                                                             <div className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
                                                         ) : (
                                                             <Send className="w-5 h-5 text-white transition-all duration-300" />
