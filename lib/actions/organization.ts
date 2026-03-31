@@ -469,9 +469,30 @@ export async function removeMember(memberId: string) {
         return { success: false, error: "Permission denied" };
     }
 
-    // Don't allow removing owners
+    // Auth check: Only owners can remove other owners
     if ((member as any).role === 'owner') {
-        return { success: false, error: "Owners cannot be removed" };
+        const isOwner = await checkUserRole((member as any).organization_id, ['owner']);
+        if (!isOwner) {
+            return { success: false, error: "Permission denied. Only an Owner can remove another Owner." };
+        }
+    }
+
+    // Don't allow removing the LAST owner
+    if ((member as any).role === 'owner') {
+        const { count, error: countError } = await supabase
+            .from("organization_members" as any)
+            .select("*", { count: "exact", head: true })
+            .eq("organization_id", (member as any).organization_id)
+            .eq("role", "owner");
+
+        if (countError) {
+            logger.error("Failed to check owner count:", countError);
+            return { success: false, error: "Failed to verify ownership state" };
+        }
+
+        if (count !== null && count <= 1) {
+            return { success: false, error: "The last owner cannot be removed. Please promote another member to owner first or delete the organization." };
+        }
     }
 
     const { error } = await supabase

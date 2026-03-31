@@ -89,8 +89,8 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
     // If we have a link, show the "Copy Link" UI but as a secondary helper, not a warning
     if (generatedLink) {
         return (
-            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px] bg-white dark:bg-zinc-950/80 backdrop-blur-xl border border-zinc-200/50 dark:border-white/10 shadow-xl dark:shadow-purple-500/5 rounded-2xl">
-                <div className="py-6 space-y-4">
+            <Modal isOpen={isOpen} onClose={onClose} title="Invite Sent" className="sm:max-w-[425px] bg-white dark:bg-zinc-950/90 backdrop-blur-2xl border border-zinc-200/50 dark:border-primary/20 shadow-2xl dark:shadow-primary/10 rounded-2xl">
+                <div className="px-6 py-6 space-y-6">
                     {warning ? (
                         <div className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg text-sm text-amber-800 dark:text-amber-400 flex items-start gap-2">
                             <AlertCircle className="h-5 w-5 shrink-0" />
@@ -141,21 +141,21 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
             isOpen={isOpen}
             onClose={onClose}
             title="Invite Team Member"
-            className="sm:max-w-[425px] bg-white dark:bg-zinc-950/80 backdrop-blur-xl border border-zinc-200/50 dark:border-white/10 shadow-xl dark:shadow-purple-500/5 rounded-2xl"
+            className="sm:max-w-[425px] bg-white dark:bg-zinc-950/90 backdrop-blur-2xl border border-zinc-200/50 dark:border-primary/20 shadow-2xl dark:shadow-primary/10 rounded-[28px]"
         >
-            <form onSubmit={handleInvite} className="space-y-4 py-4">
-                <div className="space-y-4">
-                    <div className="space-y-2">
+            <form onSubmit={handleInvite} className="space-y-6 px-6 py-6">
+                <div className="space-y-6">
+                    <div className="space-y-3">
                         <label htmlFor="email" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                             Email Address
                         </label>
-                        <div className="relative">
-                            <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <div className="relative group">
+                            <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             <input
                                 id="email"
                                 type="email"
                                 placeholder="colleague@company.com"
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pl-9 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="flex h-10 w-full rounded-xl border border-input bg-background/50 px-3 py-2 pl-9 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
@@ -163,7 +163,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
                         </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                         <label htmlFor="role" className="text-sm font-medium leading-none">
                             Role
                         </label>
@@ -200,7 +200,7 @@ export function InviteMemberModal({ isOpen, onClose, orgId }: InviteMemberModalP
                     <Button variant="outline" type="button" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={isLoading || status === 'success'}>
+                    <Button type="submit" disabled={isLoading || status === 'success'} className="shadow-lg shadow-primary/20">
                         {isLoading ? "Sending..." : "Send Invitation"}
                     </Button>
                 </div>

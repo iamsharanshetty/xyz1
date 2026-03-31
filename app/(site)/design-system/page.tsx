@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Navbar } from "@/components/Navbar"
 
-export const dynamic = 'force-dynamic'
+// design-system/page.tsx
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import {

@@ -1,5 +1,5 @@
 // tests/unit/agent-settings.test.ts
-// ✅ Tests to ensure schema alignment between TypeScript types and application logic
+// Tests to ensure schema alignment between TypeScript types and application logic
 
 import { describe, it, expect } from 'vitest';
 import {
@@ -12,7 +12,7 @@ import {
   hasCustomSettings,
   getSettingsSummary,
   type AgentSettings,
-} from '@/types/agent';
+} from '../../types/agent';
 
 describe('Agent Settings Schema Alignment', () => {
   // ===== DEFAULT VALUES TESTS =====
@@ -81,7 +81,6 @@ describe('Agent Settings Schema Alignment', () => {
       expect(settings.customInstructions).toBeUndefined();
       expect(settings.webhookUrl).toBeUndefined();
       expect(settings.crmType).toBeUndefined();
-      expect(settings.notificationEmail).toBeUndefined();
     });
   });
 
@@ -122,7 +121,7 @@ describe('Agent Settings Schema Alignment', () => {
       
       const validation = validateAgentSettings(invalidSettings);
       expect(validation.valid).toBe(false);
-      expect(validation.errors.some(e => e.includes('URL'))).toBe(true);
+      expect(validation.errors.some((e: string) => e.includes('URL'))).toBe(true);
     });
 
     it('enforces name length constraints', () => {
@@ -135,7 +134,7 @@ describe('Agent Settings Schema Alignment', () => {
       });
       
       expect(validation.valid).toBe(false);
-      expect(validation.errors.some(e => e.includes('Name'))).toBe(true);
+      expect(validation.errors.some((e: string) => e.includes('Name'))).toBe(true);
     });
 
     it('enforces persona length constraints', () => {
@@ -225,27 +224,17 @@ describe('Agent Settings Schema Alignment', () => {
       });
       
       expect(validation.valid).toBe(false);
-      expect(validation.errors.some(e => e.includes('webhook'))).toBe(true);
+      expect(validation.errors.some((e: string) => e.includes('webhook'))).toBe(true);
     });
 
-    it('validates notification email format if provided', () => {
+    it('rejects invalid tone length', () => {
       const validation = validateAgentSettings({
         url: 'https://test.com',
-        notificationEmail: 'not-an-email',
+        tone: 'A',
       });
       
       expect(validation.valid).toBe(false);
-      expect(validation.errors.some(e => e.includes('email'))).toBe(true);
-    });
-
-    it('accepts valid email format', () => {
-      const validation = validateAgentSettings({
-        url: 'https://test.com',
-        notificationEmail: 'test@example.com',
-      });
-      
-      // Should not have email error (may have other errors due to missing fields)
-      expect(validation.errors.some(e => e.includes('email'))).toBe(false);
+      expect(validation.errors.some((e: string) => e.includes('Tone'))).toBe(true);
     });
   });
 
@@ -370,7 +359,7 @@ describe('Agent Settings Schema Alignment', () => {
       
       const summary = getSettingsSummary(settings);
       
-      expect(summary.some(s => s.includes('Custom instructions'))).toBe(true);
+      expect(summary.some((s: string) => s.includes('Custom instructions'))).toBe(true);
     });
 
     it('mentions webhook when configured', () => {
@@ -380,7 +369,7 @@ describe('Agent Settings Schema Alignment', () => {
       
       const summary = getSettingsSummary(settings);
       
-      expect(summary.some(s => s.includes('Webhook'))).toBe(true);
+      expect(summary.some((s: string) => s.includes('Webhook'))).toBe(true);
     });
 
     it('mentions CRM integration when configured', () => {
@@ -390,7 +379,7 @@ describe('Agent Settings Schema Alignment', () => {
       
       const summary = getSettingsSummary(settings);
       
-      expect(summary.some(s => s.includes('HUBSPOT'))).toBe(true);
+      expect(summary.some((s: string) => s.includes('HUBSPOT'))).toBe(true);
     });
   });
 

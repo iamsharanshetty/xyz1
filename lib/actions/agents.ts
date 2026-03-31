@@ -87,7 +87,6 @@ function parseAgentSettings(settings: Json): AgentSettings {
     webhookUrl: settingsObj.webhookUrl ?? defaults.webhookUrl,
     crmEnabled: settingsObj.crmEnabled ?? defaults.crmEnabled,
     crmType: (settingsObj.crmType as "hubspot" | "salesforce" | undefined) ?? defaults.crmType,
-    notificationEmail: settingsObj.notificationEmail ?? defaults.notificationEmail,
     // ── Interface Customization ──
     displayName: settingsObj.displayName ?? defaults.displayName,
     welcomeMessage: settingsObj.welcomeMessage ?? defaults.welcomeMessage,
@@ -542,10 +541,6 @@ export async function createAgent(data: {
     return { success: false, error: "Custom instructions are too short (min 20 characters)" };
   }
 
-  if (data.settings?.notificationEmail && !isValidEmail(data.settings.notificationEmail)) {
-    return { success: false, error: "Invalid notification email address" };
-  }
-
   if (data.settings?.webhookUrl) {
     try {
       validateAndSanitizeUrl(data.settings.webhookUrl);
@@ -747,10 +742,6 @@ export async function updateAgentSettings(
     return { success: false, error: "Custom instructions are too short (min 20 characters)" };
   }
 
-  if (settings?.notificationEmail !== undefined && !isValidEmail(settings.notificationEmail)) {
-    return { success: false, error: "Invalid notification email address" };
-  }
-
   if (settings?.webhookUrl) {
     try {
       validateAndSanitizeUrl(settings.webhookUrl);
@@ -898,10 +889,6 @@ export async function updateAgent(
 
   if (data.settings?.customInstructions !== undefined && !isValidInstructions(data.settings.customInstructions)) {
     return { success: false, error: "Custom instructions are too short (min 20 characters)" };
-  }
-
-  if (data.settings?.notificationEmail !== undefined && !isValidEmail(data.settings.notificationEmail)) {
-    return { success: false, error: "Invalid notification email address" };
   }
 
   if (data.settings?.webhookUrl) {

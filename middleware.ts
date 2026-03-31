@@ -43,26 +43,24 @@ export async function middleware(request: NextRequest) {
         }
     );
 
-    // Refresh session if expired - required for Server Components
-    // https://supabase.com/docs/guides/auth/server-side/nextjs
-    const {
-        data: { user },
-        error,
-    } = await supabase.auth.getUser()
-
     // Protect /dashboard routes and other protected areas
     const protectedPaths = ["/dashboard", "/onboarding", "/agent-setup"];
     const isProtected = protectedPaths.some((path) => request.nextUrl.pathname.startsWith(path));
     const isPreview = request.nextUrl.pathname.match(/^\/dashboard\/agent\/[^/]+\/preview(\/.*)?$/);
 
     if (isProtected && !isPreview) {
+        // Refresh session if expired - required for Server Components
+        // https://supabase.com/docs/guides/auth/server-side/nextjs
+        const {
+            data: { user },
+            error,
+        } = await supabase.auth.getUser()
+
         if (!user || user.is_anonymous) {
             console.log(`[Middleware] Blocking ${user?.is_anonymous ? 'anonymous ' : ''}access to protected path: ${request.nextUrl.pathname}`);
             const loginUrl = new URL("/login", request.url);
             loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
             return NextResponse.redirect(loginUrl);
-        } else {
-            // User is authenticated and allowed to proceed
         }
     }
 

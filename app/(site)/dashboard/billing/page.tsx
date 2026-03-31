@@ -3,7 +3,7 @@ import { getProfile } from "@/lib/actions/agents";
 import RealtimeBilling from "@/components/billing/RealtimeBilling";
 import { createClient } from "@/lib/supabase/server";
 
-export const dynamic = 'force-dynamic';
+// billing/page.tsx
 
 export default async function BillingPage() {
     const supabase = await createClient();

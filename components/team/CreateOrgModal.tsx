@@ -49,20 +49,20 @@ export function CreateOrgModal({ isOpen, onClose }: CreateOrgModalProps) {
             isOpen={isOpen}
             onClose={onClose}
             title="Create New Team"
-            className="sm:max-w-[425px] !border-purple-500/20 shadow-2xl shadow-purple-500/10"
+            className="sm:max-w-[425px] bg-white dark:bg-zinc-950/90 backdrop-blur-2xl border border-zinc-200/50 dark:border-primary/20 shadow-2xl dark:shadow-primary/10 rounded-[28px]"
         >
-            <form onSubmit={handleCreate} className="space-y-4 py-4">
-                <div className="space-y-4">
-                    <div className="space-y-2">
+            <form onSubmit={handleCreate} className="space-y-6 px-6 py-6">
+                <div className="space-y-6">
+                    <div className="space-y-3">
                         <label htmlFor="teamName" className="text-sm font-medium leading-none">
                             Team Name
                         </label>
-                        <div className="relative">
-                            <Users className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <div className="relative group">
+                            <Users className="absolute left-3 top-4 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors z-10" />
                             <Input
                                 id="teamName"
                                 placeholder="Acme Inc."
-                                className="pl-9"
+                                className="pl-9 bg-background/50 focus-visible:ring-primary/50 transition-all rounded-xl h-12"
                                 value={teamName}
                                 onChange={(e) => setTeamName(e.target.value)}
                                 required
@@ -76,11 +76,11 @@ export function CreateOrgModal({ isOpen, onClose }: CreateOrgModalProps) {
                     </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-4">
-                    <Button variant="outline" type="button" onClick={onClose} disabled={isLoading}>
+                <div className="flex justify-end gap-3 pt-2">
+                    <Button variant="outline" type="button" onClick={onClose} disabled={isLoading} className="rounded-xl">
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={isLoading || !teamName.trim()}>
+                    <Button type="submit" disabled={isLoading || !teamName.trim()} className="shadow-lg shadow-primary/20 rounded-xl">
                         {isLoading ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...

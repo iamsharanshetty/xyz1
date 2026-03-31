@@ -147,10 +147,6 @@ async function agentsPostHandler(request: NextRequest) {
       throw new ValidationError("Custom instructions are too short (min 20 characters)");
     }
 
-    if (body.notificationEmail && !isValidEmail(body.notificationEmail)) {
-      throw new ValidationError("Invalid notification email format");
-    }
-
     try {
       validateAndSanitizeUrl(body.websiteUrl);
     } catch (urlErr: any) {

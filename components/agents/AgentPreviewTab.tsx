@@ -40,7 +40,7 @@ export function AgentPreviewTab({ agent }: AgentPreviewTabProps) {
     const [faviconError, setFaviconError] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    const { messages, isLoading, error, append, reload } = useChat({
+    const { messages, status, error, append, reload } = useChat({
         api: "/api/v2/chat",
         body: { agentId: agent.id },
         onError: (err: Error) => {
@@ -54,7 +54,8 @@ export function AgentPreviewTab({ agent }: AgentPreviewTabProps) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!input.trim() || isLoading) return;
+        const isChatLoading = status !== 'ready';
+        if (!input.trim() || isChatLoading) return;
         append({ role: "user", content: input });
         setInput("");
     };
@@ -205,7 +206,7 @@ export function AgentPreviewTab({ agent }: AgentPreviewTabProps) {
                             </div>
                         ))}
 
-                        {isLoading && (messages.length === 0 || messages[messages.length - 1]?.role !== "assistant" || !messages[messages.length - 1]?.content) && (
+                        {status !== 'ready' && (messages.length === 0 || messages[messages.length - 1]?.role !== "assistant" || !messages[messages.length - 1]?.content) && (
                             <div className="flex w-full justify-start">
                                 <div className="w-6 h-6 rounded-full mr-2 flex items-center justify-center shrink-0 mt-1" style={bgPrimary}>
                                     <MessageCircle className="w-3 h-3 text-white" />
@@ -232,11 +233,11 @@ export function AgentPreviewTab({ agent }: AgentPreviewTabProps) {
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
                                 placeholder="Type a message..."
-                                disabled={isLoading}
+                                disabled={status !== 'ready'}
                             />
                             <button
                                 type="submit"
-                                disabled={isLoading || !input.trim()}
+                                disabled={status !== 'ready' || !input.trim()}
                                 className="p-2.5 rounded-full text-white shadow-md disabled:opacity-40 hover:opacity-90 transition-all active:scale-95"
                                 style={bgPrimary}
                             >

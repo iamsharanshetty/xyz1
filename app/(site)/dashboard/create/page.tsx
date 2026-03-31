@@ -97,7 +97,7 @@ function CreateAgentPageContent() {
     enabled: !!currentJobId,
     onUpdate: (payload) => {
       const newData = payload.new as any;
-      console.log("⚡ Realtime Update:", newData);
+      console.log("Realtime Update:", newData);
 
       if (newData.total_pages > 0) {
         // Calculate progress based on scraping + processing

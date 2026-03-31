@@ -78,10 +78,6 @@ export interface AgentSettings {
   crmEnabled?: boolean; // Enable CRM sync (default: false)
   crmType?: "hubspot" | "salesforce"; // CRM platform (default: undefined)
 
-  // Email (deprecated - use webhooks instead)
-  notificationEmail?: string; // Email for notifications (validated if provided)
-  sendLeads?: boolean; // Automatically forward leads to webhook (default: false)
-
   // ===== APPOINTMENT BOOKING =====
   calendarUrl?: string;             // External calendar booking URL (e.g. Cal.com)
   appointmentEnabled?: boolean;     // Show inline booking form in chat (default: false)
@@ -169,9 +165,6 @@ export const AGENT_SETTINGS_CONSTRAINTS = {
   },
   webhookUrl: {
     mustBeValidUrl: true,
-  },
-  notificationEmail: {
-    mustBeValidEmail: true,
   },
 } as const;
 
@@ -627,13 +620,6 @@ export const validateAgentSettings = (
   }
 
   // ===== EMAIL VALIDATION =====
-  if (settings.notificationEmail) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(settings.notificationEmail)) {
-      errors.push("Invalid notification email format");
-    }
-  }
-
   return {
     valid: errors.length === 0,
     errors,

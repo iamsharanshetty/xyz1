@@ -2,7 +2,7 @@ import TeamPageClient from "@/components/team/TeamPageClient";
 import { getOrganizationDetails } from "@/lib/actions/organization";
 import { createClient } from "@/lib/supabase/server";
 
-export const dynamic = 'force-dynamic';
+// team/page.tsx
 
 export default async function TeamPage() {
     const supabase = await createClient();

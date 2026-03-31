@@ -130,7 +130,7 @@ export class ContentTester {
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : "Unknown error";
       result.errors.push(errorMsg);
-      console.error(`❌ Error testing ${testCase.url}:`, errorMsg);
+      console.error(`Error testing ${testCase.url}:`, errorMsg);
     } finally {
       result.duration = Date.now() - startTime;
     }
@@ -172,7 +172,7 @@ export class ContentTester {
     console.log(`\n${"-".repeat(60)}`);
     console.log(`TEST RESULT: ${result.url}`);
     console.log(`${"-".repeat(60)}`);
-    console.log(`Status: ${result.success ? "✓ PASS" : "✗ FAIL"}`);
+    console.log(`Status: ${result.success ? "PASS" : "FAIL"}`);
     console.log(`Tech Stack: ${result.techStack}`);
     console.log(`Pages Scraped: ${result.pagesScraped}`);
     console.log(`Total Words: ${result.totalWords.toLocaleString()}`);
@@ -216,8 +216,8 @@ export class ContentTester {
     console.log("OVERALL TEST SUMMARY");
     console.log("=".repeat(60));
     console.log(`Total Tests: ${results.length}`);
-    console.log(`Successful: ${successful} ✓`);
-    console.log(`Failed: ${failed} ✗`);
+    console.log(`Successful: ${successful}`);
+    console.log(`Failed: ${failed}`);
     console.log(
       `Success Rate: ${((successful / results.length) * 100).toFixed(1)}%`
     );

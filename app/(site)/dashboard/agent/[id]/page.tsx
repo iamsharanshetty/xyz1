@@ -17,7 +17,7 @@ import { MissingContextTab } from "@/components/agents/MissingContextTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { cn } from "@/lib/utils";
 
-export const dynamic = 'force-dynamic';
+// agent/[id]/page.tsx
 export const revalidate = 0;
 
 interface PageProps {

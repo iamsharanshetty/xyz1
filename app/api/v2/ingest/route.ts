@@ -102,7 +102,7 @@ async function ingestPostHandler(request: NextRequest) {
     try {
       // DEVELOPMENT BYPASS: Run directly if in dev mode
       if (process.env.NODE_ENV === "development") {
-        logger.info("⚠️ DEV MODE: Running ingestion directly (skipping Trigger.dev queue)");
+        logger.info("DEV MODE: Running ingestion directly (skipping Trigger.dev queue)");
 
         const mockId = `dev_job_${Date.now()}`;
 

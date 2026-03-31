@@ -387,7 +387,7 @@ export class ComprehensiveTester {
         message: errorMsg,
         timestamp: new Date().toISOString(),
       });
-      console.error("❌ Test failed:", errorMsg);
+      console.error("Test failed:", errorMsg);
     }
 
     result.duration = Date.now() - startTime;
@@ -452,7 +452,7 @@ export class ComprehensiveTester {
     console.log(`\n${"-".repeat(70)}`);
     console.log(`TEST RESULT: ${result.url}`);
     console.log(`${"-".repeat(70)}`);
-    console.log(`Status: ${result.success ? "✅ PASS" : "❌ FAIL"}`);
+    console.log(`Status: ${result.success ? "PASS" : "FAIL"}`);
     console.log(`Tech Stack: ${result.techStack} (${result.renderingType})`);
     console.log(`Scraper Used: ${result.scraperUsed}`);
     console.log(`\nPages:`);
@@ -499,7 +499,7 @@ export class ComprehensiveTester {
     }
 
     if (result.errors.length > 0) {
-      console.log(`\n❌ Errors (${result.errors.length}):`);
+      console.log(`\nErrors (${result.errors.length}):`);
       result.errors.forEach((error, i) => {
         console.log(`  ${i + 1}. [${error.type}] ${error.message}`);
       });
@@ -520,7 +520,7 @@ export class ComprehensiveTester {
    */
   async runAllTests(): Promise<DetailedTestResult[]> {
     console.log("\n" + "=".repeat(70));
-    console.log("🚀 COMPREHENSIVE CONTENT PARSER TEST SUITE");
+    console.log("COMPREHENSIVE CONTENT PARSER TEST SUITE");
     console.log(
       `Testing ${COMPREHENSIVE_TEST_WEBSITES.length} websites with different tech stacks`
     );
@@ -583,8 +583,8 @@ export class ComprehensiveTester {
 
     console.log(`\n📈 Overall Statistics:`);
     console.log(`  Total Tests: ${results.length}`);
-    console.log(`  Successful: ${successful} ✅`);
-    console.log(`  Failed: ${failed} ❌`);
+    console.log(`  Successful: ${successful}`);
+    console.log(`  Failed: ${failed}`);
     console.log(
       `  Success Rate: ${((successful / results.length) * 100).toFixed(1)}%`
     );

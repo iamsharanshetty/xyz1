@@ -67,8 +67,8 @@ export async function GET(request: NextRequest) {
       url.replace("://", "://www."),
     ];
 
-    console.log("🔍 Checking embeddings for:", url);
-    console.log("   Testing variations:", urlVariations);
+    console.log("Checking embeddings for:", url);
+    console.log("Testing variations:", urlVariations);
 
     // Check each variation
     const variationResults = await Promise.all(
@@ -132,12 +132,12 @@ export async function GET(request: NextRequest) {
     const recommendations: string[] = [];
 
     if (totalFound === 0) {
-      recommendations.push("❌ No embeddings found - run website ingestion");
+      recommendations.push("No embeddings found - run website ingestion");
       recommendations.push(
         "Run: POST /api/v2/ingest with { url: '" + url + "', useBrowser: true }"
       );
     } else if (bestMatch && bestMatch.variant !== url) {
-      recommendations.push("⚠️ URL mismatch detected");
+      recommendations.push("URL mismatch detected");
       recommendations.push(`Database has: ${bestMatch.variant}`);
       recommendations.push(`You searched: ${url}`);
       recommendations.push("Normalize URLs during ingestion to avoid this");
@@ -148,7 +148,7 @@ export async function GET(request: NextRequest) {
         searchTest.topScores.reduce((a: number, b: number) => a + b, 0) /
         searchTest.topScores.length;
       if (avgScore < 0.3) {
-        recommendations.push("⚠️ Low similarity scores detected");
+        recommendations.push("Low similarity scores detected");
         recommendations.push(
           "Consider lowering matchThreshold in agent settings"
         );
@@ -157,7 +157,7 @@ export async function GET(request: NextRequest) {
           searchTest.topScores.map((s: number) => s.toFixed(3)).join(", ")
         );
       } else {
-        recommendations.push("✅ Similarity scores look good!");
+        recommendations.push("Similarity scores look good!");
         recommendations.push(
           "Scores: " +
           searchTest.topScores.map((s: number) => s.toFixed(3)).join(", ")
@@ -191,7 +191,7 @@ export async function GET(request: NextRequest) {
             "3. Verify SQL migrations were applied",
           ]
           : [
-            "1. Embeddings exist ✓",
+            "1. Embeddings exist",
             "2. Try lowering similarity threshold",
             "3. Test with: /api/debug/embeddings?url=" +
             url +
