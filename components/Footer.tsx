@@ -5,71 +5,60 @@ import { Facebook, Instagram, Linkedin } from 'lucide-react';
 
 export function Footer() {
     return (
-        <footer className="relative overflow-hidden" style={{
-            background: 'linear-gradient(180deg, rgba(6,2,18,0) 0%, rgba(6,2,18,0.95) 30%, #060212 100%)',
-        }}>
-
-
-            {/* Very faint ambient orb so it doesn't look flat */}
+        <footer className="relative overflow-hidden bg-background">
+            {/* Fading purple glow divider — the only visual separator needed */}
             <div
-                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[80px] pointer-events-none"
+                className="absolute inset-x-0 top-0 h-px"
                 style={{
-                    background: 'radial-gradient(ellipse, rgba(139,92,246,0.06) 0%, transparent 70%)',
+                    background:
+                        'linear-gradient(to right, transparent 0%, rgba(168,85,247,0.0) 10%, rgba(168,85,247,0.4) 35%, rgba(200,100,255,0.6) 50%, rgba(168,85,247,0.4) 65%, rgba(168,85,247,0.0) 90%, transparent 100%)',
+                    boxShadow: '0 0 8px 1px rgba(168,85,247,0.15)',
                 }}
             />
 
-            <div className="relative z-10 container mx-auto px-6 py-6 flex flex-col md:flex-row items-center justify-between gap-4">
-                <div className="flex flex-col md:flex-row items-center gap-4">
-                    <p className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <div className="relative z-10 container mx-auto px-6 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
+                {/* Left */}
+                <div className="flex flex-col md:flex-row items-center gap-3">
+                    <p className="text-xs font-medium text-muted-foreground/60 tracking-wide select-none">
                         © {new Date().getFullYear()} Alenta AI. All rights reserved.
                     </p>
-                    <div className="hidden md:block w-px h-3 bg-white/10" />
+                    <div className="hidden md:block w-px h-3 bg-border/40" />
                     <Link
                         href="/blog/affiliate-guide"
-                        className="text-xs font-medium hover:text-white transition-colors"
-                        style={{ color: 'rgba(255,255,255,0.35)' }}
+                        className="text-xs font-medium text-muted-foreground/60 hover:text-foreground transition-colors duration-200"
                     >
                         Affiliate Guide
                     </Link>
                 </div>
 
-                {/* Social icons */}
-                <div className="flex items-center gap-4">
+                {/* Right: social icons */}
+                <div className="flex items-center gap-5">
                     <Link
                         href="https://www.facebook.com/share/1GqbhJJgHh/"
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Facebook"
-                        className="transition-all duration-200 hover:scale-110"
-                        style={{ color: 'rgba(255,255,255,0.35)' }}
-                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.color = '#1877f2'}
-                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.color = 'rgba(255,255,255,0.35)'}
+                        className="text-muted-foreground/40 hover:text-[#1877f2] transition-all duration-200 hover:scale-110"
                     >
-                        <Facebook className="w-5 h-5" />
+                        <Facebook className="w-4 h-4" />
                     </Link>
                     <Link
                         href="https://www.instagram.com/alentainc/"
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Instagram"
-                        className="transition-all duration-200 hover:scale-110"
-                        style={{ color: 'rgba(255,255,255,0.35)' }}
-                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.color = '#e1306c'}
-                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.color = 'rgba(255,255,255,0.35)'}
+                        className="text-muted-foreground/40 hover:text-[#e1306c] transition-all duration-200 hover:scale-110"
                     >
-                        <Instagram className="w-5 h-5" />
+                        <Instagram className="w-4 h-4" />
                     </Link>
                     <Link
                         href="https://www.linkedin.com/company/alentainc/"
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="LinkedIn"
-                        className="transition-all duration-200 hover:scale-110"
-                        style={{ color: 'rgba(255,255,255,0.35)' }}
-                        onMouseEnter={e => (e.currentTarget as HTMLAnchorElement).style.color = '#0a66c2'}
-                        onMouseLeave={e => (e.currentTarget as HTMLAnchorElement).style.color = 'rgba(255,255,255,0.35)'}
+                        className="text-muted-foreground/40 hover:text-[#0a66c2] transition-all duration-200 hover:scale-110"
                     >
-                        <Linkedin className="w-5 h-5" />
+                        <Linkedin className="w-4 h-4" />
                     </Link>
                 </div>
             </div>

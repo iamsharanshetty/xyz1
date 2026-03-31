@@ -172,37 +172,36 @@
 }
 
 :root {
-  /* Premium Light Mode */
-  --background: 266 21% 94%;
-  /* #eeebf2 */
-  --foreground: 0 0% 2%;
-  /* #050505 */
+  /* Premium Light Mode — clean white base */
+  --background: 0 0% 100%;
+  /* pure white */
+  --foreground: 224 71% 4%;
+  /* near black with blue tint */
 
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 2%;
+  --card-foreground: 224 71% 4%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 2%;
+  --popover-foreground: 224 71% 4%;
 
   --primary: 273 65% 51%;
-  /* #8C36D1 */
-  /* Vibrant Electric Violet */
+  /* #8C36D1 Vibrant Electric Violet */
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 240 5% 96%;
-  --secondary-foreground: 240 6% 10%;
+  --secondary: 220 14% 96%;
+  --secondary-foreground: 220 9% 15%;
 
-  --muted: 240 5% 96%;
-  --muted-foreground: 240 4% 46%;
+  --muted: 220 14% 96%;
+  --muted-foreground: 220 9% 46%;
 
-  --accent: 240 5% 96%;
-  --accent-foreground: 240 6% 10%;
+  --accent: 220 14% 96%;
+  --accent-foreground: 220 9% 15%;
 
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 0 0% 98%;
 
-  --border: 240 6% 90%;
-  --input: 240 6% 90%;
+  --border: 220 13% 91%;
+  --input: 220 13% 91%;
   --ring: 273 65% 51%;
   /* #8C36D1 */
 
