@@ -273,6 +273,16 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
 
     return (
         <div className="relative h-screen bg-background flex flex-col transition-colors selection:bg-primary/30 overflow-hidden">
+            {/* Subtle radial glow: purple center, fades out — works in both light & dark */}
+            <div
+                className="pointer-events-none absolute inset-0 z-0"
+                style={{
+                    background: [
+                        'radial-gradient(ellipse 70% 55% at 50% 0%, hsl(273 65% 51% / 0.12) 0%, transparent 70%)',
+                        'radial-gradient(ellipse 40% 30% at 50% 100%, hsl(273 65% 51% / 0.06) 0%, transparent 70%)',
+                    ].join(', '),
+                }}
+            />
             <Navbar forceScrolled={messages.length > 0} />
 
             <AnimatedGridPattern
@@ -314,25 +324,36 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                                 transition={{ duration: 0.5, ease: "easeInOut" }}
                                 className="text-center space-y-5 mb-12"
                             >
-                                {/* Subtle glow effect */}
-                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-primary/10 blur-[100px] rounded-full -z-10 pointer-events-none" />
+                                {/* Purple glow orb behind title */}
+                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-primary/8 dark:bg-primary/10 blur-[120px] rounded-full -z-10 pointer-events-none" />
 
                                 <motion.div
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     transition={{ delay: 0.1, duration: 0.5, ease: "easeOut" }}
                                 >
-                                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-semibold tracking-tight text-foreground whitespace-nowrap">
-                                        Type in Your Website's URL
+                                    <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-foreground">
+                                        Type in Your{" "}
+                                        <span
+                                            style={{
+                                                background: 'linear-gradient(135deg, hsl(273 65% 51%), hsl(300 70% 60%))',
+                                                WebkitBackgroundClip: 'text',
+                                                WebkitTextFillColor: 'transparent',
+                                                backgroundClip: 'text',
+                                            }}
+                                        >
+                                            Website's URL
+                                        </span>
                                     </h1>
                                 </motion.div>
                                 <motion.div
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     transition={{ delay: 0.2, duration: 0.5, ease: "easeOut" }}
-                                    className="mt-6 text-lg md:text-xl text-muted-foreground font-normal max-w-2xl mx-auto leading-relaxed"
+                                    className="mt-4 text-lg md:text-xl text-muted-foreground font-normal max-w-2xl mx-auto leading-relaxed"
                                 >
-                                    And watch how Alenta turns your dead website into a <span className="font-medium text-foreground">LIVE AGENT</span>
+                                    And watch how Alenta turns your dead website into a{" "}
+                                    <span className="font-semibold text-foreground tracking-wide">LIVE AGENT</span>
                                 </motion.div>
                             </motion.div>
                         )}
@@ -441,7 +462,7 @@ Keep responses concise, friendly, and focused on helping them understand how Ale
                     {/* Search Box / Input Area */}
                     <div className={cn(
                         "w-full transition-all duration-500 z-50 px-6",
-                        messages.length > 0 && "fixed bottom-0 left-0 right-0 py-4 bg-gradient-to-t from-white dark:from-black via-white/80 dark:via-black/80 to-transparent flex justify-center"
+                        messages.length > 0 && "fixed bottom-0 left-0 right-0 py-4 bg-gradient-to-t from-background via-background/90 to-transparent flex justify-center"
                     )}>
                         <motion.div
                             layout
