@@ -440,22 +440,22 @@ function CreateAgentPageContent() {
   });
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-4rem)] animate-in fade-in duration-500 py-4">
+    <div className="flex-1 flex flex-col items-center justify-center animate-in fade-in duration-500 py-4 w-full">
 
       {/* Step 1: Input */}
       {step === "input" && (
-        <div className="w-full max-w-6xl space-y-10 text-center">
-          <div className="space-y-4">
-            <h1 className="text-5xl font-bold tracking-tight sm:text-6xl text-foreground">
+        <div className="w-full max-w-6xl space-y-4 text-center">
+          <div className="space-y-1">
+            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl text-foreground">
               Create New Agent
             </h1>
-            <p className="text-lg text-muted-foreground max-w-xl mx-auto leading-relaxed">
-              Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
+            <p className="text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
+              Enter your website URL to generate your custom AI agent.
             </p>
           </div>
 
           <Card className="border border-border/60 shadow-xl bg-card/95 backdrop-blur-xl overflow-hidden">
-            <CardContent className="p-10 space-y-8">
+            <CardContent className="p-6 space-y-6">
 
               {/* Limit reached warning */}
               {!isCheckingLimit && creationStatus && !creationStatus.allowed && (
@@ -478,7 +478,7 @@ function CreateAgentPageContent() {
               )}
 
               {/* Website URL */}
-              <div className="space-y-3 text-left">
+              <div className="space-y-2 text-left">
                 <label htmlFor="website-url" className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-primary" />
                   Website URL
@@ -501,7 +501,7 @@ function CreateAgentPageContent() {
               </div>
 
               {/* Agent Personality */}
-              <div className="space-y-4 text-left">
+              <div className="space-y-3 text-left">
                 <label className="text-sm font-semibold text-foreground flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-primary" />
                   Agent Personality
@@ -509,7 +509,7 @@ function CreateAgentPageContent() {
                 <RadioGroup
                   value={selectedRole}
                   onValueChange={(value) => setSelectedRole(value as AgentRole)}
-                  className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                   disabled={isLoading}
                 >
                   {AGENT_ROLES.map((role) => {
@@ -523,7 +523,7 @@ function CreateAgentPageContent() {
                         key={role.id}
                         htmlFor={role.id}
                         className={cn(
-                          "relative flex flex-col gap-3 rounded-2xl border-2 p-5 cursor-pointer transition-all duration-300 hover:scale-[1.02] select-none group",
+                          "relative flex flex-col gap-3 rounded-2xl border-2 p-4 cursor-pointer transition-all duration-300 hover:scale-[1.02] select-none group",
                           selectedRole === role.id
                             ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
                             : "border-border bg-background hover:border-primary/30 hover:bg-accent/50"
@@ -565,7 +565,7 @@ function CreateAgentPageContent() {
                     transition={{ duration: 0.3, ease: "easeOut" }}
                     className="overflow-hidden"
                   >
-                    <div className="mt-4 rounded-2xl border-2 border-primary/20 bg-primary/5 p-6 space-y-5">
+                    <div className="mt-4 rounded-2xl border-2 border-primary/20 bg-primary/5 p-4 space-y-4">
                       <div className="flex items-center gap-2.5 mb-2">
                         <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
                           <Sparkles className="w-4 h-4 text-primary" />
@@ -661,9 +661,9 @@ function CreateAgentPageContent() {
       {/* Step 2: Generating */}
       {step === "generating" && (
         <div className="w-full max-w-7xl px-4 animate-in fade-in zoom-in duration-500">
-          <div className="grid lg:grid-cols-2 gap-12 items-start">
-            {/* Left: Progress Card */}
-            <div className="w-full space-y-4">
+          <div className="flex justify-center items-center py-6">
+            {/* Progress Card */}
+            <div className="w-full max-w-2xl space-y-4">
               <Card className="border-0 bg-card/50 backdrop-blur-xl shadow-2xl p-6 relative overflow-hidden">
                 {/* Visual background glow */}
                 <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/10 blur-[100px] rounded-full" />
@@ -685,7 +685,7 @@ function CreateAgentPageContent() {
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="space-y-6 relative z-10">
+                <CardContent className="space-y-4 relative z-10">
                   {/* Large Progress Display */}
                   <div className="flex flex-col items-center justify-center space-y-2">
                     <div className="relative">
@@ -820,11 +820,6 @@ function CreateAgentPageContent() {
                 </CardContent>
               </Card>
             </div>
-
-            {/* Right: Scraping Simulation */}
-            <div className="w-full sticky top-8">
-              <ScrapingSimulation url={url} progress={realProgress} pagesScraped={pagesScraped} />
-            </div>
           </div>
 
           <style jsx global>{`
@@ -838,16 +833,16 @@ function CreateAgentPageContent() {
 
       {/* Step 3: Settings/Success */}
       {step === "settings" && analysisResult && (
-        <div className="w-full max-w-4xl space-y-8">
-          <div className="text-center space-y-2">
-            <h2 className="text-3xl font-bold">Agent Ready!</h2>
-            <p className="text-muted-foreground">We've successfully trained your agent on {url}</p>
+        <div className="w-full max-w-4xl space-y-6">
+          <div className="text-center space-y-1">
+            <h2 className="text-2xl font-bold">Agent Ready!</h2>
+            <p className="text-sm text-muted-foreground">We've successfully trained your agent on {url}</p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
-            <Card className="border-purple-500/20 bg-card/30 backdrop-blur-sm shadow-xl shadow-purple-500/10 flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
+            <Card className="border-purple-500/20 bg-card/30 backdrop-blur-sm shadow-xl shadow-purple-500/10 flex flex-col items-center justify-center p-6 text-center relative overflow-hidden group">
               <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-emerald-500/5 opacity-50" />
-              <CardContent className="relative flex flex-col items-center justify-center space-y-6 py-8">
+              <CardContent className="relative flex flex-col items-center justify-center space-y-4 py-4">
                 <motion.div
                   initial={{ scale: 0.5, opacity: 0, y: 20 }}
                   animate={{
@@ -888,7 +883,7 @@ function CreateAgentPageContent() {
             </Card>
 
             <Card className="border-purple-500/20 bg-card shadow-sm shadow-purple-500/5 h-full flex flex-col justify-center">
-              <CardContent className="p-8 space-y-6">
+              <CardContent className="p-6 space-y-4">
                 <div className="space-y-2">
                   <h3 className="font-semibold text-lg">What's Next?</h3>
                   <p className="text-sm text-muted-foreground">Your agent is live in sandbox mode. You can now customize its behavior, add more knowledge, or integrate it into your site.</p>
@@ -970,102 +965,6 @@ function CreateAgentPageContent() {
   );
 }
 
-function ScrapingSimulation({ url, progress, pagesScraped }: { url: string, progress: number, pagesScraped: number }) {
-  const [activeLines, setActiveLines] = React.useState<number[]>([]);
-  const [currentPath, setCurrentPath] = React.useState("/");
-
-  // Simulated paths based on URL
-  const paths = ["/", "/about", "/pricing", "/blog", "/contact", "/features", "/services", "/team", "/faq", "/docs"];
-
-  React.useEffect(() => {
-    const interval = setInterval(() => {
-      // Simulate random lines of "code" being scraped/highlighted
-      const numLines = Math.floor(Math.random() * 5) + 3;
-      const newLines = Array.from({ length: numLines }, () => Math.floor(Math.random() * 20));
-      setActiveLines(newLines);
-
-      // Randomly change path
-      if (Math.random() > 0.7) {
-        setCurrentPath(paths[Math.floor(Math.random() * paths.length)]);
-      }
-    }, 800);
-    return () => clearInterval(interval);
-  }, []);
-
-  return (
-    <div className="relative group p-px rounded-2xl overflow-hidden bg-slate-900 shadow-2xl border border-white/10">
-      {/* Live Border Beam Effect */}
-      <motion.div
-        className="absolute inset-0 z-0 bg-[conic-gradient(from_0deg,transparent_0%,transparent_30%,#10b981_50%,transparent_70%,transparent_100%)] opacity-40 group-hover:opacity-100 transition-opacity duration-500"
-        animate={{ rotate: 360 }}
-        transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
-        style={{ width: '200%', height: '200%', left: '-50%', top: '-50%' }}
-      />
-      
-      <Card className="relative z-10 border-0 bg-slate-950 overflow-hidden rounded-2xl h-[500px] flex flex-col">
-      <div className="bg-slate-900 px-4 py-2 flex items-center gap-2 border-b border-white/5">
-        <div className="flex gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-red-500/50" />
-          <div className="w-2.5 h-2.5 rounded-full bg-amber-500/50" />
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/50" />
-        </div>
-        <div className="flex-1 flex justify-center">
-          <div className="bg-slate-800/50 px-3 py-1 rounded-md text-[10px] text-slate-400 font-mono truncate max-w-[200px]">
-            {url}{currentPath}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className={cn(
-            "w-2 h-2 rounded-full animate-pulse",
-            progress < 100 ? "bg-emerald-500" : "bg-slate-500"
-          )} />
-          <span className="text-[10px] text-slate-500 font-mono">LIVE</span>
-        </div>
-      </div>
-      
-      <div className="flex-1 p-6 font-mono text-xs overflow-hidden relative">
-        <div className="space-y-1.5">
-          {Array.from({ length: 25 }).map((_, i) => (
-            <div key={i} className="flex gap-4">
-              <span className="text-slate-700 w-4 text-right select-none">{i + 1}</span>
-              <div className={cn(
-                "h-4 rounded transition-all duration-500",
-                activeLines.includes(i) 
-                  ? "bg-emerald-500/20 w-3/4 shadow-[0_0_15px_rgba(16,185,129,0.1)]" 
-                  : "bg-slate-800/30 w-1/2"
-              )} />
-            </div>
-          ))}
-        </div>
-
-        {/* Overlay scanning line */}
-        <motion.div 
-          className="absolute left-0 right-0 h-20 bg-gradient-to-b from-transparent via-emerald-500/10 to-transparent pointer-events-none"
-          animate={{ top: ["-20%", "120%"] }}
-          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-        />
-
-        {/* Bottom Status */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent">
-          <div className="flex items-center justify-between text-[10px] font-mono">
-            <div className="space-y-1">
-              <div className="text-slate-500 uppercase tracking-widest">Parser Status</div>
-              <div className="text-emerald-400 flex items-center gap-2">
-                <Loader2 className="w-3 h-3 animate-spin" />
-                EXTRACTING CONTENT...
-              </div>
-            </div>
-            <div className="text-right space-y-1">
-              <div className="text-slate-500 uppercase tracking-widest">Metadata</div>
-              <div className="text-slate-300">DOM_NODES: {Math.floor(progress * 142)}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      </Card>
-    </div>
-  );
-}
 
 export default function CreateAgentPage() {
   return (
