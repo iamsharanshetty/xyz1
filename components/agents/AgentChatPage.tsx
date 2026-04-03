@@ -342,7 +342,24 @@ function AgentChatContent({
         onFinish: async (message) => {
             // ── Booking UI is decided SERVER-SIDE via chatStreamData uiAction ──
             // The chatStreamData useEffect below renders the form/button based on
-            // the server's uiAction signal. No keyword scanning needed here.
+            // the server's uiAction signal. We also add a client-side keyword fallback.
+
+            // ── KEYWORD TRIGGER: auto-show appointment form ──
+            if (message.role === 'assistant' && 
+                message.content.toLowerCase().includes('appointment') && 
+                !bookingFormShownRef.current) {
+                
+                bookingFormShownRef.current = true;
+                setMessageActions(prev => {
+                    const newMap = new Map(prev);
+                    const existing = newMap.get(message.id) || {};
+                    newMap.set(message.id, {
+                        ...existing,
+                        showAppointmentForm: true,
+                    });
+                    return newMap;
+                });
+            }
 
             // Fetch per-message buttons/images (non-booking UI elements)
             if (message.role === 'assistant' && agentUrl) {

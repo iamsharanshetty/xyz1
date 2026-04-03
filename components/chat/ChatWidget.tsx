@@ -10,6 +10,8 @@ import { ActionButton } from "./ActionButton";
 import { MessageImage } from "./MessageImage";
 import { ButtonAction, PageImage } from "@/lib/types/extractions";
 import { getDisplayImageSrc } from "@/lib/utils/imageProxy";
+import { AppointmentFormCard } from "./AppointmentFormCard";
+import { hexToHsl } from "@/lib/utils/colors";
 
 interface ChatWidgetProps {
   agentId?: string;
@@ -58,8 +60,26 @@ export function ChatWidget({
 
   // Buttons/images per message ID
   const [messageActions, setMessageActions] = useState<
-    Map<string, { buttons: ButtonAction[]; images: PageImage[] }>
+    Map<string, { 
+      buttons: ButtonAction[]; 
+      images: PageImage[]; 
+      showAppointmentForm?: boolean; 
+      calendarUrl?: string;
+    }>
   >(new Map());
+
+  // Track dismissed appointment forms so user can close them
+  const [dismissedForms, setDismissedForms] = useState<Set<string>>(new Set());
+
+  // Session-level guard: once the appointment form or booking button has been shown, we never show it again
+  const bookingFormShownRef = useRef<boolean>(false);
+
+  // Refs for appointment-related metadata from stream
+  const conversationIdRef = useRef<string>('');
+  const appointmentEnabledRef = useRef<boolean>(false);
+  const appointmentServiceNameRef = useRef<string>('');
+  const calendarUrlRef = useRef<string | undefined>(undefined);
+  const processedDataCountRef = useRef<number>(0);
 
   // Track shown image URLs — prevents repeating images on follow-ups
   const shownImageUrlsRef = useRef<Set<string>>(new Set());
@@ -80,6 +100,23 @@ export function ChatWidget({
       try {
         const lastUserMessage =
           messages.filter((m) => m.role === "user").slice(-1)[0]?.content ?? "";
+
+        // ── KEYWORD TRIGGER: auto-show appointment form ──
+        if (message.content.toLowerCase().includes('appointment') && 
+            !bookingFormShownRef.current) {
+            
+            bookingFormShownRef.current = true;
+            setMessageActions(prev => {
+                const next = new Map(prev);
+                const existing = next.get(message.id) || { buttons: [], images: [] };
+                next.set(message.id, {
+                    ...existing,
+                    showAppointmentForm: true,
+                    calendarUrl: calendarUrlRef.current
+                });
+                return next;
+            });
+        }
 
         const response = await fetch("/api/v2/chat/actions", {
           method: "POST",
@@ -140,29 +177,73 @@ export function ChatWidget({
     if (!streamData || streamData.length === 0) return;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const latestMeta = [...streamData].reverse().find((d): d is any =>
-      typeof d === "object" && d !== null && (d as any).type === "metadata"
-    );
+    const newItems = [...streamData].slice(processedDataCountRef.current);
+    if (newItems.length === 0) return;
+    processedDataCountRef.current = streamData.length;
 
-    if (!latestMeta) return;
+    for (const data of newItems as any[]) {
+      if (!data || typeof data !== "object") continue;
 
-    const msgId = streamingMsgIdRef.current;
-    if (!msgId) return;
+      if (data.type === "metadata") {
+        if (data.conversationId) conversationIdRef.current = data.conversationId;
+        if (typeof data.appointmentEnabled === 'boolean') {
+          appointmentEnabledRef.current = data.appointmentEnabled;
+        }
+        if (data.appointmentServiceName) appointmentServiceNameRef.current = data.appointmentServiceName;
+        if (data.calendarUrl) calendarUrlRef.current = data.calendarUrl;
+      }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const streamButtons: ButtonAction[] = (latestMeta as any).buttons ?? [];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const streamImages: PageImage[] = (latestMeta as any).images ?? [];
+      if (data.type === 'usage' && data.uiAction) {
+        const msgId = streamingMsgIdRef.current;
+        if (!msgId) continue;
 
-    if (streamButtons.length === 0 && streamImages.length === 0) return;
+        if (data.uiAction === 'show_appointment_form') {
+          if (bookingFormShownRef.current) continue;
+          bookingFormShownRef.current = true;
+          setMessageActions((prev) => {
+            const next = new Map(prev);
+            const existing = next.get(msgId) || { buttons: [], images: [] };
+            next.set(msgId, { 
+              ...existing, 
+              showAppointmentForm: true, 
+              calendarUrl: data.calendarUrl || calendarUrlRef.current 
+            });
+            return next;
+          });
+        }
+      }
 
-    setMessageActions((prev) => {
-      if (prev.has(msgId)) return prev;
-      const next = new Map(prev);
-      next.set(msgId, { buttons: streamButtons, images: streamImages });
-      return next;
-    });
+      if (data.type === "metadata" && (data.buttons || data.images)) {
+        const msgId = streamingMsgIdRef.current;
+        if (!msgId) continue;
+
+        const streamButtons: ButtonAction[] = data.buttons ?? [];
+        const streamImages: PageImage[] = data.images ?? [];
+
+        setMessageActions((prev) => {
+          if (prev.has(msgId) && prev.get(msgId)?.buttons.length && prev.get(msgId)?.images.length) return prev;
+          const next = new Map(prev);
+          const existing = next.get(msgId) || { buttons: [], images: [] };
+          next.set(msgId, { 
+            ...existing,
+            buttons: streamButtons.length ? streamButtons : existing.buttons, 
+            images: streamImages.length ? streamImages : existing.images 
+          });
+          return next;
+        });
+      }
+    }
   }, [streamData]);
+
+  // Check if primary color is light
+  const isEffectivelyLight = useMemo(() => {
+    try {
+      const [, , l] = hexToHsl(primaryColor);
+      return l > 65;
+    } catch {
+      return false;
+    }
+  }, [primaryColor]);
 
   const [showPreviewNotice, setShowPreviewNotice] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -328,20 +409,69 @@ export function ChatWidget({
                 </div>
               </div>
 
-              {/* Action buttons ONLY — images are in the external strip below the chat box */}
+              {/* Action buttons, Appointment form, or Calendar widget */}
               {m.role === "assistant" && (() => {
                 const actions = messageActions.get(m.id);
                 const hasButtons = (actions?.buttons?.length ?? 0) > 0;
-                if (!hasButtons) return null;
+                const isFormDismissed = dismissedForms.has(m.id);
+                const hasBookingAction = actions?.showAppointmentForm && !isFormDismissed;
+
+                if (!hasButtons && !hasBookingAction) return null;
+
                 return (
-                  <div className="mt-2 ml-10 flex flex-wrap gap-2 animate-in fade-in slide-in-from-bottom-1 duration-300 max-w-[85%]">
-                    {actions!.buttons!.map((button, idx) => (
-                      <ActionButton
-                        key={idx}
-                        button={button}
-                        primaryColor={primaryColor}
-                      />
-                    ))}
+                  <div className="mt-2 ml-10 flex flex-col gap-2 max-w-[90%] animate-in fade-in slide-in-from-bottom-1 duration-300">
+                    {/* Buttons */}
+                    {hasButtons && (
+                      <div className="flex flex-wrap gap-2">
+                        {actions!.buttons!.map((button, idx) => (
+                          <ActionButton
+                            key={idx}
+                            button={button}
+                            primaryColor={primaryColor}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Appointment Form or Calendar */}
+                    {hasBookingAction && (
+                      <div className="w-full mt-2">
+                        {actions?.calendarUrl ? (
+                          <div className="relative w-full rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden bg-white dark:bg-slate-800">
+                            <button 
+                                onClick={() => setDismissedForms(prev => new Set([...prev, m.id]))}
+                                className="absolute top-2 right-2 z-10 p-1.5 rounded-full bg-black/40 text-white/70 hover:text-white backdrop-blur-md transition-colors"
+                            >
+                                <X size={14} />
+                            </button>
+                            <iframe 
+                                src={actions.calendarUrl} 
+                                className="w-full h-[400px] border-0"
+                                title="Book Appointment"
+                            />
+                          </div>
+                        ) : (
+                          <AppointmentFormCard
+                            agentId={agentId!}
+                            conversationId={conversationIdRef.current}
+                            agentName={title}
+                            theme={{
+                              primaryColor: primaryColor,
+                              secondaryColor: primaryColor,
+                              surfaceColor: 'rgba(0,0,0,0.03)',
+                              textColor: isEffectivelyLight ? '#1a1a2e' : '#ffffff',
+                              mutedTextColor: isEffectivelyLight ? 'rgba(30,30,60,0.55)' : 'rgba(255,255,255,0.45)',
+                              accentGradient: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}cc)`,
+                              glassColor: isEffectivelyLight
+                                  ? 'rgba(255,255,255,0.95)'
+                                  : 'rgba(15,15,30,0.9)',
+                            }}
+                            serviceName={appointmentServiceNameRef.current || 'Appointment'}
+                            onDismiss={() => setDismissedForms(prev => new Set([...prev, m.id]))}
+                          />
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
