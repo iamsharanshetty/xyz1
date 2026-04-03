@@ -515,38 +515,16 @@ async function handleStreamingChat(
         ];
         const aiConfirmsBooking = AI_BOOKING_SIGNALS.some(s => fullResponse.toLowerCase().includes(s));
 
-        // ── DEDUPLICATION: Only show form once per conversation ──────────────
-        // If a previous assistant message already offered booking, skip triggering it again.
-        const BOOKING_TRIGGER_PHRASES = [
-          'book an appointment', 'schedule a meeting', 'fill out the booking form',
-          "i can help you book", 'please fill in your details below',
-          "let's schedule", 'pick a time below', 'book your slot',
-          // Broader paraphrases the AI might use:
-          'booking form', 'schedule an appointment', 'book a session',
-          'book a consultation', 'fill in your details', 'form below',
-          'details below', 'use the button below', 'book below',
-          'i can direct you to', 'booking page',
-        ];
-        const alreadyOfferedBooking = context.conversationHistory.some(
-          msg => msg.role === 'assistant' &&
-            typeof msg.content === 'string' &&
-            (
-              BOOKING_TRIGGER_PHRASES.some(phrase => msg.content.toLowerCase().includes(phrase)) ||
-              // Also catch common patterns: booking verb + positional word
-              (msg.content.toLowerCase().includes('book') && msg.content.toLowerCase().includes('below')) ||
-              (msg.content.toLowerCase().includes('schedule') && (
-                msg.content.toLowerCase().includes('form') ||
-                msg.content.toLowerCase().includes('below')
-              ))
-            )
-        );
+        // Frontend securely manages deduplication via `bookingFormShownRef` in session state.
+        // We removed server-side `alreadyOfferedBooking` check because it permanently blocked
+        // forms for any page-reload or subsequent booking requests since the AI remembers old messages.
 
         let uiAction: string | undefined;
-        if (!alreadyOfferedBooking && (userWantsBooking || aiConfirmsBooking)) {
-          if (context.appointmentEnabled || context.calendarUrl) {
-            uiAction = 'show_appointment_form';
-          } else if (context.hasExternalBookingPage) {
+        if (userWantsBooking || aiConfirmsBooking) {
+          if (context.hasExternalBookingPage) {
             uiAction = 'show_booking_button';
+          } else if (context.appointmentEnabled || context.calendarUrl) {
+            uiAction = 'show_appointment_form';
           }
         }
         // ────────────────────────────────────────────────────────────────────

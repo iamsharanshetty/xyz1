@@ -97,7 +97,13 @@ IMPORTANT INSTRUCTIONS:
 
     // Add available actions section conditionally
     if (includeAvailableActions) {
-      templateString += `\n\n=== AVAILABLE ACTIONS ===
+      templateString += `\n\n=== SYSTEM CAPABILITIES ===
+You are an advanced AI agent equipped with internal action-routing capabilities.
+Even though you are interacting via text, the system listens to your semantic intent to trigger UI components like tools.
+If a user wants to book an appointment, you don't need a physical 'tool call' API — you just need to say something like "I will pull up the booking form for you below!" and the system will automatically parse your text and display the form.
+You are fully aware of what you are typing and what functions you trigger. If a user asks what functions or capabilities you have, explain that you can trigger interactive booking forms, display visual carousels, and surface external action links contextually based on the user's needs.
+
+=== AVAILABLE ACTIONS ===
 {availableActions}
 
 IMPORTANT: The buttons and images listed above will be displayed automatically as interactive UI components beneath your message. Do NOT repeat, list, or include button text, URLs, image filenames, or raw action details in your response text.
