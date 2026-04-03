@@ -620,12 +620,8 @@ export async function createAgent(data: {
         error: `You have reached the limit of ${limits.maxAgents} agent(s) for your ${profile?.plan_tier || 'free'} plan. Please upgrade to create more.`
       };
     }
-
-    // 3. Check Permissions (Optional/Future)
-
-
-    // Create default settings
-    const defaultSettings = getDefaultAgentSettings(data.websiteUrl, data.role);
+    // 3. Create default settings
+    const defaultSettings = getDefaultAgentSettings(validWebsiteUrl, data.role);
 
     // Fetch branding data if logoUrl or summary is missing
     let brandingData: any = {};
@@ -687,7 +683,7 @@ export async function createAgent(data: {
 
     logger.info("Agent created", { agentId: agent.id, userId: user.id, orgId });
 
-    // 3. Log Activity for Realtime Feed
+    // 4. Log Activity for Realtime Feed
     try {
       await supabase.from("analytics_events").insert({
         event_type: "agent_created",
@@ -702,8 +698,6 @@ export async function createAgent(data: {
       logger.warn("Failed to log creation event", { error: e });
     }
 
-    // revalidatePath("/dashboard"); // Removed to prevent UI reset race condition on client
-
     return { success: true, agentId: agent.id };
   } catch (error) {
     logger.error("Exception in createAgent", { error });
@@ -713,6 +707,68 @@ export async function createAgent(data: {
     };
   }
 }
+
+/**
+ * Check if the user is allowed to create a new agent based on their plan
+ */
+export async function checkAgentCreationStatus(): Promise<{ 
+  allowed: boolean; 
+  currentCount: number; 
+  maxAgents: number; 
+  planTier: string;
+  error?: string;
+}> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (!user) {
+      return { allowed: false, currentCount: 0, maxAgents: 1, planTier: 'free', error: 'Authentication required' };
+    }
+
+    // 1. Get Organization context
+    const cookieStore = await cookies();
+    let orgId = cookieStore.get("active_org_id")?.value;
+
+    if (!orgId) {
+      const { ensurePersonalOrganization } = await import("./organization");
+      orgId = (await ensurePersonalOrganization()) || undefined;
+    }
+
+    if (!orgId) {
+      return { allowed: false, currentCount: 0, maxAgents: 1, planTier: 'free', error: 'No organization found' };
+    }
+
+    // 2. Get Profile & Plan
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("plan_tier")
+      .eq("id", user.id)
+      .single();
+
+    const planTier = profile?.plan_tier || 'free';
+    const limits = await getSubscriptionLimits(planTier);
+
+    // 3. Count existing agents in this org
+    const { count: currentAgentsCount } = await supabase
+      .from("agents")
+      .select("*", { count: "exact", head: true })
+      .eq("organization_id", orgId);
+
+    const count = currentAgentsCount || 0;
+
+    return {
+      allowed: count < limits.maxAgents,
+      currentCount: count,
+      maxAgents: limits.maxAgents,
+      planTier: planTier
+    };
+  } catch (error) {
+    logger.error("Error in checkAgentCreationStatus", { error });
+    return { allowed: false, currentCount: 0, maxAgents: 1, planTier: 'free', error: 'Failed to verify limits' };
+  }
+}
+
 
 /**
  * Update agent settings

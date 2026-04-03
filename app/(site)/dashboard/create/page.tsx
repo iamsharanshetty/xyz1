@@ -25,6 +25,9 @@ import { AGENT_ROLES, AgentRole, SUGGESTED_FUNCTIONS } from "@/types/agent";
 import { useRealtimeSubscription } from "@/lib/hooks/useRealtimeSubscription";
 import { getSharedPollingService, removeSharedPollingService } from "@/lib/services/pollingService";
 import { useSidebar } from "@/components/dashboard/SidebarProvider";
+import { checkAgentCreationStatus } from "@/lib/actions/agents";
+import Link from "next/link";
+import { Info } from "lucide-react";
 
 const PROGRESS_STEPS = [
   "Accessing website content...",
@@ -56,6 +59,13 @@ function CreateAgentPageContent() {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
   const [analysisResult, setAnalysisResult] = React.useState<any>(null);
   const [currentJobId, setCurrentJobId] = React.useState<string | null>(null);
+  const [creationStatus, setCreationStatus] = React.useState<{
+    allowed: boolean;
+    currentCount: number;
+    maxAgents: number;
+    planTier: string;
+  } | null>(null);
+  const [isCheckingLimit, setIsCheckingLimit] = React.useState(true);
   
   const { setIsHidden } = useSidebar();
 
@@ -74,10 +84,33 @@ function CreateAgentPageContent() {
   }, [setIsHidden]);
   // Note: pollingIntervalRef removed - using PollingService now
 
+  // Check agent limit on mount
+  React.useEffect(() => {
+    async function checkLimit() {
+      setIsCheckingLimit(true);
+      try {
+        const status = await checkAgentCreationStatus();
+        setCreationStatus(status);
+        
+        // If limit reached, show error toast early
+        if (!status.allowed) {
+          showError(`Plan limit reached: ${status.currentCount}/${status.maxAgents} agents.`, {
+            description: "Please upgrade your plan to create more agents."
+          });
+        }
+      } catch (error) {
+        console.error("Failed to check limit:", error);
+      } finally {
+        setIsCheckingLimit(false);
+      }
+    }
+    checkLimit();
+  }, []);
+
   // Auto-start if URL is provided
   React.useEffect(() => {
     let timeout: NodeJS.Timeout | null = null;
-    if (urlFromParam && !isLoading && step === "input") {
+    if (urlFromParam && !isLoading && step === "input" && !isCheckingLimit && creationStatus?.allowed) {
       // Immediately start to avoid any visible delay for the user
       timeout = setTimeout(() => {
         handleStart();
@@ -286,6 +319,16 @@ function CreateAgentPageContent() {
       return;
     }
 
+    // Re-check limit just before starting
+    const status = await checkAgentCreationStatus();
+    if (!status.allowed) {
+      showError(`Plan limit reached: ${status.currentCount}/${status.maxAgents} agents.`, {
+        description: "Please upgrade your plan to create more agents."
+      });
+      setCreationStatus(status);
+      return;
+    }
+
     // setError(""); -> removed
     setIsLoading(true);
 
@@ -413,6 +456,26 @@ function CreateAgentPageContent() {
 
           <Card className="border border-border/60 shadow-xl bg-card/95 backdrop-blur-xl overflow-hidden">
             <CardContent className="p-10 space-y-8">
+
+              {/* Limit reached warning */}
+              {!isCheckingLimit && creationStatus && !creationStatus.allowed && (
+                <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-6 flex flex-col sm:flex-row items-center gap-4 text-left animate-in fade-in slide-in-from-top-4 duration-500">
+                  <div className="w-12 h-12 rounded-full bg-red-500/20 flex items-center justify-center shrink-0">
+                    <Info className="w-6 h-6 text-red-600" />
+                  </div>
+                  <div className="flex-1 space-y-1">
+                    <p className="font-bold text-red-900">Limit Reached</p>
+                    <p className="text-sm text-red-700/80 leading-relaxed">
+                      You've used {creationStatus.currentCount} of your {creationStatus.maxAgents} agents included in the <span className="font-bold uppercase">{creationStatus.planTier}</span> plan.
+                    </p>
+                  </div>
+                  <Button asChild className="shrink-0 bg-red-600 hover:bg-red-700 text-white border-0">
+                    <Link href="/dashboard/billing">
+                      Upgrade Now
+                    </Link>
+                  </Button>
+                </div>
+              )}
 
               {/* Website URL */}
               <div className="space-y-3 text-left">
@@ -571,13 +634,17 @@ function CreateAgentPageContent() {
               </div>
 
               <Button
-                className="w-full h-14 text-base font-semibold shadow-lg shadow-primary/20 rounded-xl bg-gradient-to-r from-primary via-primary to-purple-600 hover:from-primary/90 hover:via-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] hover:shadow-xl hover:shadow-primary/30 mt-4 flex items-center justify-center gap-2 group"
+                className="w-full h-14 text-base font-semibold shadow-lg shadow-primary/20 rounded-xl bg-gradient-to-r from-primary via-primary to-purple-600 hover:from-primary/90 hover:via-primary/90 hover:to-purple-700 text-white transition-all duration-300 hover:scale-[1.01] hover:shadow-xl hover:shadow-primary/30 mt-4 flex items-center justify-center gap-2 group disabled:opacity-50 disabled:grayscale"
                 onClick={handleStart}
-                disabled={isLoading}
+                disabled={isLoading || isCheckingLimit || !!(creationStatus && !creationStatus.allowed)}
               >
                 {isLoading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" /> Starting...
+                  </>
+                ) : isCheckingLimit ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" /> Verifying Plan...
                   </>
                 ) : (
                   <>
@@ -877,14 +944,22 @@ function CreateAgentPageContent() {
                     )}
                   </Button>
 
-                  <Button variant="outline" className="w-full h-11" onClick={() => {
-                    setStep("input");
-                    setUrl("");
-                    setAnalysisResult(null);
-                    setProgressIndex(0);
-                  }}>
-                    Create Another Agent
-                  </Button>
+                  {!isCheckingLimit && creationStatus && !creationStatus.allowed ? (
+                    <Button asChild className="w-full h-11 bg-orange-600 text-white hover:bg-orange-700">
+                      <Link href="/dashboard/billing">
+                        Upgrade Plan to Create More
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button variant="outline" className="w-full h-11" onClick={() => {
+                      setStep("input");
+                      setUrl("");
+                      setAnalysisResult(null);
+                      setProgressIndex(0);
+                    }}>
+                      Create Another Agent
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -918,7 +993,16 @@ function ScrapingSimulation({ url, progress, pagesScraped }: { url: string, prog
   }, []);
 
   return (
-    <Card className="border-0 bg-slate-950 shadow-2xl overflow-hidden rounded-2xl h-[500px] flex flex-col">
+    <div className="relative group p-px rounded-2xl overflow-hidden bg-slate-900 shadow-2xl border border-white/10">
+      {/* Live Border Beam Effect */}
+      <motion.div
+        className="absolute inset-0 z-0 bg-[conic-gradient(from_0deg,transparent_0%,transparent_30%,#10b981_50%,transparent_70%,transparent_100%)] opacity-40 group-hover:opacity-100 transition-opacity duration-500"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
+        style={{ width: '200%', height: '200%', left: '-50%', top: '-50%' }}
+      />
+      
+      <Card className="relative z-10 border-0 bg-slate-950 overflow-hidden rounded-2xl h-[500px] flex flex-col">
       <div className="bg-slate-900 px-4 py-2 flex items-center gap-2 border-b border-white/5">
         <div className="flex gap-1.5">
           <div className="w-2.5 h-2.5 rounded-full bg-red-500/50" />
@@ -978,7 +1062,8 @@ function ScrapingSimulation({ url, progress, pagesScraped }: { url: string, prog
           </div>
         </div>
       </div>
-    </Card>
+      </Card>
+    </div>
   );
 }
 

@@ -8,6 +8,8 @@ import {
   Copy,
   Archive,
   Trash2,
+  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -215,18 +217,36 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Delete Agent"
-        className="sm:max-w-md glass-card border-none shadow-2xl rounded-3xl"
+        title=""
+        className="sm:max-w-md glass-card border border-white/10 shadow-2xl rounded-3xl"
       >
-        <div className="space-y-6 py-4">
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Are you sure you want to delete <strong className="text-foreground">{agent.name}</strong>? This action is permanent and cannot be undone.
-          </p>
-          <div className="flex justify-end gap-3 pt-2">
+        <div className="p-8 space-y-8">
+          {/* Icon + Heading */}
+          <div className="flex flex-col items-center text-center gap-5">
+            <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center shadow-inner">
+              <Trash2 className="w-8 h-8 text-red-500" />
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-xl font-bold text-foreground tracking-tight">Delete Agent?</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-[300px] mx-auto">
+                Are you sure you want to delete <strong className="text-foreground italic">"{agent.name}"</strong>? This action is permanent and cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          {/* Warning callout */}
+          <div className="flex items-start gap-3 rounded-2xl bg-red-500/5 border border-red-500/10 px-5 py-4">
+            <AlertTriangle className="w-5 h-5 text-red-500/80 shrink-0 mt-0.5" />
+            <p className="text-xs text-red-400/90 font-medium leading-relaxed">
+              This action is <span className="text-red-500 font-bold underline underline-offset-4">irreversible</span>. All conversations and analytics will be permanently removed.
+            </p>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
             <Button
-              variant="ghost"
+              variant="outline"
               onClick={() => setIsDeleteModalOpen(false)}
-              className="hover:bg-white/10"
+              className="flex-1 h-12 rounded-xl border-border/50 hover:bg-accent/50 transition-all font-semibold"
             >
               Cancel
             </Button>
@@ -234,9 +254,19 @@ export function AgentCard({ agent }: { agent: AgentProps }) {
               variant="destructive"
               onClick={handleDelete}
               disabled={isLoading}
-              className="bg-red-600/90 hover:bg-red-600 shadow-lg shadow-red-900/20"
+              className="flex-1 h-12 rounded-xl bg-red-600 hover:bg-red-700 text-white border-none shadow-lg shadow-red-900/40 gap-2 font-bold transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
-              {isLoading ? "Deleting..." : "Confirm Delete"}
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-4 h-4" />
+                  Confirm Delete
+                </>
+              )}
             </Button>
           </div>
         </div>
