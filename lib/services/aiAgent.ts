@@ -544,8 +544,8 @@ export class AIAgentService {
 
     // Name extraction
     const namePatterns = [
-      /(?:my name is|i'm|i am|this is|call me)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/i,
-      /^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})(?:\s+here|\s+speaking)/i,
+      /(?:my name is|i'm|i am|this is|call me|name:?)\s+([A-Za-z]+(?:\s+[A-Za-z]+){1,2})/i,
+      /^([A-Za-z]+(?:\s+[A-Za-z]+){1,2})(?:\s+here|\s+speaking)/i,
       /^([a-z]+)\.([a-z]+)@/i,
     ];
 

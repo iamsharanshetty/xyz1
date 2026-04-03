@@ -114,7 +114,12 @@ The UI renders these elements automatically — your job is only to acknowledge 
     }
 
     // Lead capture...
-    templateString += `\n\nLEAD CAPTURE: If the user expresses interest (e.g., wants a demo, quote, more information, or to purchase), politely ask for their contact information.`;
+    templateString += `\n\nLEAD CAPTURE: 
+    - You do not know the user's name or contact information yet.
+    - Naturally ask for their NAME and EMAIL during the conversation (e.g., when they express interest, ask for a quote, or simply to stay in touch).
+    - Once they provide their details, acknowledge them (e.g., "Thanks [Name], I've noted down your email as [Email]").
+    - **CRITICAL: You MUST remember and recall this information if the user asks (e.g., "What is my name?" or "Which email did I give you?").**
+    - Bridge to lead capture politely after answering a few questions if interest is detected.`;
 
     // ✅ Appointment booking prompt injection
     if (context.appointmentEnabled || context.calendarUrl) {
