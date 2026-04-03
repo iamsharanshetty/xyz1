@@ -429,12 +429,7 @@ function AgentChatContent({
                         setMessageActions(prev => {
                             const newMap = new Map(prev);
                             const existing = newMap.get(message.id) || {};
-                            const preloadHasBooking =
-                                preloadedBookingButtons.current !== null &&
-                                preloadedBookingButtons.current.length > 0;
-                            const incomingBtns: ButtonAction[] = (data.buttons || []).filter(
-                                (b: ButtonAction) => preloadHasBooking ? b.actionType !== 'booking' : true
-                            );
+                            const incomingBtns: ButtonAction[] = data.buttons || [];
                             const merged = [...(existing.buttons || []), ...incomingBtns];
                             const finalBtns = merged.filter(
                                 (b, i, arr) => !b.href || arr.findIndex(x => x.href === b.href) === i
@@ -483,6 +478,14 @@ function AgentChatContent({
     })
 
     // Extract conversationId + appointment flags + server uiAction from SSE stream data
+    const latestAssistantMessageIdRef = useRef<string | null>(null);
+    useEffect(() => {
+        const lastMsg = messages[messages.length - 1];
+        if (lastMsg && lastMsg.role === 'assistant') {
+            latestAssistantMessageIdRef.current = lastMsg.id;
+        }
+    }, [messages]);
+
     useEffect(() => {
         if (!chatStreamData || !Array.isArray(chatStreamData)) return;
 
@@ -514,24 +517,24 @@ function AgentChatContent({
                 const calendarUrl: string | undefined = data.calendarUrl;
                 setTimeout(() => {
                     setMessageActions(prev => {
-                        const allMsgIds = Array.from(prev.keys());
-                        const lastKey = allMsgIds[allMsgIds.length - 1];
-                        if (!lastKey) return prev;
+                        const targetMsgId = latestAssistantMessageIdRef.current;
+                        if (!targetMsgId) return prev;
+                        
                         const next = new Map(prev);
-                        const existing = next.get(lastKey) || {};
+                        const existing = next.get(targetMsgId) || {};
 
                         if (uiAction === 'show_appointment_form') {
                             // ── SESSION GUARD: never show the booking form/button more than once ──
                             if (bookingFormShownRef.current) return prev;
                             bookingFormShownRef.current = true;
-                            next.set(lastKey, { ...existing, showAppointmentForm: true, calendarUrl });
+                            next.set(targetMsgId, { ...existing, showAppointmentForm: true, calendarUrl });
                         } else if (uiAction === 'show_booking_button') {
                             // Apply preloaded booking buttons (also guarded)
                             if (bookingFormShownRef.current) return prev;
                             bookingFormShownRef.current = true;
                             const btns = preloadedBookingButtons.current || [];
                             if (btns.length > 0) {
-                                next.set(lastKey, { ...existing, buttons: [btns[0]], showAppointmentForm: false });
+                                next.set(targetMsgId, { ...existing, buttons: [btns[0]], showAppointmentForm: false });
                             }
                         }
                         return next;
@@ -1333,7 +1336,7 @@ function AgentChatContent({
                             </div>
 
                             {/* ── Content ── */}
-                            <div className="relative z-10 w-full max-w-3xl mx-auto flex flex-col items-center">
+                            <div className="relative z-10 w-full max-w-5xl mx-auto flex flex-col items-center">
 
                                 {/* Logo */}
                                 <motion.div
@@ -1395,86 +1398,6 @@ function AgentChatContent({
                                     </p>
                                 </motion.div>
 
-                                {/* ── Main input bar ── */}
-                                <motion.div
-                                    className="w-full mb-5"
-                                    initial={{ opacity: 0, y: 16, scale: 0.98 }}
-                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                    transition={{ delay: 0.16, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                                >
-                                    <PromptInput
-                                        value={input}
-                                        onValueChange={setInput}
-                                        isLoading={chatStatus !== 'ready'}
-                                        onSubmit={() => handleSubmit()}
-                                        className="p-0 border-none bg-transparent shadow-none"
-                                    >
-                                        <div
-                                            className="w-full flex items-stretch gap-3 px-5 py-3 rounded-2xl transition-all"
-                                            style={{
-                                                background: isLightBg ? '#ffffff' : 'rgba(255,255,255,0.06)',
-                                                border: `1.5px solid ${hexWithAlpha(theme.primaryColor, isLightBg ? 0.2 : 0.18)}`,
-                                                boxShadow: isLightBg
-                                                    ? `0 4px 24px rgba(0,0,0,0.08), 0 0 0 4px ${hexWithAlpha(theme.primaryColor, 0.04)}`
-                                                    : `0 4px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)`,
-                                            }}
-                                        >
-                                            <div className="relative flex-1 min-w-0 flex items-center">
-                                                <PromptInputTextarea
-                                                    className="w-full bg-transparent border-none shadow-none focus-visible:ring-0 font-normal p-0 resize-none max-h-[120px] [&::-webkit-scrollbar]:hidden self-center"
-                                                    style={{
-                                                        color: theme.textColor,
-                                                        fontFamily: bodyFontFamily,
-                                                        fontSize: '15px',
-                                                        lineHeight: '24px',
-                                                        minHeight: '40px',
-                                                    }}
-                                                    placeholder=""
-                                                />
-                                                {!input && (
-                                                    <div
-                                                        className="absolute inset-0 pointer-events-none select-none flex items-center"
-                                                        style={{
-                                                            color: theme.mutedTextColor,
-                                                            opacity: 0.5,
-                                                            fontFamily: baseFontFamily,
-                                                            fontSize: '15px',
-                                                            lineHeight: '40px',
-                                                        }}
-                                                    >
-                                                        <ClientTextLoop agentName={agentName} />
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <PromptInputActions className="p-0 m-0 flex-shrink-0">
-                                                <PromptInputAction tooltip={chatStatus !== 'ready' ? 'Thinking…' : 'Send'}>
-                                                    <motion.button
-                                                        type="button"
-                                                        whileHover={{ scale: 1.08 }}
-                                                        whileTap={{ scale: 0.92 }}
-                                                        onClick={() => handleSubmit()}
-                                                        disabled={!input.trim() && chatStatus === 'ready'}
-                                                        className="w-10 h-10 rounded-xl flex items-center justify-center border-none outline-none"
-                                                        style={{
-                                                            background: !input.trim() && chatStatus === 'ready'
-                                                                ? hexWithAlpha(theme.primaryColor, 0.12)
-                                                                : theme.accentGradient,
-                                                            boxShadow: !input.trim() && chatStatus === 'ready'
-                                                                ? 'none'
-                                                                : `0 4px 20px ${hexWithAlpha(theme.primaryColor, 0.5)}`,
-                                                            opacity: !input.trim() && chatStatus === 'ready' ? 0.5 : 1,
-                                                            transition: 'all 0.2s ease',
-                                                        }}
-                                                    >
-                                                        {chatStatus !== 'ready'
-                                                            ? <div className="w-2.5 h-2.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
-                                                            : <Send className="w-4 h-4 text-white" />}
-                                                    </motion.button>
-                                                </PromptInputAction>
-                                            </PromptInputActions>
-                                        </div>
-                                    </PromptInput>
-                                </motion.div>
 
                                 {/* ── Suggestion chips ── */}
                                 {suggestedQuestions.length > 0 && (
@@ -1599,7 +1522,9 @@ function AgentChatContent({
                                                                     fontSize: '16px'
                                                                 }}
                                                             >
-                                                                <ReactMarkdown>{m.content}</ReactMarkdown>
+                                                                <ReactMarkdown components={{ img: () => null }}>
+                                                                    {m.content}
+                                                                </ReactMarkdown>
                                                             </div>
                                                             {/* Render buttons + appointment form from messageActions */}
                                                             {(() => {
@@ -1786,19 +1711,19 @@ function AgentChatContent({
                                                 })()}
                                             </div>
 
-                                            {/* Desktop: right panel — gallery + follow-up questions. Hidden on mobile. */}
+                                            {/* Desktop: right panel — always reserves w-72 space to prevent layout shift */}
                                             {m.role === 'assistant' && (() => {
                                                 const actions = messageActions.get(m.id);
                                                 const hasImages = (actions?.images?.length ?? 0) > 0;
                                                 const qs = actions?.followUpQuestions ?? [];
                                                 const isLastAssistant = messages.filter(x => x.role === 'assistant').at(-1)?.id === m.id;
                                                 const hasFollowUp = qs.length > 0 && isLastAssistant;
-                                                if (!hasImages && !hasFollowUp) return null;
                                                 return (
                                                     <div
-                                                        className="hidden md:flex flex-col ml-6 w-72 shrink-0 animate-in fade-in slide-in-from-right-3 duration-500 self-start gap-4"
+                                                        className="hidden md:flex flex-col ml-6 w-72 shrink-0 self-start gap-4"
                                                         style={{ marginTop: '2px' }}
                                                     >
+                                                        {(hasImages || hasFollowUp) && <>
                                                         {/* ── Gallery section ── */}
                                                         {hasImages && (
                                                             <div className="flex flex-col">
@@ -1946,6 +1871,8 @@ function AgentChatContent({
                                                                 </div>
                                                             </div>
                                                         )}
+                                                        </>
+                                                        }
                                                     </div>
                                                 );
                                             })()}
@@ -1998,7 +1925,6 @@ function AgentChatContent({
             </main>
 
             {
-                messages.length > 0 && (
                     <footer
                         className={cn(
                             "z-[60] px-4 pb-4 pt-0 pointer-events-none transition-all duration-500",
@@ -2091,7 +2017,6 @@ function AgentChatContent({
                             </div>
                         </div>
                     </footer>
-                )
             }
 
             {/* Lightbox */}
