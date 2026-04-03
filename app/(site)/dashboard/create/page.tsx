@@ -69,14 +69,14 @@ function CreateAgentPageContent() {
   
   const { setIsHidden } = useSidebar();
 
-  // Hide sidebar during generating step
+  // Hide sidebar during generating or settings step
   React.useEffect(() => {
-    if (step === "generating") {
+    if (step === "generating" || step === "settings" || isRedirecting) {
       setIsHidden(true);
     } else {
       setIsHidden(false);
     }
-  }, [step, setIsHidden]);
+  }, [step, isRedirecting, setIsHidden]);
 
   // Clean up on unmount
   React.useEffect(() => {
