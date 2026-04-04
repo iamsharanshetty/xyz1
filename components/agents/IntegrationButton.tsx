@@ -40,11 +40,11 @@ export function IntegrationButton({ agent }: IntegrationButtonProps) {
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
                 title="Integrate Agent"
-                className="sm:max-w-2xl glass-card border-none shadow-2xl rounded-3xl"
+                className="sm:max-w-2xl glass-card border-none shadow-2xl"
             >
-                <div className="space-y-6 py-4">
-                    <div className="space-y-2">
-                        <h3 className="text-sm font-medium">Embed Code</h3>
+                <div className="space-y-8 px-6 pb-8 pt-2">
+                    <div className="space-y-3">
+                        <h3 className="text-sm font-medium text-foreground/80 ml-1">Embed Code</h3>
                         <div className="relative group">
                             <pre className="p-5 rounded-2xl bg-zinc-950/80 backdrop-blur-sm text-zinc-50 overflow-x-auto text-sm font-mono border border-white/5 shadow-inner">
                                 <code>{embedCode}</code>
@@ -58,18 +58,18 @@ export function IntegrationButton({ agent }: IntegrationButtonProps) {
                                 {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                             </Button>
                         </div>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11px] text-muted-foreground/60 ml-1 mt-2.5">
                             Paste this code just before the closing <code>&lt;/body&gt;</code> tag of your website.
                         </p>
                     </div>
 
-                    <Card className="bg-primary/5 border-primary/10 rounded-2xl overflow-hidden">
+                    <Card className="bg-primary/5 border-primary/10 rounded-2xl overflow-hidden shadow-sm mt-2">
                         <CardHeader className="pb-3 px-5 pt-5">
                             <CardTitle className="text-base font-semibold text-foreground/90 flex items-center gap-2">
                                 <MessageSquare className="w-4 h-4 text-primary" /> Installation Steps
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="text-sm space-y-3 px-5 pb-5 text-muted-foreground leading-relaxed">
+                        <CardContent className="text-sm space-y-4 px-5 pb-6 text-muted-foreground/80 leading-relaxed">
                             {[
                                 "Copy the code snippet above.",
                                 "Paste it into your website's HTML, just before the </body> tag.",
