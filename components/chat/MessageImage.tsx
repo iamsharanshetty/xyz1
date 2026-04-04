@@ -10,9 +10,10 @@ interface MessageImageProps {
   image: PageImage;
   className?: string;
   onError?: () => void;
+  hideCaption?: boolean;
 }
 
-export function MessageImage({ image, className, onError }: MessageImageProps) {
+export function MessageImage({ image, className, onError, hideCaption = false }: MessageImageProps) {
   const [imageError, setImageError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const displaySrc = getDisplayImageSrc(image.src);
@@ -58,7 +59,7 @@ export function MessageImage({ image, className, onError }: MessageImageProps) {
       )}
 
       {/* Caption overlay at bottom — shown after load */}
-      {!isLoading && !imageError && (image.alt || image.title) && (
+      {!isLoading && !imageError && !hideCaption && (image.alt || image.title) && (
         <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent px-2 pt-4 pb-1.5 rounded-b-xl">
           <p className="text-[10px] text-white truncate">
             {image.alt || image.title}

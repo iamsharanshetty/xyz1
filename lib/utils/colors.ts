@@ -162,8 +162,8 @@ export function generateTheme(primaryColor: string, overrides?: Partial<BrandThe
         const hueShift = isRed ? 12 : 30;
         const secondaryColor = hslToHex((h + hueShift + 360) % 360, Math.max(s * 0.9, 60), Math.min(l, isRed ? 40 : 65));
 
-        const textColor = '#ffffff';
-        const mutedTextColor = hexWithAlpha('#ffffff', 0.45);
+        const textColor = getContrastColor(surfaceColor);
+        const mutedTextColor = hexWithAlpha(textColor, 0.5);
         const borderColor = hexWithAlpha(color, 0.15);
         const glowColor = hexWithAlpha(color, isRed ? 0.08 : 0.15); // Less aggressive glow for reds to avoid pinking
         const glassColor = hexWithAlpha(backgroundColor, 0.75);

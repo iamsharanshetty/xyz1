@@ -69,6 +69,12 @@ export class ContentParser {
     ".post",
     ".article",
     "section",
+    ".pricing",
+    ".services",
+    ".location",
+    "#pricing",
+    "#services",
+    "#location",
   ];
 
   // Pre-compiled regex patterns for better performance
@@ -159,6 +165,13 @@ export class ContentParser {
     $("*").each((_, element) => {
       const $el = $(element);
 
+      // PRIORITY: Never remove elements that look like pricing, services, or locations
+      const textForPriority = $el.text().slice(0, 100);
+      const priorityRegex = /pricing|services|location|booking|appointment|contact|about/i;
+      if (priorityRegex.test(textForPriority) || priorityRegex.test($el.attr('class') || '') || priorityRegex.test($el.attr('id') || '')) {
+        return; // Keep priority elements
+      }
+
       // Check aria-hidden
       if ($el.attr("aria-hidden") === "true") {
         $el.remove();
@@ -179,7 +192,20 @@ export class ContentParser {
       // Check class/id keywords
       const classNames = $el.attr("class") || "";
       const id = $el.attr("id") || "";
-      if ((ContentParser.JUNK_REGEX.test(classNames) || ContentParser.JUNK_REGEX.test(id)) && $el.text().trim().length < 500) {
+      const isJunk = ContentParser.JUNK_REGEX.test(classNames) || ContentParser.JUNK_REGEX.test(id);
+      
+      // Less aggressive: only remove if it's junk and doesn't have a lot of text
+      if (isJunk && $el.text().trim().length < 500) {
+        $el.remove();
+      }
+    });
+
+    // Special case: Preserve internal nav/sidebar if it has significant text
+    $('nav, aside, .sidebar, .navigation').each((_, element) => {
+      const $el = $(element);
+      if ($el.text().trim().length > 1000) {
+        // Keep it, might be important content mislabeled
+      } else {
         $el.remove();
       }
     });
@@ -202,6 +228,20 @@ export class ContentParser {
         if (priorityMatches.length > 0) {
           let combinedContent = "";
           priorityMatches.each((_, el) => {
+            // TABLE PRESERVATION: Handle tables specially before converting to text
+            $(el).find('table').each((_, table) => {
+              const rows: string[] = [];
+              $(table).find('tr').each((_, tr) => {
+                const cells: string[] = [];
+                $(tr).find('th, td').each((_, td) => {
+                  cells.push($(td).text().trim());
+                });
+                rows.push(cells.join(' | '));
+              });
+              const tableMd = `\n| ${rows.join('\n| ')} \n`;
+              $(table).replaceWith(tableMd);
+            });
+
             const text = $(el).text().trim();
             if (text.length > 30) {
               combinedContent += text + "\n\n";

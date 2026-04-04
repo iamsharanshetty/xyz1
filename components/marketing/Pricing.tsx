@@ -222,19 +222,6 @@ export function Pricing() {
                     ))}
                 </div>
 
-                {/* Performance Assurance */}
-                <div className="mt-20 text-center max-w-3xl mx-auto">
-                    <h3 className="text-2xl font-bold text-zinc-900 dark:text-white mb-6">Alenta AI Performance Assurance</h3>
-                    <p className="text-zinc-600 dark:text-zinc-300 mb-8 leading-relaxed">
-                        All plans include unlimited AI-powered website conversations, real-time visitor guidance, lead capture, booking flows, and on-site actions. <br />
-                        No seat limits. No per-agent pricing. No setup or maintenance fees. <br />
-                        Scale conversations and conversions as your traffic grows. Pay only for the plan that fits your website.
-                    </p>
-                    <div className="flex items-center justify-center gap-8 text-primary dark:text-primary font-semibold cursor-pointer">
-                        <span className="hover:underline">View all features</span>
-                        <span className="hover:underline">View pricing details</span>
-                    </div>
-                </div>
             </div>
         </section>
     );

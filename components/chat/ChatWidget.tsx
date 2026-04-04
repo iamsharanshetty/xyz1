@@ -8,6 +8,7 @@ import ReactMarkdown from "react-markdown";
 import { ShiningText } from "@/components/ui/ShiningText";
 import { ActionButton } from "./ActionButton";
 import { MessageImage } from "./MessageImage";
+import { deduplicateButtons } from "@/lib/utils/actions";
 import { ButtonAction, PageImage } from "@/lib/types/extractions";
 import { getDisplayImageSrc } from "@/lib/utils/imageProxy";
 import { AppointmentFormCard } from "./AppointmentFormCard";
@@ -423,7 +424,7 @@ export function ChatWidget({
                     {/* Buttons */}
                     {hasButtons && (
                       <div className="flex flex-wrap gap-2">
-                        {actions!.buttons!.map((button, idx) => (
+                        {deduplicateButtons(actions!.buttons!).map((button, idx) => (
                           <ActionButton
                             key={idx}
                             button={button}
@@ -558,14 +559,14 @@ export function ChatWidget({
               className="flex gap-3 overflow-x-auto pb-1"
               style={{ scrollbarWidth: "none" }}
             >
-              {currentImages.map((image, idx) => (
+              {currentImages.filter(img => img.type !== 'logo').map((image, idx) => (
                 <button
                   key={idx}
                   className="shrink-0 w-40 rounded-xl overflow-hidden shadow-lg cursor-zoom-in hover:scale-[1.04] hover:shadow-xl transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-white/70"
                   onClick={() => setLightboxImage(image)}
                   aria-label={image.alt || image.title || `Photo ${idx + 1}`}
                 >
-                  <MessageImage image={image} />
+                  <MessageImage image={image} hideCaption={true} />
                 </button>
               ))}
             </div>
