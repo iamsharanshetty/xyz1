@@ -644,7 +644,7 @@ export class ComprehensiveTester {
   /**
    * Save test results for documentation
    */
-  private async saveTestResults(_results: DetailedTestResult[]): Promise<void> {
+  private async saveTestResults(_results?: DetailedTestResult[]): Promise<void> {
     const timestamp = new Date().toISOString();
     // Save to a JSON file for documentation
     console.log("\n💾 Test results saved for documentation");

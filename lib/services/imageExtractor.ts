@@ -373,7 +373,6 @@ export class ImageExtractor {
 
     // 2. Relevance factor (0-0.2)
     const lowerAlt = alt.toLowerCase();
-    const lowerContext = context.toLowerCase();
     const lowerSrc = src.toLowerCase();
 
     // Meaningful alt text is a strong signal

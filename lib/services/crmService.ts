@@ -551,8 +551,8 @@ Captured: ${leadData.capturedAt || new Date().toISOString()}`,
    * Implement when needed
    */
   async syncToSalesforce(
-    _leadData: LeadData,
-    _agentName: string
+    _leadData: any,
+    _agentName: any
   ): Promise<CRMSyncResult> {
     // TODO: Implement Salesforce integration
     logger.warn("Salesforce integration not yet implemented");
