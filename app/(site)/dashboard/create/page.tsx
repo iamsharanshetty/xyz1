@@ -119,7 +119,7 @@ function CreateAgentPageContent() {
     return () => {
       if (timeout) clearTimeout(timeout);
     };
-  }, [urlFromParam]);
+  }, [urlFromParam, isLoading, step, isCheckingLimit, creationStatus]);
 
   // ✅ Supabase Realtime Subscription with status tracking
   const { isActive: isRealtimeActive } = useRealtimeSubscription({
@@ -445,14 +445,30 @@ function CreateAgentPageContent() {
       {/* Step 1: Input */}
       {step === "input" && (
         <div className="w-full max-w-6xl space-y-4 text-center">
-          <div className="space-y-1">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl text-foreground">
-              Create New Agent
-            </h1>
-            <p className="text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
-              Enter your website URL to generate your custom AI agent.
-            </p>
-          </div>
+          {urlFromParam && !isCheckingLimit && creationStatus?.allowed ? (
+            <div className="flex flex-col items-center justify-center space-y-8 py-20 animate-in fade-in duration-700">
+              <QuantumPulseLoader />
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                  Preparing your workspace
+                </h2>
+                <p className="text-muted-foreground animate-pulse">
+                  Initializing agent for {urlFromParam}...
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1">
+                <h1 className="text-4xl font-bold tracking-tight sm:text-5xl text-foreground">
+                  Create New Agent
+                </h1>
+                <p className="text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
+                  Enter your website URL to generate your custom AI agent.
+                </p>
+              </div>
+            </>
+          )}
 
           <Card className="border border-border/60 shadow-xl bg-card/95 backdrop-blur-xl overflow-hidden">
             <CardContent className="p-6 space-y-6">

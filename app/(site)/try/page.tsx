@@ -59,13 +59,17 @@ function CreateAgentPageContent() {
 
   // Auto-start if URL is provided
   React.useEffect(() => {
-    if (urlFromParam && !isLoading && step === "input") {
-      // Small delay to show the UI first
-      setTimeout(() => {
+    let timeout: NodeJS.Timeout | null = null;
+    if (urlFromParam && !isLoading && step === "input" && !trialLimitReached) {
+      // Immediately start to avoid any visible delay for the user
+      timeout = setTimeout(() => {
         handleStart();
-      }, 500);
+      }, 0);
     }
-  }, [urlFromParam]);
+    return () => {
+      if (timeout) clearTimeout(timeout);
+    };
+  }, [urlFromParam, isLoading, step, trialLimitReached]);
 
   // ✅ Supabase Realtime Subscription
   React.useEffect(() => {
@@ -439,14 +443,30 @@ function CreateAgentPageContent() {
       {/* Step 1: Input */}
       {step === "input" && (
         <div className="w-full max-w-2xl space-y-8 text-center">
-          <div className="space-y-3">
-            <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400">
-              Create New Agent
-            </h1>
-            <p className="text-base text-muted-foreground max-w-md mx-auto leading-relaxed">
-              Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
-            </p>
-          </div>
+          {urlFromParam && !trialLimitReached ? (
+            <div className="flex flex-col items-center justify-center space-y-8 py-20 animate-in fade-in duration-700">
+              <Loader2 className="w-12 h-12 text-primary animate-spin" />
+              <div className="space-y-2">
+                <h2 className="text-2xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600">
+                  Initializing your free agent
+                </h2>
+                <p className="text-muted-foreground animate-pulse">
+                  Analyzing {urlFromParam}...
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3">
+                <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 dark:from-primary dark:to-purple-400">
+                  Create New Agent
+                </h1>
+                <p className="text-base text-muted-foreground max-w-md mx-auto leading-relaxed">
+                  Enter your website URL. We'll crawl it and generate a custom trained AI agent in minutes.
+                </p>
+              </div>
+            </>
+          )}
 
           <Card className="border-purple-500/20 shadow-2xl shadow-purple-500/10 bg-card/80 backdrop-blur-sm overflow-hidden">
             <CardContent className="p-8 space-y-7">

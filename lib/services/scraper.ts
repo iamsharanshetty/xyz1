@@ -204,17 +204,23 @@ export class WebScraper {
   private getUrlPriority(url: string): number {
     const lowerUrl = url.toLowerCase();
 
-    // Tier 1: Critical Business Info (10 points)
+    // Tier 1: Critical Business Info (15 points) - INCREASED PRIORITY
     if (
       lowerUrl.includes('/pricing') ||
+      lowerUrl.includes('/price') ||
+      lowerUrl.includes('/services') ||
+      lowerUrl.includes('/locations') ||
+      lowerUrl.includes('/location') ||
       lowerUrl.includes('/about') ||
       lowerUrl.includes('/features') ||
       lowerUrl.includes('/product') ||
       lowerUrl.includes('/solutions') ||
       lowerUrl.includes('/contact') ||
-      lowerUrl.includes('/services')
+      lowerUrl.includes('/booking') ||
+      lowerUrl.includes('/book') ||
+      lowerUrl.includes('/appointment')
     ) {
-      return 10;
+      return 15;
     }
     // Tier 2: Helpful Support Info (5 points)
     if (
@@ -224,7 +230,8 @@ export class WebScraper {
       lowerUrl.includes('/faq') ||
       lowerUrl.includes('/help') ||
       lowerUrl.includes('/careers') ||
-      lowerUrl.includes('/jobs')
+      lowerUrl.includes('/jobs') ||
+      lowerUrl.includes('/team')
     ) {
       return 5;
     }

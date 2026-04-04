@@ -184,17 +184,23 @@ export class BrowserScraper {
     const lowerUrl = url.toLowerCase();
     let priority = 3; // Default Priority
 
-    // Tier 1: Critical Business Info (10 points)
+    // Tier 1: Critical Business Info (15 points) - INCREASED PRIORITY
     if (
       lowerUrl.includes('/pricing') ||
+      lowerUrl.includes('/price') ||
+      lowerUrl.includes('/services') ||
+      lowerUrl.includes('/locations') ||
+      lowerUrl.includes('/location') ||
       lowerUrl.includes('/about') ||
       lowerUrl.includes('/features') ||
       lowerUrl.includes('/product') ||
       lowerUrl.includes('/solutions') ||
       lowerUrl.includes('/contact') ||
-      lowerUrl.includes('/services')
+      lowerUrl.includes('/booking') ||
+      lowerUrl.includes('/book') ||
+      lowerUrl.includes('/appointment')
     ) {
-      priority = 10;
+      priority = 15;
     }
     // Tier 2: Helpful Support Info (5 points)
     else if (
@@ -204,7 +210,8 @@ export class BrowserScraper {
       lowerUrl.includes('/faq') ||
       lowerUrl.includes('/help') ||
       lowerUrl.includes('/careers') ||
-      lowerUrl.includes('/jobs')
+      lowerUrl.includes('/jobs') ||
+      lowerUrl.includes('/team')
     ) {
       priority = 5;
     }
@@ -316,12 +323,12 @@ export class BrowserScraper {
       "Referer": "https://www.google.com/",
     });
 
-    // Block resources that are irrelevant for text scraping — major speed win
-    // Images are blocked initially but will be loaded in a second pass if needed
+    // Block resources that are irrelevant for text scraping
+    // Stylesheets are NOT blocked initially because we need them for visibility checks
     await page.setRequestInterception(true);
     page.on('request', (req) => {
       const resourceType = req.resourceType();
-      if (['image', 'stylesheet', 'font', 'media', 'imageset'].includes(resourceType)) {
+      if (['font', 'media', 'imageset'].includes(resourceType)) {
         req.abort();
       } else {
         req.continue();
@@ -421,18 +428,40 @@ export class BrowserScraper {
 
       try {
         const response = await page.goto(url, {
-          waitUntil: "domcontentloaded",
+          waitUntil: "networkidle2", // Ensure dynamic content is loaded
           timeout: config.scraping.browserTimeout,
         });
 
         navigationSucceeded = true;
         
-        // Immediately reject if we get an explicit block status (403 Forbidden, 401 Unauthorized, 429 Too Many Requests)
+        // Immediately reject if we get an explicit block status
         const status = response?.status() || 200;
         if (status === 403 || status === 401 || status === 429 || status === 406) {
           logger.warn("Access explicitly denied by status code", { url, status });
           return null;
         }
+
+        // FULL PAGE SCROLL to trigger lazy loading
+        await page.evaluate(async () => {
+          await new Promise<void>((resolve) => {
+            let totalHeight = 0;
+            const distance = 100;
+            const timer = setInterval(() => {
+              const scrollHeight = document.body.scrollHeight;
+              window.scrollBy(0, distance);
+              totalHeight += distance;
+
+              if (totalHeight >= scrollHeight) {
+                clearInterval(timer);
+                window.scrollTo(0, 0); // Scroll back to top
+                resolve();
+              }
+            }, 100);
+          });
+        });
+
+        // Small wait for content to stabilize after scroll
+        await new Promise(resolve => setTimeout(resolve, 1000));
 
         // Check for SiteGround or similar protection pages
         const title = await page.title();
@@ -506,15 +535,68 @@ export class BrowserScraper {
 
       logger.debug("Browser fetch complete", { url, htmlLength: html.length });
 
-      // Safely get visible text — may fail if page context was destroyed
+      // Safely get visible text — using Puppeteer to filter truly invisible elements
+      // and traversing iframes/shadow DOM
       let visibleText = "";
       try {
-        visibleText = await page.evaluate(
-          () => document.body?.innerText || document.body?.textContent || ""
-        ) ?? "";
+        visibleText = await page.evaluate(async () => {
+          const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'SVG', 'NAV', 'FOOTER']);
+          const results: string[] = [];
+
+          function isVisible(el: Element): boolean {
+            const style = window.getComputedStyle(el);
+            return (
+              style.display !== 'none' &&
+              style.visibility !== 'hidden' &&
+              style.opacity !== '0' &&
+              el.getBoundingClientRect().width > 0 &&
+              el.getBoundingClientRect().height > 0
+            );
+          }
+
+          async function walk(node: Node) {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+              const el = node as Element;
+              if (skipTags.has(el.tagName)) return;
+              if (!isVisible(el)) return;
+
+              // Shadow DOM
+              if (el.shadowRoot) {
+                for (const child of Array.from(el.shadowRoot.childNodes)) {
+                  await walk(child);
+                }
+              }
+            }
+
+            if (node.nodeType === Node.TEXT_NODE) {
+              const text = node.textContent?.trim();
+              if (text) results.push(text);
+            }
+
+            for (const child of Array.from(node.childNodes)) {
+              await walk(child);
+            }
+          }
+
+          // Main body scan
+          await walk(document.body);
+
+          // Iframe scan (same origin only)
+          const iframes = Array.from(document.querySelectorAll('iframe'));
+          for (const iframe of iframes) {
+            try {
+              if (iframe.contentDocument && iframe.contentDocument.body) {
+                await walk(iframe.contentDocument.body);
+              }
+            } catch (e) {
+              // cross-origin iframe, ignore
+            }
+          }
+
+          return results.join(' ');
+        }) ?? "";
       } catch {
         logger.warn("Could not evaluate visible text, using HTML parser only", { url });
-        // visibleText stays "" — we'll rely on HTML parsing below
       }
 
       // Content-based bot detection

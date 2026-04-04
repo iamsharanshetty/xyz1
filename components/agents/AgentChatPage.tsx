@@ -6,6 +6,7 @@ import { useChat } from "@ai-sdk/react"
 import ReactMarkdown from "react-markdown"
 import { ActionButton } from "@/components/chat/ActionButton"
 import { MessageImage } from "@/components/chat/MessageImage"
+import { deduplicateButtons } from "@/lib/utils/actions";
 import { ButtonAction, PageImage } from "@/lib/types/extractions"
 import {
     PromptInput,
@@ -1384,7 +1385,7 @@ function AgentChatContent({
                                                                     <>
                                                                         {actions?.buttons && actions.buttons.length > 0 && (
                                                                             <div className="mt-4 flex flex-wrap gap-2">
-                                                                                {actions.buttons.map((button: ButtonAction, idx: number) => (
+                                                                                {actions.buttons && deduplicateButtons(actions.buttons).map((button: ButtonAction, idx: number) => (
                                                                                     <ActionButton key={idx} button={button} primaryColor={theme.primaryColor} />
                                                                                 ))}
                                                                             </div>
@@ -1398,9 +1399,11 @@ function AgentChatContent({
                                                     )}
 
                                                     <div className={cn(
-                                                        "absolute bottom-[-22px] opacity-0 group-hover/msg:opacity-60 transition-opacity text-[9px] font-black uppercase tracking-[0.2em] text-white/50",
-                                                        m.role === 'user' ? "right-2" : "left-2"
-                                                    )}>
+                                                        "absolute bottom-[-22px] opacity-0 group-hover/msg:opacity-60 transition-opacity text-[9px] font-black uppercase tracking-[0.2em]",
+                                                        m.role === 'user' ? "text-white/70 right-2" : "left-2"
+                                                    )}
+                                                    style={m.role === 'user' ? {} : { color: theme.mutedTextColor }}
+                                                    >
                                                         {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </div>
                                                 </div>
@@ -1465,19 +1468,14 @@ function AgentChatContent({
                                                     return (
                                                         <div className="mt-1 w-full max-w-full relative animate-in fade-in slide-in-from-bottom-2 duration-300 md:hidden">
                                                             <div className="flex gap-3 overflow-x-auto pb-3 pt-1 custom-scrollbar px-1" style={{ scrollbarWidth: 'thin' }}>
-                                                                {actions.images.map((image: PageImage, idx: number) => (
+                                                                {actions.images.filter(img => img.type !== 'logo').map((image: PageImage, idx: number) => (
                                                                     <button
                                                                         key={idx}
                                                                         className="shrink-0 w-60 rounded-xl overflow-hidden shadow-sm hover:shadow-md cursor-zoom-in hover:scale-[1.02] transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary/50 bg-white/5 border border-white/10 flex flex-col items-center justify-center p-1"
                                                                         onClick={() => setLightboxImage(image)}
                                                                         aria-label={image.alt || image.title || `Photo ${idx + 1}`}
                                                                     >
-                                                                        <MessageImage image={image} className="h-40 object-cover w-full rounded-lg bg-black/10" />
-                                                                        {(image.title || image.alt) && (
-                                                                            <span className="text-[11px] mt-2 mb-1 px-2 w-full truncate text-center text-slate-500 dark:text-slate-400">
-                                                                                {image.title || image.alt}
-                                                                            </span>
-                                                                        )}
+                                                                        <MessageImage image={image} hideCaption={true} className="h-40 object-cover w-full rounded-lg bg-black/10" />
                                                                     </button>
                                                                 ))}
                                                             </div>
@@ -1602,7 +1600,7 @@ function AgentChatContent({
                                                                         className="flex flex-col gap-2 max-h-[300px] overflow-y-auto scrollbar-hide"
                                                                         style={{ scrollbarWidth: 'none' }}
                                                                     >
-                                                                        {actions!.images!.map((image: PageImage, idx: number) => (
+                                                                        {actions!.images!.filter(img => img.type !== 'logo').map((image: PageImage, idx: number) => (
                                                                             <button
                                                                                 key={idx}
                                                                                 className="group/img shrink-0 w-full rounded-2xl overflow-hidden cursor-zoom-in transition-all duration-300 focus:outline-none text-left"
@@ -1617,6 +1615,7 @@ function AgentChatContent({
                                                                                 <div className="relative overflow-hidden" style={{ aspectRatio: '4/3' }}>
                                                                                     <MessageImage
                                                                                         image={image}
+                                                                                        hideCaption={true}
                                                                                         className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-[1.07]"
                                                                                     />
                                                                                     <div
@@ -1631,13 +1630,6 @@ function AgentChatContent({
                                                                                         </div>
                                                                                     </div>
                                                                                 </div>
-                                                                                {(image.title || image.alt) && (
-                                                                                    <div className="px-3 py-2" style={{ borderTop: `1px solid ${hexWithAlpha(theme.primaryColor, 0.07)}` }}>
-                                                                                        <p className="text-[11px] font-medium leading-snug line-clamp-1" style={{ color: theme.mutedTextColor, fontFamily: bodyFontFamily }}>
-                                                                                            {image.title || image.alt}
-                                                                                        </p>
-                                                                                    </div>
-                                                                                )}
                                                                             </button>
                                                                         ))}
                                                                         <div className="h-2 shrink-0" />
@@ -1781,7 +1773,7 @@ function AgentChatContent({
                             isPreview ? "absolute bottom-0 left-0 right-0" : "fixed bottom-0 left-0 right-0"
                         )}
                         style={{
-                            background: `linear-gradient(to bottom, transparent 0%, ${hexWithAlpha(isLightBg ? '#ffffff' : '#0a0b12', isLightBg ? 0.9 : 0.92)} 40%)`,
+                            background: "none",
                         }}
                     >
                         <div className="max-w-5xl w-full mx-auto pointer-events-auto">
