@@ -19,7 +19,7 @@ export function deduplicateButtons(buttons: ButtonAction[]): ButtonAction[] {
       .trim();
     
     // Normalize URL: lowercase, remove trailing slash, remove protocol prefix for core comparison
-    let normalizedUrl = button.href?.toLowerCase().trim().replace(/\/$/, "") || "";
+    const normalizedUrl = button.href?.toLowerCase().trim().replace(/\/$/, "") || "";
     
     // Skip deduplication for empty buttons or those without text
     if (!normalizedText) continue;

@@ -339,7 +339,7 @@ export class BrowserScraper {
   /**
    * Load images on page by reloading with images enabled
    */
-  private async loadImagesOnPage(page: Page, url: string): Promise<void> {
+  private async loadImagesOnPage(page: Page, _url: string): Promise<void> {
     try {
       // Create a new page configuration that allows images
       // We'll reload the page with a new request interception setup
@@ -394,7 +394,7 @@ export class BrowserScraper {
         // Continue anyway
       }
     } catch (error) {
-      logger.warn("Failed to load images on page", { url, error });
+      logger.warn("Failed to load images on page", { url: _url, error });
       // Continue without images
     }
   }
@@ -588,7 +588,7 @@ export class BrowserScraper {
               if (iframe.contentDocument && iframe.contentDocument.body) {
                 await walk(iframe.contentDocument.body);
               }
-            } catch (e) {
+            } catch {
               // cross-origin iframe, ignore
             }
           }

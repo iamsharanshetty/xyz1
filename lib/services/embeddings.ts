@@ -540,7 +540,9 @@ export class EmbeddingService {
     const images: any[] = Array.isArray(metadata?.images) ? metadata.images : [];
 
     // Build a clean base metadata object that never contains buttons/images at the top level
-    const { buttons: _b, images: _i, ...baseMetadata } = metadata ?? {};
+    const baseMetadata = { ...metadata };
+    if (baseMetadata.buttons) delete baseMetadata.buttons;
+    if (baseMetadata.images) delete baseMetadata.images;
 
     // Prepend source context header to each chunk for better retrieval quality
     const augmentedChunks = chunks.map(chunk => {
@@ -833,7 +835,7 @@ export class EmbeddingService {
   async testEmbeddingSearch(
     websiteUrl: string,
     query: string,
-    _supabase: any
+    _supabase?: any
   ): Promise<{
     success: boolean;
     query: string;
@@ -881,9 +883,6 @@ export class EmbeddingService {
     }
   }
 
-  async findRelevantContent(query: string, websiteUrl: string): Promise<SearchResult[]> {
-    return searchSimilarContent(query, websiteUrl);
-  }
 }
 
 // =====================================================
