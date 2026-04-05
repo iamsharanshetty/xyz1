@@ -15,7 +15,7 @@ import { cache } from "react";
 /**
  * Subscription Plans & Limits
  */
-export type PlanTier = "free" | "starter" | "growth" | "scale" | "reseller" | "existing";
+export type PlanTier = "free" | "pro" | "starter" | "growth" | "scale" | "reseller" | "existing";
 
 export interface SubscriptionLimits {
   maxAgents: number;
@@ -39,6 +39,7 @@ export async function getSubscriptionLimits(planTier: string | null | undefined)
       return { maxAgents: 1, maxWebsites: 1, isReseller: false, maxConversations: 8000 };
     case "scale":
       return { maxAgents: 1, maxWebsites: 1, isReseller: false, maxConversations: 30000 };
+    case "pro":
     case "reseller":
     case "existing": // Repurposed
       return { maxAgents: 100, maxWebsites: 100, isReseller: true, maxConversations: 100000 };

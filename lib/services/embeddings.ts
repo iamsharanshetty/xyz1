@@ -694,7 +694,8 @@ export class EmbeddingService {
 
       let query = supabase
         .from("website_embeddings")
-        .select("metadata")
+        // ✅ FIX: Also select page_url so callers can score page-level relevance
+        .select("metadata, page_url")
         .in("website_url", urlVariations)
         // Only fetch rows where images were stored (chunk index 0)
         .not("metadata->images", "is", null);
@@ -712,16 +713,19 @@ export class EmbeddingService {
       }
 
       // Deduplicate images by src URL
+      // ✅ FIX: Enrich each image with its source page_url for downstream scoring
       const images: any[] = [];
       const seen = new Set<string>();
 
       for (const item of data || []) {
         const meta = item.metadata || {};
+        const sourcePageUrl: string = item.page_url || "";
         if (Array.isArray(meta.images)) {
           for (const image of meta.images) {
             if (image.src && !seen.has(image.src)) {
               seen.add(image.src);
-              images.push(image);
+              // Attach pageUrl to the image object so the AI agent can use it
+              images.push({ ...image, pageUrl: sourcePageUrl });
             }
           }
         }

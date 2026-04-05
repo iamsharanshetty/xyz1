@@ -50,12 +50,10 @@ export async function GET(request: NextRequest) {
 
     const contentType = upstream.headers.get("content-type");
     const inferredContentType = inferImageContentType(target.href);
-    if (!isImageContentType(contentType) && !inferredContentType) {
-      return NextResponse.json(
-        { error: "Remote resource is not an image" },
-        { status: 415 }
-      );
-    }
+    
+    // Some valid CDNs (Shopify, Imgix, etc) may return application/octet-stream 
+    // or lack an explicit image extension. Instead of throwing 415, we trust the 
+    // browser to sniff the content type.
 
     const body = await upstream.arrayBuffer();
 

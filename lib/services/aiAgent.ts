@@ -1130,15 +1130,24 @@ Answer:`;
       });
 
       // ── Query-relevance score: how well does image match what user asked? ────
-      // Scores EACH image by keyword overlap with current query context.
+      // IMPROVED: also scores against the image's source PAGE URL (e.g. an image
+      // from /services/injectables is highly relevant when user asks about injectables)
       const scoreImageRelevance = (img: any): number => {
         if (allQueryKeywords.length === 0) return 0;
         const label = getImageLabel(img);
         const src = getImageSrc(img).toLowerCase();
         const context = String(img?.context || '').toLowerCase();
+        // pageUrl is now populated by getPageImages
         const pageUrl = String(img?.pageUrl || img?.page_url || '').toLowerCase();
+        // Extract meaningful path segments from the page URL (strip domain, split on /)
+        const pagePathSegments = pageUrl
+          .replace(/^https?:\/\/[^/]+/, '')  // remove protocol+domain
+          .split(/[/-]/)                        // split on / and -
+          .map((s: string) => s.replace(/[^a-z0-9]/g, ''))
+          .filter((s: string) => s.length > 2);
+        const pagePathText = pagePathSegments.join(' ');
         // Combine all text fields for matching
-        const textToSearch = `${label} ${context} ${src} ${pageUrl}`;
+        const textToSearch = `${label} ${context} ${src} ${pagePathText}`;
 
         let relevanceScore = 0;
         for (const kw of allQueryKeywords) {
@@ -1146,13 +1155,17 @@ Answer:`;
             // Exact label/alt match is strongest signal
             if (label.includes(kw)) relevanceScore += 5;
             else if (context.includes(kw)) relevanceScore += 3;
-            else if (src.includes(kw) || pageUrl.includes(kw)) relevanceScore += 2;
+            else if (pagePathText.includes(kw)) relevanceScore += 4; // page URL is very strong
+            else if (src.includes(kw)) relevanceScore += 2;
             else relevanceScore += 1;
           }
         }
         return relevanceScore;
       };
 
+      // ── IMPROVED: isLowValueVisual — only blocks genuinely useless images ────
+      // Be conservative here: a false positive (blocking a real photo) is much
+      // worse than a false negative (showing a banner image).
       const isLowValueVisual = (img: any): boolean => {
         const label = getImageLabel(img);
         const src = getImageSrc(img).toLowerCase();
@@ -1160,21 +1173,59 @@ Answer:`;
         if (!src) return true;
         if (img.type === "decorative") return true;
 
-        const lowValuePatterns = [
-          /\blogo\b/,
-          /\bicon\b/,
-          /\bfavicon\b/,
-          /\bavatar\b/,
-          /\bplaceholder\b/,
-          /\bhome\s?page\b/,
-          /\bhomepage\b/,
-          /\bpage\s*\d+\b/,
-          /\bheader\b/,
-          /\bbanner\b/,
-          /\bbrand\b/,
+        // Numbered small SVG filenames: 1.svg, 2.svg, 01.svg — always icon sets
+        if (/\/\d{1,3}\.(svg|png)(\?|$)/i.test(src)) return true;
+
+        // SVGs with no meaningful alt text are almost always icons/UI elements
+        const isSvg = src.endsWith('.svg') || src.includes('.svg?') || src.includes('.svg&');
+        if (isSvg && (!img.alt || img.alt.length < 8)) return true;
+
+        // Very short filename (1-2 chars) before extension = icon/asset
+        const filenameMatch = src.match(/\/([^/?#]+)\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i);
+        const filename = filenameMatch ? filenameMatch[1].toLowerCase() : '';
+        if (filename && filename.length <= 2) return true;
+
+        // Only block these patterns in the LABEL (alt/title/context), not src URL.
+        // Many legitimate photos are stored on generic CDN paths that lack descriptive names.
+        const lowValueLabelPatterns = [
+          /^logo$/i,
+          /^favicon$/i,
+          /^icon$/i,
+          /^avatar$/i,
+          /^placeholder$/i,
+          /^rating$/i,
+          /^checkmark$/i,
+          /^badge$/i,
+          /^arrow$/i,
+          /^sprite$/i,
+          /accreditation/i,
+          /guarantee/i,
+          /trustpilot/i,
+          /award/i,
+          /stars?/i,
         ];
 
-        return lowValuePatterns.some((pattern) => pattern.test(label) || pattern.test(src));
+        // Only block src patterns that are clearly non-photos
+        const lowValueSrcPatterns = [
+          /\/favicon\./,
+          /\/sprite\./,
+          /apple-touch-icon/,
+          /\/tracking\//,
+          /\/pixel\//,
+          /badge/i,
+          /accred/i,
+          /guarantee/i,
+          /banner-?(logo|bg)/i,
+          /trust/i,
+          /award/i,
+          /stars?\.(svg|png|gif)/i,
+        ];
+
+        // Block only if both label AND src agree it's low value — or if src is distinctly junk
+        const labelMatch = lowValueLabelPatterns.some(p => p.test(label));
+        const srcMatch = lowValueSrcPatterns.some(p => p.test(src));
+
+        return srcMatch || (labelMatch && !img.dimensions); // if label says icon but has dimensions, keep it
       };
 
       // ── Combined image quality score (type + dimensions + labels) ─────────
@@ -1200,12 +1251,29 @@ Answer:`;
 
         if (label.length >= 12) score += 1.5;
 
+        // SVG without meaningful alt = icon, heavy penalty
+        const isSvg = src.endsWith('.svg') || src.includes('.svg?') || src.includes('.svg&');
+        if (isSvg && (!img.alt || img.alt.length < 8)) score -= 12;
+
+        // Numbered filenames penalty
+        if (/\/\d{1,3}\.(svg|png|gif)(\?|$)/i.test(src)) score -= 15;
+
         if (/\b(stock|template|placeholder|sample-logo)\b/.test(src)) score -= 6;
         if (/\blogo\b|\bfavicon\b|\bicon\b/.test(src)) score -= 8;
 
-        // ✅ KEY FIX: Add query relevance as the dominant scoring factor.
-        // A relevant low-quality image beats an irrelevant high-quality stock photo.
-        score += scoreImageRelevance(img) * 4;
+        // Globally robust detection for profile/headshot images across any business/niche
+        const staffRegex = /\b(staff|team|headshot|profile|employee|consultant|portrait|bio|biography|founder|ceo|director|manager|agent|specialist|instructor|clothier|stylist|tailor)\b/i;
+        const isStaffImage = staffRegex.test(src) || staffRegex.test(label) || (context && staffRegex.test(context));
+        if (isStaffImage) {
+           const wantsStaff = allQueryKeywords.some(kw => /staff|team|people|who|consultant|employee|person|agent|bio|founder|ceo|meet/i.test(kw));
+           if (!wantsStaff) {
+             score -= 40; // Heavy penalty if they just asked for generic images/products
+           }
+        }
+
+        // ✅ KEY FIX: Query relevance is the dominant scoring factor.
+        // A relevant image from the right page beats a higher-quality generic one.
+        score += scoreImageRelevance(img) * 5;
 
         return score;
       };
@@ -1214,56 +1282,27 @@ Answer:`;
         const src = getImageSrc(img);
         if (!src) return false;
 
-        try {
-          const response = await fetch(src, {
-            method: "HEAD",
-            headers: {
-              Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-              "User-Agent":
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-            },
-          });
-
-          if (!response.ok) return false;
-
-          const contentType = response.headers.get("content-type");
-          return !contentType || contentType.startsWith("image/");
-        } catch {
-          return false;
-        }
+        // Skip costly and unreliable backend validation (HEAD requests often get blocked by WAFs)
+        // We will rely on frontend onError fallback mechanisms instead
+        return true;
       };
 
       // ── Separate query-relevant images from generic ones ─────────────────────
-      // Relevant = image has at least 1 keyword match with query/response
-      const RELEVANCE_THRESHOLD = 1;
+      const LOOSE_RELEVANCE_THRESHOLD = 1;   // any keyword overlap
       const allCandidates = images
         .filter((img: any) => img.src && !alreadyShown.has(img.src))
         .filter((img: any) => !isLowValueVisual(img));
 
       const relevantImages = allCandidates
-        .filter((img: any) => scoreImageRelevance(img) >= RELEVANCE_THRESHOLD)
+        .filter((img: any) => scoreImageRelevance(img) >= LOOSE_RELEVANCE_THRESHOLD)
         .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
 
       const genericImages = allCandidates
-        .filter((img: any) => scoreImageRelevance(img) < RELEVANCE_THRESHOLD)
+        .filter((img: any) => scoreImageRelevance(img) < LOOSE_RELEVANCE_THRESHOLD)
         .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
 
-      // Fallback: images that failed the low-value filter but might work
-      const fallbackImages = images
-        .filter((img: any) => img.src && !alreadyShown.has(img.src))
-        .filter((img: any) => !allCandidates.includes(img))
-        .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a));
-
-      logger.debug('Image relevance split', {
-        relevant: relevantImages.length,
-        generic: genericImages.length,
-        fallback: fallbackImages.length,
-        topRelevantLabels: relevantImages.slice(0, 3).map((img: any) => getImageLabel(img)),
-      });
-
-      // Build candidate list: relevant first, then generic, then fallback
-      // This ensures we always show contextually-appropriate images when available.
-      const candidatesByRelevance = [...relevantImages, ...genericImages, ...fallbackImages].slice(0, 16);
+      // Build candidate list: relevant first, then generic.
+      const candidatesByRelevance = [...relevantImages, ...genericImages].slice(0, 20);
 
       const validatedImages: any[] = [];
       for (const image of candidatesByRelevance) {
@@ -1273,10 +1312,41 @@ Answer:`;
         }
       }
 
-      const usableImages = validatedImages;
+      // ── LIVE FALLBACK: If DB has NO usable images at all, try live-scraping ──
+      // This handles the case where the website was indexed before image extraction
+      // was working properly, or images weren't stored during ingestion.
+      let usableImages = validatedImages;
+      if (usableImages.length === 0 && query && query.trim().length > 0) {
+        logger.info('getButtonsAndImages: no DB images found, attempting live scrape fallback', { websiteUrl });
+        try {
+          const { WebScraper } = await import('./scraper');
+          const liveScraper = new WebScraper(websiteUrl, 3); // scrape at most 3 pages
+          const livePages = await liveScraper.scrapeWebsite();
+          const liveImageMap = new Map<string, any>();
+          for (const page of livePages) {
+            for (const img of (page.images || [])) {
+              if (img.src && !liveImageMap.has(img.src)) {
+                liveImageMap.set(img.src, { ...img, pageUrl: page.url });
+              }
+            }
+          }
+          const liveImages = Array.from(liveImageMap.values());
+          logger.info('Live scrape fallback found images', { count: liveImages.length, websiteUrl });
+          // Apply the same candidate filtering to live images
+          const liveCandidates = liveImages
+            .filter((img: any) => img.src && !alreadyShown.has(img.src))
+            .filter((img: any) => !isLowValueVisual(img))
+            .sort((a: any, b: any) => scoreVisualImage(b) - scoreVisualImage(a))
+            .slice(0, 8);
+          usableImages = liveCandidates;
+        } catch (scrapeErr) {
+          logger.warn('Live scrape fallback failed', { error: scrapeErr, websiteUrl });
+        }
+      }
+
       // Track how many validated images are query-relevant
       const relevantValidatedCount = usableImages.filter(
-        (img: any) => scoreImageRelevance(img) >= RELEVANCE_THRESHOLD
+        (img: any) => scoreImageRelevance(img) >= LOOSE_RELEVANCE_THRESHOLD
       ).length;
 
       // ── Helper: pick top-priority CTA button ────────────────────────────────
@@ -1474,24 +1544,60 @@ Answer:`;
           return { buttons: getButtonsForType('download'), images: [] };
 
         case 'visual': {
-          // ✅ KEY FIX: If we have enough relevant images, show only those.
-          // Only fall back to generic images when the site truly has no relevant content.
-          const ENOUGH_RELEVANT = 2;
-          if (relevantValidatedCount >= ENOUGH_RELEVANT) {
-            // Show only query-relevant images — no irrelevant stock photos
-            const relevantOnly = usableImages
-              .filter((img: any) => scoreImageRelevance(img) >= RELEVANCE_THRESHOLD);
-            logger.debug('visual intent: showing relevant images only', {
-              count: relevantOnly.length,
-              labels: relevantOnly.map((img: any) => getImageLabel(img)),
+          // Check if the user asked a highly specific visual query (e.g. "keratin treatment", "suites")
+          // If they did, try to find strictly matching images first.
+          const genericVisualSet = new Set(['image', 'images', 'photo', 'photos', 'picture', 'pictures',
+            'gallery', 'visuals', 'show', 'me', 'some', 'can', 'you', 'please', 'would', 'like']);
+          const specificTopicWords = queryKeywords.filter(w => !genericVisualSet.has(w));
+
+          if (specificTopicWords.length > 0) {
+            // First try: images that explicitly mention the topic in their metadata or page URL
+            const strictlyRelevantImages = usableImages.filter((img: any) => {
+              const pageUrl = String(img?.pageUrl || img?.page_url || '').toLowerCase();
+              const pagePathText = pageUrl.replace(/^https?:\/\/[^/]+/, '').split(/[/-]/).join(' ');
+              const textToSearch = `${getImageLabel(img)} ${img?.context || ''} ${img?.src || ''} ${pagePathText}`.toLowerCase();
+              return specificTopicWords.some(kw => textToSearch.includes(kw));
             });
+
+            if (strictlyRelevantImages.length > 0) {
+              logger.debug('visual intent: showing strictly relevant images', {
+                count: strictlyRelevantImages.length,
+                words: specificTopicWords,
+              });
+              return { buttons: [], images: strictlyRelevantImages.slice(0, 6) };
+            }
+
+            // Second try: Broaden search — look at service/category pages for those keywords.
+            // Many salon images live on CDN with opaque paths; the page they came from is key.
+            const pageRelevantImages = usableImages.filter((img: any) => {
+              const pageUrl = String(img?.pageUrl || img?.page_url || '').toLowerCase();
+              // Score by how many topic words appear in the page URL (most reliable for salons)
+              return specificTopicWords.some(kw => pageUrl.includes(kw));
+            });
+
+            if (pageRelevantImages.length > 0) {
+              logger.debug('visual intent: found page-URL-relevant images', {
+                count: pageRelevantImages.length,
+                words: specificTopicWords,
+              });
+              return { buttons: [], images: pageRelevantImages.slice(0, 6) };
+            }
+
+            // Third try: Fall back to top usable images — better to show something than nothing
+            logger.debug('visual intent: no topic match; showing top usable images as fallback', {
+              specificTopicWords,
+              fallbackCount: usableImages.length,
+            });
+            return { buttons: [], images: usableImages.slice(0, 6) };
+          }
+
+          // Generic visual query ("show me photos") — return best available images
+          if (relevantValidatedCount >= 1) {
+            const relevantOnly = usableImages
+              .filter((img: any) => scoreImageRelevance(img) >= LOOSE_RELEVANCE_THRESHOLD);
             return { buttons: [], images: relevantOnly.slice(0, 8) };
           }
-          // Not enough relevant ones — show whatever we have (at least it's high-quality)
-          logger.debug('visual intent: insufficient relevant images, showing all quality images', {
-            total: usableImages.length,
-            relevantCount: relevantValidatedCount,
-          });
+
           return { buttons: [], images: usableImages.slice(0, 8) };
         }
 

@@ -566,7 +566,7 @@ export function ChatWidget({
                   onClick={() => setLightboxImage(image)}
                   aria-label={image.alt || image.title || `Photo ${idx + 1}`}
                 >
-                  <MessageImage image={image} hideCaption={true} />
+                  <MessageImage image={image} hideCaption={true} className="w-full aspect-[4/3] object-cover object-center bg-black/10" />
                 </button>
               ))}
             </div>

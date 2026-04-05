@@ -500,27 +500,23 @@ async function handleStreamingChat(
 
         // ── TOOL-BASED UI DECISION ──────────────────────────────────────────
         // Server decides which UI component to show — replaces client keyword scanning.
-        const USER_BOOKING_KEYWORDS = [
-          'book', 'appointment', 'schedule', 'reserve', 'slot',
-          'meeting', 'consultation', 'demo', 'session', 'booking',
-        ];
-        const NEGATIVE_BOOKING_PHRASES = [
-          'do you do booking', 'do you offer booking', 'is there a booking', 'can i cancel',
-        ];
-        const userWantsBooking =
-          USER_BOOKING_KEYWORDS.some(kw => message.toLowerCase().includes(kw)) &&
-          !NEGATIVE_BOOKING_PHRASES.some(p => message.toLowerCase().includes(p));
+        
+        // We now rely solely on the AI's explicit confirmation phrases to trigger the form.
+        // We will no longer trigger the form just because the user said "appointment" in a question.
         const AI_BOOKING_SIGNALS = [
-          'book', 'schedule', 'appointment', 'button below', 'form below', 'pick a time',
+          'fill out the booking form',
+          'please fill in your details below',
+          'pick a time below',
+          'book your slot',
+          'pull up the booking form',
+          'click the button below to get started',
+          'here is the booking form'
         ];
         const aiConfirmsBooking = AI_BOOKING_SIGNALS.some(s => fullResponse.toLowerCase().includes(s));
 
-        // Frontend securely manages deduplication via `bookingFormShownRef` in session state.
-        // We removed server-side `alreadyOfferedBooking` check because it permanently blocked
-        // forms for any page-reload or subsequent booking requests since the AI remembers old messages.
-
         let uiAction: string | undefined;
-        if (userWantsBooking || aiConfirmsBooking) {
+        if (aiConfirmsBooking) {
+
           if (context.hasExternalBookingPage) {
             uiAction = 'show_booking_button';
           } else if (context.appointmentEnabled || context.calendarUrl) {
