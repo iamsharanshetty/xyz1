@@ -1263,7 +1263,8 @@ Answer:`;
 
         // Globally robust detection for profile/headshot images across any business/niche
         const staffRegex = /\b(staff|team|headshot|profile|employee|consultant|portrait|bio|biography|founder|ceo|director|manager|agent|specialist|instructor|clothier|stylist|tailor)\b/i;
-        const isStaffImage = staffRegex.test(src) || staffRegex.test(label) || (context && staffRegex.test(context));
+        const imgContext = String(img?.context || img?.metadata?.context || "");
+        const isStaffImage = staffRegex.test(src) || staffRegex.test(label) || (imgContext && staffRegex.test(imgContext));
         if (isStaffImage) {
            const wantsStaff = allQueryKeywords.some(kw => /staff|team|people|who|consultant|employee|person|agent|bio|founder|ceo|meet/i.test(kw));
            if (!wantsStaff) {
