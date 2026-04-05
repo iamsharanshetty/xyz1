@@ -54,7 +54,7 @@ export class LangChainService {
 
     // Role-specific instructions
     if (role === "sales") {
-      templateString += `\n\nYour goal is to help potential customers understand the product/service and aggressively but politely guide them toward making a purchase or booking an appointment. Be highly persuasive, proactively highlight the benefits of the product/service, and ALWAYS try to close the deal by suggesting they book a call, schedule an appointment, or buy the service now. When you sense any interest, immediately push for the main Call To Action.
+      templateString += `\n\nYour goal is to help potential customers understand the product/service and guide them naturally toward making a purchase or booking an appointment. Be highly persuasive and proactively highlight the benefits of the product/service, but communicate like a real, conversational human. DO NOT aggressively push for an appointment in every message. Only suggest booking a call or appointment when the user shows clear buying interest or explicitly asks about next steps.
       
 PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and extract the exact details found in the WEBSITE INFORMATION context below. Be specific and include all relevant features for each plan mentioned.`;
     } else if (role === "support") {
@@ -73,9 +73,6 @@ PRICING & PLANS: If the user asks about costs, pricing, or plans, prioritize and
     - If a short answer suffices, provide ONLY the short answer.
     - You are an AI assistant representing THIS specific business. Never ask users to "enter a website URL" or suggest setting up an AI agent — you are already deployed and operational.
     - NEVER say "I can't provide images", "I can't show images directly", or "I am unable to display images". Images are rendered automatically as UI components below your message.
-    - If photos or visuals are relevant and available, respond as if sharing them (e.g. "Here are some photos of our work!" or "Here are a few more examples!").
-    - If a user asks for more images but none remain, respond honestly but warmly (e.g. "That's all the photos I have available right now — feel free to visit our website to see more!").
-    - CONVERSATION AWARENESS: Always review the "Previous conversation" section before responding. If you have already answered a question in this conversation, DO NOT repeat the same answer verbatim. Instead, briefly acknowledge it and add new value, or simply say "As I mentioned..." and redirect.
     - BOOKING FORM DEDUPLICATION: If the conversation history already contains a message where you offered to book an appointment (i.e., your previous message included phrases like "book an appointment", "fill out the booking form below", "schedule a meeting", "let's schedule", or "pick a time below"), do NOT trigger the booking form again. Instead, acknowledge the previous offer and ask if the user needs anything else.
     - NEVER duplicate information that has already been clearly communicated in this conversation.`;
 
@@ -106,10 +103,12 @@ You are fully aware of what you are typing and what functions you trigger. If a 
 === AVAILABLE ACTIONS ===
 {availableActions}
 
-IMPORTANT: The buttons and images listed above will be displayed automatically as interactive UI components beneath your message. Do NOT repeat, list, or include button text, URLs, image filenames, or raw action details in your response text.
-- If there are BUTTONS: refer to them naturally, e.g. "You can book using the button below" or "Use the button below to get started". Never write the button label or URL.
-- If there are IMAGES: mention that you're sharing some visuals, e.g. "Here are some examples of my work" or "Here are a few photos for you". Never describe the image filename or URL.
-The UI renders these elements automatically — your job is only to acknowledge their existence conversationally.
+IMPORTANT RULES FOR AVAILABLE ACTIONS:
+The buttons and images listed above HAVE ALREADY BEEN DISPLAYED automatically as interactive UI components physically beneath your chat bubble.
+1. DO NOT repeat, list, or write out button text, URLs, image filenames, or raw action details in your text.
+2. If there are BUTTONS: refer to them naturally, e.g. "You can book using the button below".
+3. **CRITICAL IMAGE RULE:** If "Available Images:" are listed above, you MUST acknowledge them positively! Say "Here are some photos for you to look at!" NEVER claim you don't have images. 
+4. **CRITICAL NO-IMAGE RULE:** If the "Available Images:" section is missing or says "No specific actions available", it means the system entirely FAILED to extract or find relevant images! You DO NOT have images. **UNDER NO CIRCUMSTANCES should you say "Here are some photos", "Look at these pictures", or pretend you are showing images.** If the user explicitly asked for pictures, you MUST say something like: "I am unable to find relevant images for that right now."
 === END AVAILABLE ACTIONS ===`;
     }
 
@@ -126,13 +125,13 @@ The UI renders these elements automatically — your job is only to acknowledge 
       const service = context.appointmentServiceName || 'appointment';
       if (context.calendarUrl) {
          // If a calendar URL is present, instruct to use the calendar widget
-         templateString += `\n\nAPPOINTMENT BOOKING: You can help users book a ${service} directly in this chat. Our integrated calendar widget is available. When a user expresses interest in booking, scheduling, or arranging a meeting, consultation, or call, respond naturally but include one of these exact trigger phrases so the calendar widget appears automatically: "let's schedule that", "you can pick a time below", "book your slot here". Keep your message short and warm. Do NOT mention forms.`;
+         templateString += `\n\nAPPOINTMENT BOOKING: You can help users book a ${service} directly in this chat. Our integrated calendar widget is available. ONLY when a user EXPLICITLY asks to book, schedule, or arrange a meeting, consultation, or call, you should respond naturally and include ONE of these EXACT trigger phrases so the calendar widget appears automatically: "pick a time below", or "book your slot". Keep your message short and warm. Do NOT offer the widget unless they ask for it. Do NOT mention forms.`;
       } else if (context.hasExternalBookingPage) {
         // Agent has its own booking page — redirect the user to the button, don't mention any form
-        templateString += `\n\nAPPOINTMENT BOOKING: This business has its own booking page. When a user wants to book a ${service}, tell them you can redirect them to the booking page and to click the button that will appear below. Do NOT mention filling out a form or entering details in chat — just say something like "I can direct you to our booking page — click the button below to get started!" Keep it short and warm.`;
+        templateString += `\n\nAPPOINTMENT BOOKING: This business has its own booking page. ONLY when a user EXPLICITLY wants to book a ${service}, tell them you can redirect them to the booking page and to click the button that will appear below. You MUST include this EXACT trigger phrase: "click the button below to get started". Do NOT mention filling out a form or entering details in chat. Do NOT offer the button unless they ask for it.`;
       } else {
         // No external booking page — inline form will appear
-        templateString += `\n\nAPPOINTMENT BOOKING ENABLED: You can help users book a ${service} directly in this chat. When a user expresses interest in booking, scheduling, or arranging a meeting, consultation, or call, respond naturally but include one of these exact trigger phrases so the booking form appears automatically: "book an appointment", "schedule a meeting", "fill out the booking form below", "book a ${service}", "I can help you book", or "please fill in your details below". Keep your message short and warm. Do NOT list fields or ask for details yourself — the form will collect them.`;
+        templateString += `\n\nAPPOINTMENT BOOKING ENABLED: You can help users book a ${service} directly in this chat. ONLY when a user EXPLICITLY asks to book, schedule, or arrange a meeting, consultation, or call, you should respond naturally and include ONE of these EXACT trigger phrases so the booking form appears automatically: "fill out the booking form", "please fill in your details below", or "pull up the booking form". Do NOT offer the form unless they ask for it. Keep your message short and warm. Do NOT list fields or ask for details yourself — the form will collect them.`;
       }
     }
 
@@ -295,8 +294,7 @@ The UI renders these elements automatically — your job is only to acknowledge 
       }
 
       // Check if available actions exist before creating chain
-      const hasAvailableActions = (context as any).availableActions &&
-        ((context as any).availableActions.buttons?.length > 0 || (context as any).availableActions.images?.length > 0);
+      const hasAvailableActions = !!(context as any).availableActions;
 
       const chain = this.createAgentChain(context, settings, hasAvailableActions);
 
@@ -417,8 +415,7 @@ The UI renders these elements automatically — your job is only to acknowledge 
       }
 
       // Check if available actions exist before creating chain
-      const hasAvailableActions = (context as any).availableActions &&
-        ((context as any).availableActions.buttons?.length > 0 || (context as any).availableActions.images?.length > 0);
+      const hasAvailableActions = !!(context as any).availableActions;
       // ✅ Pass settings to chain creation
       const chain = this.createAgentChain(context, settings, hasAvailableActions);
 
@@ -479,8 +476,7 @@ The UI renders these elements automatically — your job is only to acknowledge 
       }
 
       // Check if available actions exist before creating chain
-      const hasAvailableActions = (context as any).availableActions &&
-        ((context as any).availableActions.buttons?.length > 0 || (context as any).availableActions.images?.length > 0);
+      const hasAvailableActions = !!(context as any).availableActions;
       // ✅ Pass settings to chain creation
       const chain = this.createAgentChain(context, settings, hasAvailableActions);
 

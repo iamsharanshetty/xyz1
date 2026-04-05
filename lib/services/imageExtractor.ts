@@ -160,12 +160,35 @@ export class ImageExtractor {
             // keep src as is
           }
 
-          // isValidImage logic inline
+          // isValidImage logic inline (kept in sync with the server-side isValidImage method)
           const lowerUrl = src.toLowerCase();
-          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+          // Reject tracking pixels, data URIs, sprites, favicons
+          const isJunk = lowerUrl.includes('pixel') || lowerUrl.includes('tracking') ||
+            lowerUrl.includes('spacer') || lowerUrl.includes('1x1') ||
+            lowerUrl.includes('/sprite') || lowerUrl.includes('favicon') ||
+            lowerUrl.includes('apple-touch-icon') ||
+            lowerUrl.includes('star.svg') || lowerUrl.includes('arrow.svg') ||
+            lowerUrl.includes('check.svg') || lowerUrl.includes('close.svg') ||
+            lowerUrl.includes('/social/') ||
+            lowerUrl.includes('badge') || lowerUrl.includes('accred') ||
+            lowerUrl.includes('guarantee') || lowerUrl.includes('trustpilot') ||
+            /\/\d{1,3}\.svg(\?|$)/i.test(lowerUrl);
+          if (isJunk) return;
+
+          // Accept: explicit extensions OR well-known CDN patterns
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.avif'];
+          const hasCdnPattern = lowerUrl.includes('cdn.shopify.com') ||
+            lowerUrl.includes('res.cloudinary.com') ||
+            lowerUrl.includes('/_next/image') ||
+            lowerUrl.includes('.imgix.net') ||
+            lowerUrl.includes('squarespace-cdn.com') ||
+            lowerUrl.includes('/wp-content/uploads/') ||
+            lowerUrl.includes('images.ctfassets.net') ||
+            lowerUrl.match(/\/image\/upload\//);
           const isValid = imageExtensions.some(ext => lowerUrl.includes(ext)) ||
             lowerUrl.includes('image') ||
-            lowerUrl.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i);
+            hasCdnPattern ||
+            lowerUrl.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|avif)(\?|$)/i);
 
           if (!isValid) return;
 
@@ -194,13 +217,18 @@ export class ImageExtractor {
           let type = 'content';
           let confidence = 0.8;
 
-          if (lowerSrc.includes('logo') || lowerAlt.includes('logo') || lowerSrc.includes('brand') || lowerAlt.includes('brand')) {
+          // Only mark as logo if it truly is a logo (not just any image on the page)
+          if ((lowerSrc.includes('logo') && !lowerSrc.includes('catalog')) ||
+              lowerAlt === 'logo' || lowerAlt.endsWith(' logo')) {
             type = 'logo'; confidence = 0.9;
-          } else if (lowerSrc.includes('hero') || lowerAlt.includes('hero') || lowerSrc.includes('banner') || lowerAlt.includes('banner') || lowerSrc.includes('header') || lowerAlt.includes('header')) {
+          } else if (lowerSrc.includes('hero') || lowerAlt.includes('hero')) {
             type = 'hero'; confidence = 0.85;
-          } else if (lowerSrc.includes('product') || lowerAlt.includes('product') || lowerContext.includes('product') || lowerContext.includes('buy') || lowerContext.includes('price')) {
+          } else if (lowerSrc.includes('product') || lowerAlt.includes('product') ||
+                     lowerContext.includes('product') || lowerContext.includes('buy') || lowerContext.includes('price')) {
             type = 'product'; confidence = 0.85;
-          } else if (lowerSrc.includes('icon') || lowerSrc.includes('pixel') || lowerSrc.includes('tracking') || lowerSrc.includes('spacer') || lowerSrc.includes('placeholder') || lowerSrc.includes('blank')) {
+          } else if (
+            // Only mark as decorative if the filename IS the icon indicator, not just in the path
+            /\/(icon|pixel|tracking|spacer|placeholder|blank)\.[a-z]+/i.test(lowerSrc)) {
             type = 'decorative'; confidence = 0.7;
           }
 
@@ -385,11 +413,23 @@ export class ImageExtractor {
       score += 0.05;
     }
 
+    // SVGs without descriptive alt text are almost always icons — penalise heavily
+    const isSvg = lowerSrc.endsWith('.svg') || lowerSrc.includes('.svg?');
+    if (isSvg && (!alt || alt.length < 8)) {
+      score -= 0.4;
+    }
+
     // 3. Junk filtering (penalty)
+    // ✅ FIXED: Only penalize when these words appear as the FILENAME, not anywhere in the path.
+    // CDN paths like /files/icons-collection/product-photo.jpg should NOT be penalized.
+    const filenameForQuality = lowerSrc.match(/\/([^/?#]+)(\?|$)/)?.[1] || '';
     if (lowerSrc.includes('placeholder') || lowerSrc.includes('spinner') ||
-        lowerSrc.includes('loading') || lowerSrc.includes('avatar') ||
-        lowerSrc.includes('icon') || lowerSrc.includes('btn')) {
-      score -= 0.3;
+        lowerSrc.includes('loading') ||
+        /\/\d{1,3}\.(svg|png|gif)(\?|$)/i.test(lowerSrc) ||
+        lowerSrc.includes('sprite') ||
+        // Only penalize these when they are the actual filename base, not a path segment
+        /^(icon|btn|badge|accred|trust|award|guarantee|rating|social|arrow|check|avatar|banner|headshot|portrait|profile|staff|team|bio|biography|founder|ceo|director|manager|agent)\b/.test(filenameForQuality)) {
+      score -= 0.35;
     }
 
     return Math.min(Math.max(score, 0), 1);
@@ -512,10 +552,52 @@ export class ImageExtractor {
       return false;
     }
 
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
-    return Boolean(imageExtensions.some(ext => lower.includes(ext)) ||
+    // Skip obvious icon/sprite CDN patterns (no information value)
+    if (
+      lower.includes('/sprite') ||
+      lower.includes('favicon') ||
+      lower.includes('apple-touch-icon') ||
+      lower.includes('star.svg') ||
+      lower.includes('arrow.svg') ||
+      lower.includes('check.svg') ||
+      lower.includes('close.svg') ||
+      lower.includes('/social/')
+    ) {
+      return false;
+    }
+
+    // Skip numbered SVG filenames (e.g. 1.svg, 2.svg, 01.svg) — these are always icon sets
+    if (/\/\d{1,3}\.svg(\?|$)/i.test(lower)) return false;
+
+    // ✅ Accept URLs with image file extensions (most common case)
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.avif'];
+    if (imageExtensions.some(ext => lower.includes(ext))) return true;
+
+    // ✅ Accept CDN image paths even without explicit extensions:
+    // Shopify: cdn.shopify.com/s/files/...
+    // Cloudinary: res.cloudinary.com/...
+    // Next.js: /_next/image?url=...
+    // Imgix: *.imgix.net/...
+    // Squarespace: images.squarespace-cdn.com/...
+    // WordPress media uploads: /wp-content/uploads/...
+    if (
+      lower.includes('cdn.shopify.com') ||
+      lower.includes('res.cloudinary.com') ||
+      lower.includes('/_next/image') ||
+      lower.includes('.imgix.net') ||
+      lower.includes('squarespace-cdn.com') ||
+      lower.includes('/wp-content/uploads/') ||
+      lower.includes('images.ctfassets.net') || // Contentful
+      lower.includes('media.licdn.com') ||
+      lower.includes('lh3.googleusercontent.com') ||
+      lower.match(/\/image\/upload\//) ||
       lower.includes('image') ||
-      lower.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp)(\?|$)/i));
+      lower.match(/\.(jpg|jpeg|png|gif|webp|svg|bmp|avif)(\?|$)/i)
+    ) {
+      return true;
+    }
+
+    return false;
   }
 
   /**

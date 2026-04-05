@@ -27,7 +27,7 @@ export function MessageImage({ image, className, onError, hideCaption = false }:
   return (
     <div
       className={cn(
-        "relative w-full h-28 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800",
+        "relative w-full min-h-24 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800",
         className
       )}
     >
@@ -50,7 +50,7 @@ export function MessageImage({ image, className, onError, hideCaption = false }:
           src={displaySrc}
           alt={image.alt || image.title || ""}
           className={cn(
-            "w-full h-full object-cover transition-opacity duration-300",
+            "w-full h-full object-cover object-top transition-opacity duration-300",
             isLoading ? "opacity-0" : "opacity-100"
           )}
           onLoad={() => setIsLoading(false)}

@@ -1475,7 +1475,7 @@ function AgentChatContent({
                                                                         onClick={() => setLightboxImage(image)}
                                                                         aria-label={image.alt || image.title || `Photo ${idx + 1}`}
                                                                     >
-                                                                        <MessageImage image={image} hideCaption={true} className="h-40 object-cover w-full rounded-lg bg-black/10" />
+                                                                        <MessageImage image={image} hideCaption={true} className="w-full aspect-[4/3] object-cover object-center rounded-lg bg-black/10" />
                                                                     </button>
                                                                 ))}
                                                             </div>
@@ -1612,11 +1612,11 @@ function AgentChatContent({
                                                                                 onClick={() => setLightboxImage(image)}
                                                                                 aria-label={image.alt || image.title || `Photo ${idx + 1}`}
                                                                             >
-                                                                                <div className="relative overflow-hidden" style={{ aspectRatio: '4/3' }}>
+                                                                                <div className="relative overflow-hidden rounded-xl">
                                                                                     <MessageImage
                                                                                         image={image}
                                                                                         hideCaption={true}
-                                                                                        className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-[1.07]"
+                                                                                        className="w-full aspect-[4/3] object-cover object-center transition-transform duration-500 group-hover/img:scale-[1.07]"
                                                                                     />
                                                                                     <div
                                                                                         className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity duration-200"
