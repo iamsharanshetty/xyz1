@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const dbImages = await embeddingService.getPageImages(url, undefined, supabase);
 
     // 2. Optional live scrape
-    let liveImages: any[] = [];
+    const liveImages: any[] = [];
     let liveError: string | null = null;
     if (liveScrape) {
       try {
