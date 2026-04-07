@@ -102,22 +102,6 @@ export function ChatWidget({
         const lastUserMessage =
           messages.filter((m) => m.role === "user").slice(-1)[0]?.content ?? "";
 
-        // ── KEYWORD TRIGGER: auto-show appointment form ──
-        if (message.content.toLowerCase().includes('appointment') && 
-            !bookingFormShownRef.current) {
-            
-            bookingFormShownRef.current = true;
-            setMessageActions(prev => {
-                const next = new Map(prev);
-                const existing = next.get(message.id) || { buttons: [], images: [] };
-                next.set(message.id, {
-                    ...existing,
-                    showAppointmentForm: true,
-                    calendarUrl: calendarUrlRef.current
-                });
-                return next;
-            });
-        }
 
         const response = await fetch("/api/v2/chat/actions", {
           method: "POST",

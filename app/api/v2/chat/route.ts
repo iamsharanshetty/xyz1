@@ -34,6 +34,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { withRateLimit, chatRateLimiter } from "@/lib/middleware/rateLimiter";
 import { ErrorHandlingService } from "@/lib/services/errorHandlingService";
 import { isValidUUID } from "@/lib/utils/validation";
+import { AgentOrchestrator } from "@/lib/agent/agent_orchestrator";
 
 interface ChatRequest {
   agentId: string;
@@ -412,13 +413,22 @@ async function handleStreamingChat(
 
         // ✅ CRITICAL FIX: Wrap streaming in try-catch to capture partial responses
         try {
-          const orchestrator = new (require("@/lib/agent/agent_orchestrator").AgentOrchestrator)();
+          const orchestrator = new AgentOrchestrator();
           
           await orchestrator.execute({
             query: message,
             role: context.role,
             rawPageContext: relevantContent.join("\n"),
             conversationHistory: context.conversationHistory,
+            persona: context.persona,
+            tone: context.tone,
+            customInstructions: context.customInstructions,
+            availableActions: (context as any).availableActions,
+            // Pass appointment flags so orchestrator includes booking guardrails in system prompt
+            appointmentEnabled: context.appointmentEnabled,
+            appointmentServiceName: context.appointmentServiceName,
+            calendarUrl: context.calendarUrl,
+            hasExternalBookingPage: context.hasExternalBookingPage,
             onStreamToken: (token: string) => {
               fullResponse += token;
               tokenCount++;
@@ -509,9 +519,34 @@ async function handleStreamingChat(
         ];
         const aiConfirmsBooking = AI_BOOKING_SIGNALS.some(s => fullResponse.toLowerCase().includes(s));
 
-        let uiAction: string | undefined;
-        if (aiConfirmsBooking) {
+        // ── USER-INTENT GUARD ────────────────────────────────────────────────
+        // Even if the AI hallucinates a booking trigger phrase on a greeting,
+        // we block the form UNLESS the user (or recent history) shows booking intent.
+        const GREETING_ONLY_RE = /^\s*(h(i+|ey+|ello+|owdy)|yo+|sup|what'?s?\s*up|good\s*(morning|afternoon|evening|day|night)|greetings?|namaste|hola|bonjour|hey\s+there)\s*[!.,?\s🙂😊👋🎉]*$/i;
+        const USER_BOOKING_INTENT_RE = /\b(book|schedule|make|set\s*up|arrange)\s*(a|an|my|the)?\s*(appointment|meeting|session|call|consultation|visit|demo|slot)\b|\b(want|like|need)\s+to\s+(book|schedule)\b|\bappointment\b|\bbook(ing)?\b/i;
+        
+        const isGreetingOnly = GREETING_ONLY_RE.test(message);
+        const userMessageHasBookingIntent = USER_BOOKING_INTENT_RE.test(message);
+        const historyHasBookingIntent = (context.conversationHistory || []).some(
+          (m: any) => m.role === 'user' && USER_BOOKING_INTENT_RE.test(m.content || '')
+        );
+        
+        // Block the form if:
+        // - User's message is just a greeting AND
+        // - Neither the current message nor history contains booking intent
+        const userWantsBooking = userMessageHasBookingIntent || historyHasBookingIntent;
+        const shouldBlockForm = isGreetingOnly && !userWantsBooking;
 
+        if (shouldBlockForm && aiConfirmsBooking) {
+          logger.info('Blocked appointment form on greeting message', {
+            message: message.substring(0, 50),
+            conversationId,
+          });
+        }
+        // ────────────────────────────────────────────────────────────────────
+
+        let uiAction: string | undefined;
+        if (aiConfirmsBooking && !shouldBlockForm) {
           if (context.hasExternalBookingPage) {
             uiAction = 'show_booking_button';
           } else if (context.appointmentEnabled || context.calendarUrl) {
@@ -630,7 +665,7 @@ async function handleNonStreamingChat(
   conversationId: string,
   origin: string | null
 ) {
-  const orchestrator = new (require("@/lib/agent/agent_orchestrator").AgentOrchestrator)();
+  const orchestrator = new AgentOrchestrator();
   const aiService = new AIAgentService();
   
   const relevantContent = await aiService.searchContextPublic(
@@ -644,7 +679,10 @@ async function handleNonStreamingChat(
       query: message,
       role: context.role,
       conversationHistory: context.conversationHistory,
-      rawPageContext: relevantContent.join("\n")
+      rawPageContext: relevantContent.join("\n"),
+      persona: context.persona,
+      tone: context.tone,
+      customInstructions: context.customInstructions,
     }),
     "agent_chat",
     { agentId: context.agentId, sessionId: conversationId }

@@ -8,24 +8,48 @@ export const getBookingGatewayDef = {
     description: AgentPrompts.BookingGatewayIntent,
     parameters: {
       type: "object",
-      properties: {
-        intentConfirmed: {
-          type: "boolean",
-          description: "Whether the user's booking intent is genuinely confirmed."
-        }
-      },
-      required: ["intentConfirmed"]
+      properties: {},
+      required: []
     }
   }
 };
 
-export async function getBookingGatewayTool(args: { intentConfirmed: boolean }): Promise<string> {
-  logger.info("Executing get_booking_gateway tool", { intentConfirmed: args.intentConfirmed });
-  
-  if (!args.intentConfirmed) {
-    return JSON.stringify({ data: "Intent not yet confirmed. Ask user for more details." });
+export async function getBookingGatewayTool(
+  _args: Record<string, unknown>,
+  injectedContext?: string
+): Promise<string> {
+  logger.info("Tool:get_booking_gateway executing");
+
+  // Try to extract booking URLs from the page context
+  if (injectedContext) {
+    const bookingPatterns = [
+      /https?:\/\/[^\s"'<>]*book[^\s"'<>]*/gi,
+      /https?:\/\/[^\s"'<>]*appointment[^\s"'<>]*/gi,
+      /https?:\/\/[^\s"'<>]*schedule[^\s"'<>]*/gi,
+      /https?:\/\/[^\s"'<>]*calendly[^\s"'<>]*/gi,
+      /https?:\/\/[^\s"'<>]*acuity[^\s"'<>]*/gi,
+    ];
+
+    const foundUrls: string[] = [];
+    for (const pattern of bookingPatterns) {
+      const matches = injectedContext.match(pattern);
+      if (matches) {
+        foundUrls.push(...matches);
+      }
+    }
+
+    // Deduplicate and filter out gift card / promo links
+    const cleanUrls = [...new Set(foundUrls)].filter(url => {
+      const lower = url.toLowerCase();
+      return !lower.includes("gift") && !lower.includes("promo");
+    });
+
+    if (cleanUrls.length > 0) {
+      logger.info("Tool:get_booking_gateway found booking URLs", { count: cleanUrls.length });
+      return JSON.stringify({ data: cleanUrls[0], allLinks: cleanUrls });
+    }
   }
-  
-  // Real implementation would look up the specific gateway link based on the agent or website ID
-  return JSON.stringify({ data: "https://booking-gateway-placeholder.link" });
+
+  logger.info("Tool:get_booking_gateway no booking link found in context");
+  return JSON.stringify({ data: "EMPTY_RESULT" });
 }

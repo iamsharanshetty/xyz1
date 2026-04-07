@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from "fs";
+import * as path from "path";
 import { logger } from "@/lib/utils/logger";
 import { AgentPrompts } from "@/config/prompts/agent_prompts";
 
@@ -11,7 +11,7 @@ export const getManualContextDef = {
     parameters: {
       type: "object",
       properties: {
-        query: { 
+        query: {
           type: "string",
           description: "The topic or query to look up in the business manual."
         }
@@ -21,16 +21,22 @@ export const getManualContextDef = {
   }
 };
 
-export async function getManualContextTool(): Promise<string> {
-  logger.info("Executing get_manual_context tool");
+export async function getManualContextTool(
+  _args?: Record<string, unknown>
+): Promise<string> {
+  logger.info("Tool:get_manual_context executing");
   try {
     const manualPath = path.join(process.cwd(), "data", "business_manual.md");
     if (fs.existsSync(manualPath)) {
       const content = fs.readFileSync(manualPath, "utf-8");
-      return JSON.stringify({ data: content.substring(0, 5000) });
+      if (content.trim().length > 0) {
+        logger.info("Tool:get_manual_context loaded manual", { length: content.length });
+        return JSON.stringify({ data: content.substring(0, 5000) });
+      }
     }
+    logger.info("Tool:get_manual_context manual file not found or empty");
   } catch (e) {
-    logger.warn("Manual read failed", { error: String(e) });
+    logger.warn("Tool:get_manual_context read failed", { error: String(e) });
   }
   return JSON.stringify({ data: "EMPTY_RESULT" });
 }

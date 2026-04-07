@@ -269,15 +269,30 @@ export class WebScraper {
 
     try {
       const userAgent = getRandomUserAgent();
-      const response = await axios.get(url, {
-        timeout: 20000,
-        headers: {
-          ...STANDARD_HEADERS,
-          "User-Agent": userAgent,
-          "Referer": new URL(url).origin, // Mock referer
-        },
-        validateStatus: (status) => status < 500,
-      });
+      let response;
+      let lastError;
+      
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          response = await axios.get(url, {
+            timeout: 30000,
+            headers: {
+              ...STANDARD_HEADERS,
+              "User-Agent": userAgent,
+              "Referer": new URL(url).origin, // Mock referer
+            },
+            validateStatus: (status) => status < 500,
+          });
+          break; // success
+        } catch (err: any) {
+          lastError = err;
+          if (attempt === 3) throw err;
+          // Exponential backoff
+          await new Promise(r => setTimeout(r, 2000 * attempt));
+        }
+      }
+      
+      if (!response) throw lastError;
 
       let html = response.data;
 
@@ -331,9 +346,26 @@ export class WebScraper {
         buttons,
         images,
       };
-    } catch (error) {
-      logger.error("Error scraping page", { url, error });
-      return null;
+    } catch (error: any) {
+      const isTimeout = error?.code === 'ECONNABORTED' || error?.message?.toLowerCase().includes('timeout');
+      const reason = isTimeout ? 'Timeout' : (error?.message || 'Unknown Error');
+      logger.error(`ERROR: Scrape Failed for ${url} - Reason: ${reason}`);
+
+      // Return a special placeholder so the agent knows the scrape explicitly failed due to an error.
+      return {
+        url,
+        title: "Failed Scrape",
+        content: "FAILED_SCRAPE",
+        parsedContent: {
+          title: "Failed Scrape",
+          description: "",
+          mainContent: "FAILED_SCRAPE"
+        },
+        links: [],
+        qualityScore: 100, // Enough to pass any quality threshold validations
+        buttons: [],
+        images: []
+      };
     }
   }
 
@@ -390,7 +422,7 @@ export class WebScraper {
 
     const inQueue = new Set<string>(seeded ? seedUrls : [startUrl]);
 
-    const CONCURRENCY = 10; // Optimized for high throughput
+    const CONCURRENCY = 3; // Reduced to reduce network congestion / IP limiting
     const activeTasks = new Set<Promise<void>>();
 
     // Create a worker function that processes a single URL

@@ -147,7 +147,7 @@ export const ingestWebsiteHandler = async (payload: IngestWebsitePayload, { ctx 
           return;
         }
 
-        if (!page?.content || typeof page.content !== "string" || page.content.length < 30) {
+        if (page?.content !== "FAILED_SCRAPE" && (!page?.content || typeof page.content !== "string" || page.content.length < 30)) {
           await logger.warn(`Skipping page with too little or invalid content: ${page?.url}`);
           return;
         }

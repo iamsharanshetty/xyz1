@@ -1350,14 +1350,24 @@ Answer:`;
         (img: any) => scoreImageRelevance(img) >= LOOSE_RELEVANCE_THRESHOLD
       ).length;
 
+      // ── Helper: validate that a button looks like a real CTA ──────────────────
+      const isValidCTAButton = (b: any): boolean => {
+        const text = (b.text || '').trim();
+        // Must have text
+        if (!text || text.length < 2) return false;
+        // Must be short — real CTA buttons are concise ("Book Now", "Contact Us")
+        // Anything over 60 chars is a description fragment, not a button
+        if (text.length > 60) return false;
+        // Must have href for action buttons (no href = not a real CTA)
+        if (!b.href) return false;
+        return true;
+      };
+
       // ── Helper: pick top-priority CTA button ────────────────────────────────
       const getTopCTAButton = (): any | null => {
         const priority = ['booking', 'contact', 'purchase', 'signup', 'download'];
         for (const type of priority) {
-          const found = buttons.filter((b: any) => b.actionType === type);
-          // Prioritize buttons with hrefs
-          const withHref = found.find((b: any) => !!b.href);
-          if (withHref) return withHref;
+          const found = buttons.filter((b: any) => b.actionType === type && isValidCTAButton(b));
           if (found.length > 0) return found[0];
         }
         return null;
@@ -1507,24 +1517,12 @@ Answer:`;
 
       // Helper: get buttons of a specific action type, or fall back to all CTAs
       const getButtonsForType = (type: string, limit = 3): any[] => {
-        const typed = buttons.filter((b: any) => b.actionType === type);
-        // Sort to prioritize those with hrefs
-        const sorted = [...typed].sort((a, b) => {
-          if (!!a.href && !b.href) return -1;
-          if (!a.href && !!b.href) return 1;
-          return 0;
-        });
+        const typed = buttons.filter((b: any) => b.actionType === type && isValidCTAButton(b));
+        if (typed.length > 0) return typed.slice(0, limit);
 
-        if (sorted.length > 0) return sorted.slice(0, limit);
-
-        // Fallback: any high-priority button with an href if possible
+        // Fallback: any high-priority button that passes validation
         const fallback = buttons
-          .filter((b: any) => ['booking', 'contact', 'purchase'].includes(b.actionType))
-          .sort((a, b) => {
-            if (!!a.href && !b.href) return -1;
-            if (!a.href && !!b.href) return 1;
-            return 0;
-          });
+          .filter((b: any) => ['booking', 'contact', 'purchase'].includes(b.actionType) && isValidCTAButton(b));
         return fallback.slice(0, limit);
       };
 
@@ -1604,12 +1602,20 @@ Answer:`;
 
         case 'info':
           {
+            // For info queries, only show buttons that are validated CTAs AND
+            // strongly match the query (multiple word overlap or high coverage)
+            const queryWords = q.split(/\s+/).filter(w => w.length > 3);
             const infoButtons = buttons.filter((b: any) => {
+              if (!isValidCTAButton(b)) return false;
               const txt = (b.text || '').toLowerCase();
-              const type = (b.actionType || '').toLowerCase();
-              return q.split(/\s+/).some(word =>
-                word.length > 3 && (txt.includes(word) || type.includes(word))
-              );
+              const matchCount = queryWords.filter(word => txt.includes(word)).length;
+              // Require at least 2 matching words, OR a single match that covers >40% of button text
+              if (matchCount >= 2) return true;
+              if (matchCount === 1) {
+                const matchedWord = queryWords.find(word => txt.includes(word)) || '';
+                return matchedWord.length / txt.length > 0.4;
+              }
+              return false;
             });
             // ── Task 6.3: forceShow — AI mentioned an action even if query was info ──
             if (infoButtons.length === 0 && forceShow) {
@@ -1632,6 +1638,7 @@ Answer:`;
 
           if (mentionedKws.length > 0) {
             const kwMatched = buttons.filter((b: any) => {
+              if (!isValidCTAButton(b)) return false;
               const bText = (b.text || '').toLowerCase();
               return mentionedKws.some(kw => {
                 const kwLower = kw.toLowerCase();
@@ -1654,11 +1661,19 @@ Answer:`;
             return { buttons: cta ? [cta] : [], images: [] };
           }
 
-          // Standard fallback: match by query word overlap
+          // Standard fallback: match by query word overlap — but only valid CTAs with strong match
+          const queryWords2 = q.split(/\s+/).filter(w => w.length > 3);
           const ambiguousButtons = buttons.filter((b: any) => {
+            if (!isValidCTAButton(b)) return false;
             const txt = (b.text || '').toLowerCase();
-            const type = (b.actionType || '').toLowerCase();
-            return q.split(/\s+/).some(w => w.length > 3 && (txt.includes(w) || type.includes(w)));
+            const matchCount = queryWords2.filter(word => txt.includes(word)).length;
+            // Require at least 2 matching words, OR a single match that covers >40% of button text
+            if (matchCount >= 2) return true;
+            if (matchCount === 1) {
+              const matchedWord = queryWords2.find(word => txt.includes(word)) || '';
+              return matchedWord.length / txt.length > 0.4;
+            }
+            return false;
           });
           return { buttons: ambiguousButtons.slice(0, 2), images: [] };
         }
