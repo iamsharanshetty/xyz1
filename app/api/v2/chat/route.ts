@@ -412,28 +412,23 @@ async function handleStreamingChat(
 
         // ✅ CRITICAL FIX: Wrap streaming in try-catch to capture partial responses
         try {
-          await aiService.langChainService.streamResponse(
-            context,
-            message,
-            relevantContent,
-            (token: string) => {
+          const orchestrator = new (require("@/lib/agent/agent_orchestrator").AgentOrchestrator)();
+          
+          await orchestrator.execute({
+            query: message,
+            role: context.role,
+            rawPageContext: relevantContent.join("\n"),
+            conversationHistory: context.conversationHistory,
+            onStreamToken: (token: string) => {
               fullResponse += token;
               tokenCount++;
-
-              // ✅ NEW: Guard against controller errors
               try {
-                // Vercel AI SDK Text Part (Type 0)
                 controller.enqueue(encoder.encode(`0:${JSON.stringify(token)}\n`));
               } catch (enqueueError) {
-                logger.warn("Error enqueueing token, stream may be closed", {
-                  error: enqueueError,
-                  conversationId,
-                });
-                // Don't throw - we want to save what we have
+                logger.warn("Error enqueueing token, stream may be closed", { error: enqueueError, conversationId });
               }
-            },
-            modelSettings
-          );
+            }
+          });
         } catch (streamError) {
           // ... existing error handling ...
           streamingError = streamError as Error;
@@ -635,12 +630,44 @@ async function handleNonStreamingChat(
   conversationId: string,
   origin: string | null
 ) {
+  const orchestrator = new (require("@/lib/agent/agent_orchestrator").AgentOrchestrator)();
   const aiService = new AIAgentService();
-  const result = await ErrorHandlingService.executeWithRetry(
-    () => aiService.chat(context, message, conversationId),
+  
+  const relevantContent = await aiService.searchContextPublic(
+    context.websiteUrl,
+    message,
+    context.agentId
+  );
+  
+  const response = (await ErrorHandlingService.executeWithRetry(
+    () => orchestrator.execute({
+      query: message,
+      role: context.role,
+      conversationHistory: context.conversationHistory,
+      rawPageContext: relevantContent.join("\n")
+    }),
     "agent_chat",
     { agentId: context.agentId, sessionId: conversationId }
-  );
+  )) as string;
+
+  const hasInterestSignal = await aiService.detectInterestSignalPublic(message, context.conversationHistory);
+  const extractedLeadData = aiService.extractLeadDataPublic(message);
+  
+  if (extractedLeadData) {
+     const leadId = await aiService.saveLeadPublic(conversationId, context.agentId, extractedLeadData);
+     if (leadId) {
+        aiService.sendLeadNotificationsPublic(leadId, context.agentId, extractedLeadData, conversationId).catch(console.error);
+     }
+  }
+
+  await aiService.saveConversationPublic(conversationId, context.agentId, message, response);
+
+  const result = {
+     response,
+     leadDetected: !!(extractedLeadData || hasInterestSignal),
+     leadData: extractedLeadData || undefined,
+     context: relevantContent
+  };
 
   logger.info("Chat completed", {
     agentId: context.agentId,
